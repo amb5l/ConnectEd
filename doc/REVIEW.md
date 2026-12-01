@@ -1,0 +1,282 @@
+# ConnectEd repository review
+
+Review date: 2026-12-01. Branch `dev` at `c4d110d1`.
+
+**Method:** I read the code by hand, ran ruff, mypy, `tools/coding_style.py` and pytest, and spot-checked the high-severity findings against the source. Line numbers are as of this commit. "Probable" means I traced the issue but did not reproduce it.
+
+## Summary
+
+ConnectEd is a PyQt6 schematic editor for HDL designers. It has about 45k lines of handwritten Python plus about 30k lines of ANTLR-generated VHDL parser.
+
+**Strengths:**
+- The diagram core is well layered. Scene API calls take `undoable=` and go through `QUndoCommand`s. A networkx `Netlist` tracks connectivity. Interactions preview changes on a private undo stack, roll back, and then replay as real commands.
+- Typing discipline is strong: `@checked`/typeguard, `@override`, Protocols, and a custom style checker that passes cleanly.
+
+**Problems:**
+- **The test suite does not run.** 8 of 67 test modules fail to import. 3 tests fail. The run then aborts the Python process with a native crash.
+- **Several user-facing features are broken.** These include Properties…, Select All, Rotate from the context menu, wire placement ending on a terminal, the library preview, and Anthropic tool use. A suite that passed would have caught most of them.
+- **The README promises more than the code delivers.** There is no Verilog support at all. Nothing exports HDL. The VHDL parser is not wired into the application.
+
+Suggested order of work:
+1. Get the tests green and run them in CI.
+2. Fix the confirmed bugs in §3.
+3. Fix data safety (§4).
+4. Fix the AI tool layer (§5.1). This is Phase 0 of [AI_MCP.md](AI_MCP.md). Fix the provider and chat bugs (§5.2) only enough to keep the chat usable until it is retired.
+5. Delete the dead code.
+
+---
+
+## 1. Tooling status
+
+> **Status (2026-12-01): addressed.** The default suite now passes: 162 tests in about 40 s. The slow text-geometry matrix is marked `slow` and also passes, in about 11 min. Ruff is clean. `.github/workflows/tests.yml` runs the style checker, ruff and pytest on Windows with Python 3.11 and 3.14. That workflow has not run yet, and 3.11 is untested locally. mypy is unchanged. The changes, against the findings below:
+> - **Stale modules:** ported to the current APIs. Two pieces are gone: the dead `gen_rectangle_place.py` generator, and a check that assumed default label layout in a deleted example file.
+> - **Test failures and the crash:** the failing tests and the `__new__` crash are fixed. Five more widget tests that had never run were also brought up to date.
+> - **GUI test crash:** a failing scripted test now gives a traceback instead of aborting the process. `main()` holds the exception and re-raises it after shutdown. The GUI test also exposed two real `Menu.getSubMenus`/`getActions` bugs, now fixed.
+> - **Arguments:** parsed in `main()` (`core/args.py`), so `pytest -x` works.
+> - **Settings isolation:** the `CONNECTED_SETTINGS_DIR` variable redirects settings, and the scripted tests run in subprocesses.
+> - **Session app:** a single `ConnectEdApp` is created per test session.
+>
+> See [tests/README.md](../tests/README.md).
+
+| Check | Result |
+|---|---|
+| `tools/coding_style.py` | Clean (0 in every category) |
+| `ruff check` | 2 findings (B027, B010) |
+| `mypy ConnectEd` | **179 errors in 74 files**, despite `disallow_untyped_defs = true`. For example, `library_doc.py:402` assigns a `SymbolView` to a `LibraryBrowser` variable. mypy also reports two unused overrides in `pyproject.toml`. |
+| `pytest` | **Does not complete** (details below) |
+| CI | None (no `.github/`, no other CI config) |
+
+### pytest
+
+**Import errors (8 modules).** These tests import modules that no longer exist:
+- `ConnectEd.core.db` (3 modules)
+- `ConnectEd.widgets.graphics.scenes.drawing` (3 modules)
+- `TextBlockRenderer` from `items.text` (1 module)
+- `toolError` from `ai.refs` (1 module)
+
+**Failures:**
+- `ai/test_session_prompt.py::test_connected_session_seeds_system_prompt`
+- `ai/test_tools.py::test_get_items_returns_requested_properties`
+- `ai/test_unbound_chat.py::test_unbound_session_has_no_provider`
+
+**Native crash.** The process exits with `0xC0000409` (fail-fast) at two points:
+- When it reaches `tests/unit/core/` after the AI tests have run. Each core test passes on its own, so the crash depends on test order. The likely cause is a Qt object that outlives its test.
+- Immediately, in `tests/integration/test_scripted_gui.py`.
+
+**`pytest -x` cannot be used.** [core/args.py](../ConnectEd/core/args.py) calls `parser.parse_known_args()` on `sys.argv` when it is imported. Pytest's own `-x` matches the app's `-x/--exec SCRIPT` option, argparse exits, and pytest fails with an INTERNALERROR. Parse arguments in `main()`, not at import.
+
+**Tests overwrite real settings.** The integration tests run `main()`, which saves to the developer's real `QSettings(ORG_NAME, APP_NAME)`. Running them overwrites the developer's MRU list and window geometry.
+
+**Recommendation:**
+- Delete or port the 8 stale modules.
+- Isolate QSettings in tests with `QSettings.setPath` or a test organisation name.
+- Use one `QApplication` per session, with explicit teardown.
+- Add a CI job that runs ruff, the style checker and `pytest tests/unit`.
+- Lower mypy strictness or fix the backlog. A strict config with 179 errors gets ignored.
+
+---
+
+## 2. Repository hygiene
+
+- **`ConnectEd.log` is 160 MB** in the repo root. [core/log.py:52](../ConnectEd/core/log.py#L52) creates an append-mode `FileHandler` at DEBUG level when the module is imported. The path is relative to the current directory and the file is never rotated or capped. Use a `RotatingFileHandler` in a per-user location (`QStandardPaths.AppDataLocation`), and default to INFO. This also matters for security: see §5, item 4.
+- Scratch files are committed or left in `tests/`:
+  - `tests/scratch_xor_move.py` is committed.
+  - `scratch_*.log` files sit in `tests/` (ignored by git).
+- `hdl/export/` exists on disk but is empty and untracked.
+- The README says Python 3.11+, and `pyproject` classifiers list 3.11 and 3.12. The project `.venv` is **Python 3.14**, so nothing tests the stated minimum.
+- `TODO.md` is three lines. The real backlog is the `NotImplementedError` stubs and the 38 TODO/FIXME comments in the source.
+
+---
+
+## 3. Confirmed functional bugs
+
+I confirmed each of these in the source or by running it.
+
+### Editing and interaction
+
+| # | Location | Problem |
+|---|---|---|
+| 1 | [dialogs/properties/editor.py:54-74](../ConnectEd/widgets/dialogs/properties/editor.py#L54) | `_buildControlLayout()` reads `self._grid_widget` and `self._bush_widget` before they are assigned. Every **Properties…** action raises `AttributeError`. |
+| 2 | [dialogs/properties/editor.py:141](../ConnectEd/widgets/dialogs/properties/editor.py#L141) | `_main_widget` is reassigned before `replaceWidget(self._main_widget, widget)`, so the call replaces the widget with itself. Grid/List switching does nothing. The six button handlers are empty stubs. |
+| 3 | [views/diagram/interaction/place.py:359-372](../ConnectEd/widgets/graphics/views/diagram/interaction/place.py#L359) | Wire placement: `completed` is `False` on every path. When a wire reaches a terminal, the preview is cleaned up but the interaction stays live. The next click draws a wire from stale points. |
+| 4 | [views/diagram/menu.py:89-92](../ConnectEd/widgets/graphics/views/diagram/menu.py#L89) | `host.editRotateCW(items, rpos)` is called positionally. The `@withScene` wrapper's signature is `(self, scene=None, *args)`, so `items` is bound to `scene`. Context-menu Rotate CW/CCW is broken. It also passes `items`, not `top_items`. `editRepeat` has the same `withScene` problem. |
+| 5 | [scenes/diagram/api/edit.py:213-217](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L213) | `items.remove(item)` runs while iterating over `items`, so the element after each removed one is skipped. |
+| 6 | [scenes/diagram/api/edit.py:52](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L52) | `editSelectAll` raises `NotImplementedError` but is wired to **Edit → Select All**. The same applies to `editSelectArea`, and to tap rotate in the context menu. |
+| 7 | [scenes/diagram/api/edit.py:116-128](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L116) | `editCut` deletes with a plain `CmdDelete`. Cut segments and wired gates leave netlist nodes and edges that are no longer in the scene. `editDelete` handles this correctly. |
+| 8 | [scenes/diagram/netlist.py:579](../ConnectEd/widgets/graphics/scenes/diagram/netlist.py#L579) | Bus ranges are parsed with `suffix.split(':')` and evaluated with no variables. A label such as `data[WIDTH-1:0]` raises an error partway through `_resolveSubnet`, inside an undo command, and leaves the netlist half-updated. |
+| 9 | [library/preview.py](../ConnectEd/widgets/library/preview.py) | The pane creates a plain `QGraphicsScene`, but the view requires a `LibraryPreviewScene`, so every library list selection raises `RuntimeError("Bad scene")`. Once that is fixed, `setSymbol` would `clear()`, which deletes the previously previewed item, and would move the library's own symbol definition out of its real scene. |
+| 10 | Paste of wires (probable) | `"Segment"` deserialises through the generic `fromXml`, which creates a segment with no nodes. `EditPasteInteraction` then adds it with `addItems`, so it never enters the netlist. The handling in `scene.editPaste` ([api/edit.py:146-186](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L146)) builds `xref` and then discards it. |
+
+### Text items
+
+| # | Location | Problem |
+|---|---|---|
+| 11 | [items/base_text.py:307](../ConnectEd/widgets/graphics/items/base_text.py#L307) | `setBlock` detaches the old renderer with `setParentItem(None)` without removing it. It stays in the scene as an orphaned top-level item. |
+| 12 | [items/base_text.py:496-514, 690-701](../ConnectEd/widgets/graphics/items/base_text.py#L496) | Resize and **Auto Width/Height** take the size from `_brect`, which includes padding, but `_width`/`_height` exclude it. With padding set, the box jumps when it switches from auto to fixed size. Auto Width/Height also skip the undo path. `net_label.py:217-228` has the same issue. |
+
+### Spreadsheet
+
+| # | Location | Problem |
+|---|---|---|
+| 13 | [window/spreadsheet.py](../ConnectEd/widgets/window/spreadsheet.py) | The code that builds the models is commented out, so `_tab_models[...]` raises `KeyError`. Nothing constructs `SpreadsheetSubWindow`, so all 788 lines are dead. Delete the file, or rebuild it on `widgets/table/`, which already has the zoom and sort logic. |
+
+---
+
+## 4. Undo/redo and data safety
+
+**Unsaved changes on quit (probable).** [Window.closeEvent](../ConnectEd/widgets/window/__init__.py#L152) never calls `mayCloseSubWindow` or `closeAllSubWindows`. Quitting the app probably drops unsaved edits without showing `UnsavedChangesDialog`. This is the highest-priority data-loss risk.
+
+**Saving (`core/xml.py:89-130`):**
+- `saveXml` never checks `xw.hasError()`.
+- It deletes the target file before renaming the temp file, which is not atomic. Use `QSaveFile`.
+- `loadXml` never checks `xr.hasError()`, so a truncated file may load partly without any warning.
+
+**Undo macros:**
+- `beginMacro`/`endMacro` are never wrapped in `try/finally` (in `api/conn.py:228`, `api/edit.py:224`, `api/properties.py:247` and `interaction/move.py`). One exception leaves the undo stack stuck inside an open macro.
+- In `api/conn.py:210-228`, `getNode` adds a free node and may split a segment before `beginMacro` is called. One wire click therefore creates several undo entries, and undoing only some of them leaves orphans.
+
+**Commands:**
+- `cmdExec(undoable=False)` calls `redo()` even on a command that marked itself obsolete (`cmd/__init__.py:298`). `CmdRemoveSegment`, `CmdSplitSegment` and `CmdUnsplitSegment` then fail with `AttributeError`.
+- In `cmd/rubber.py:487, 526, 574`, `setObsolete()` is called before `QUndoCommand.__init__`, which raises `RuntimeError` in PyQt. This only happens on the error path.
+
+**Netlist:** when a removed segment does not split its subnet, the subnet is not re-resolved (`netlist.py:241`). A net label that only touched that segment keeps naming the net.
+
+**Settings:**
+- On upgrade, `Settings._load` replaces each saved subgroup wholesale. A default added to an existing group in a later version is lost, and `get()` then raises `KeyError`.
+- Whole theme trees are saved to QSettings, so saved copies hide changes to the shipped theme YAML.
+
+---
+
+## 5. AI integration (`ConnectEd/ai/`)
+
+[AI_MCP.md](AI_MCP.md) proposes exposing the diagram tools through an MCP server and later retiring the in-app chat and its provider layer. That splits these findings in two:
+- **§5.1, the tool layer**, survives the move and becomes more exposed, because any local MCP client can call it. Fix these first.
+- **§5.2, the provider and chat layer**, goes away in Phase 5. Fix these only as far as the chat must keep working until then.
+
+The tool design is sound and carries over unchanged:
+- The tools can only edit the diagram. There is no file, shell or eval access.
+- Typed JSON-Schema arguments are registered through `@aitool`.
+- `AiDriver.call` is the single place every tool call goes through.
+- A single edit lock serialises writes.
+- References are opaque (`RefRegistry`).
+
+### 5.1 Tool layer: keep and fix (AI_MCP.md Phase 0)
+
+1. **An exception in a tool can abort the app.** No `sys.excepthook` is installed, and PyQt6 aborts on an exception that escapes a slot. Today the chat slot `_onWorkerTurnFinished` reaches `driver.call` without a `try`. The MCP bridge slot would have the same exposure. Two ways a model can trigger this:
+   - `callTool` raises `ValueError` for a tool name the model made up ([tools/utils.py:158](../ConnectEd/ai/tools/utils.py#L158)).
+   - `block_pin.py:183,189` call `.strip()` on arguments without checking their type, so a number raises `AttributeError`.
+
+   `parseToolArgs` also skips some wrong argument types instead of rejecting them. An abort loses unsaved work. **Fix:** catch everything in `AiDriver.call` and return `{"ok": false, ...}`, and make argument validation strict.
+2. **Write tools are not atomic.** `block_pin` leaves pins it already placed when it fails partway, and nothing undoes them. No tool call is grouped into one undo step either. **Fix:** wrap each write call in an undo macro inside `try/finally`, and roll it back on failure. This also gives the user one Ctrl+Z per agent action, which matters more once edits come from an external client.
+3. **The `ai/confirm_destructive` setting does nothing.** It is defined in `settings.yaml` and `settings.py` and never read. No current tool is destructive, but none can ask for confirmation either. AI_MCP.md Phase 4 implements it through MCP elicitation, with a Qt dialog as the fallback.
+4. **`AiEditLock` is typed to `AiChatSession`.** An MCP session cannot hold it. Widen it in Phase 1.
+
+### 5.2 Provider and chat layer: retire (AI_MCP.md Phase 5)
+
+The MCP client takes over all of this. Each item is graded by whether it needs fixing while the chat still exists.
+
+5. **Anthropic tool use does not work** ([providers/anthropic.py](../ConnectEd/ai/providers/anthropic.py)). *Interim: fix it or disable tools for this provider. Do not add tests for it.* There are two causes:
+   - The `ToolCall` is emitted at `content_block_start`. In a streamed response `input` is still `{}` at that point; the real arguments arrive later as `input_json_delta` events, which the code ignores. Every call gets empty arguments.
+   - The assistant history is sent as text only. The `tool_use` blocks are dropped, so the following `tool_result` refers to a `tool_use_id` that is not in the history, and the API should reject the request.
+6. **Secrets are logged.** *Interim: fix now.* `Settings._save` logs every value at DEBUG, including literal `api_key_value` entries in `ai/profiles_data`. Those go to the unrotated `ConnectEd.log` (§2) and are printed by `--dump`. The profiles dialog shows the full value of environment-variable secrets. Phase 5 should also delete the stored profiles from QSettings, not just stop reading them. Otherwise the keys stay in the registry.
+7. **The edit lock leaks.** *Interim: a one-line fix.* [ai/session.py:133-142](../ConnectEd/ai/session.py#L133) takes the lock and then returns early on "not connected" without releasing it. Every other chat stays locked out. While the chat and an MCP client both exist, this would also block the MCP client.
+8. **Smaller problems.** *Interim: skip.*
+   - When `max_tool_rounds` is used up, the run ends with no message to the user.
+   - `chat_worker.runTurn` reads GUI-thread `Settings` from the worker thread.
+
+---
+
+## 6. HDL support versus the README
+
+The [README](../README.md) says diagrams may be exported to HDL, blocks may be created by parsing existing VHDL or Verilog, and both languages are supported. What the code has:
+
+- **Verilog:** no parser and no exporter.
+- **Export:** none for either language. `hdl/export/` is an empty, untracked folder.
+- **VHDL parsing:** `vhdl_model.py` is imported only by `tests/unit/test_vhdl.py`, so it is not wired into the app. Nothing imports `hdl/hdl_model.py`. The parser also has these gaps:
+  - Lexer error listeners are not replaced, so lexer errors print to the console and parsing carries on.
+  - `FromFile` opens files without `encoding=`, which means cp1252 on Windows.
+  - `getEntity` compares names case-sensitively, but VHDL is case-insensitive, so an architecture can fail to link to its entity.
+
+Either reword the README to state the current scope, or treat these as the next milestone.
+
+---
+
+## 7. Architecture and maintainability
+
+### Graphics items
+
+Items are built from about 18 mixins. `ItemMixin.initItem` calls each mixin's init from a central list of `isinstance` checks, in a fixed order.
+
+- **Hard-wired base calls:**
+  - `ItemChangeMixin.itemChange`, `ItemPaintMixin.paint` and `ItemSelectMixin.paint` call `qtItemClass(self).X` directly. Any override later in the MRO is silently skipped.
+  - `PortPinMixin.__init__` bypasses `super()`.
+- **Fragile patterns:**
+  - Renderers replace `paint` by writing into the instance `__dict__`. sip may cache the lookup per instance, so this is fragile.
+  - `LabelItem` turns the `settingsName`/`resourcesName` classmethods into instance methods.
+- **Duplication:** three near-identical selection-paint paths.
+
+**Recommendation:** add new mixins only after replacing the switchboard with cooperative `super().__init__`.
+
+### Qt lifetime and signals
+
+- `mdi_area.onSubWindowsChanged` creates a new `Action` for every subwindow on every change and never deletes the old ones. They pile up, and their lambdas keep references to subwindows that may already be destroyed.
+- `grip.py:66`, `mixin/settings.py:15` and `segment.py:262` connect plain `QGraphicsItem`s to the global `settings().changed` and never disconnect. Every grip adds one connection.
+- `properties.value(slot=...)` adds `{var}` subscriptions and never removes stale ones.
+
+### View state machine
+
+- The interaction context menu's **Cancel** cancels the interaction but never returns the view to `stateIdle` ([interaction/__init__.py:101](../ConnectEd/widgets/graphics/views/diagram/interaction/__init__.py#L101)).
+- The computed status text is thrown away: `status.replace(...)` is not assigned back ([state/base.py:207-216](../ConnectEd/widgets/graphics/views/diagram/state/base.py#L207)).
+- States capture `view.scene()` when they are built, so swapping the scene would leave them pointing at the old scene.
+- `MoveInteraction.__init__` changes the live netlist before it calls `super().__init__`.
+
+### Oversized modules and duplication
+
+| Module | Lines | Suggested split |
+|---|---|---|
+| `items/base_text.py` | 1144 | Separate the renderers, menus and state dataclasses. `originMenu` is nine copy-pasted blocks. |
+| `interaction/move.py` | 812 | Move the jog-lane layout in `_updateJogs` into its own module. |
+| `window/spreadsheet.py` | 788 | Dead (see §3). |
+| `scenes/diagram/netlist.py` | 721 | `_resolveSubnet` alone is about 150 lines. |
+| `scenes/diagram/resources.py` | 627 | |
+
+Duplication:
+- `AddRemoveItemsMixin` (interactions) and `CmdAddRemoveMixin` (commands) are near copies.
+- The `fromXmlItem` segment handling appears twice.
+- Six "…1" place states repeat the same mouse handlers. That code belongs in `StartMixin`.
+
+### Dead code
+
+- `CmdSplitNet`: no `undo`, and unused.
+- The `id()`/`mergeWith` overrides in `CmdBase` do nothing useful.
+- `scene.editPaste`.
+- `SpreadsheetSubWindow`.
+- `hdl_model.py`.
+- CLI flags `--exec` and `--version` are defined but never acted on. As a side effect, `-x` breaks pytest (§1).
+
+`tools/cruft.py` already exists. Running it in CI would keep this list short.
+
+---
+
+## 8. Packaging
+
+- **The wheel is incomplete.** `[tool.setuptools.package-data]` lists only `settings.yaml` and `themes/*.yaml`, and there is no `MANIFEST.in`. An installed copy has no `ai/prompt.md`, `resources/icons`, `resources/fonts` or `lib/primitives`.
+- **There is no entry point.** `pyproject.toml` has no `[project.scripts]`, so the app has to be started with `python ConnectEd/main.py`.
+- **The two dependency lists disagree.** `pyproject.toml` uses `>=` floors, while `requirements.txt` pins exact versions, including `openai==3.19.2` and `anthropic==1.8.0`. Choose one source of truth and test the declared range.
+- **The AI SDKs are mandatory.** `openai` and `anthropic` are hard dependencies for an optional feature. Under [AI_MCP.md](AI_MCP.md) they are removed in Phase 5. Until then, move them to an `[ai]` extra. The new `mcp` SDK dependency should be optional from the start, so the app still starts without it.
+
+---
+
+## 9. Test coverage gaps
+
+These exist even after the suite runs again:
+- The AI tool layer as an external caller would use it: called from a worker thread through the GUI bridge, one undo step per call, rollback on failure. AI_MCP.md lists these tests. The Anthropic, xAI and Ollama providers are untested too, but they are due for removal. Don't add tests for them.
+- A `saveXml`/`loadXml` round-trip, including truncated or invalid files.
+- `Settings` load/save across a schema change (§4).
+- Undo/redo of every `Cmd*`, including obsolete and error paths.
+- Netlist resolution with parameterised bus ranges (§3.8).
+- The context-menu actions and Properties dialog. Each fails at the first click today.
+- The `domains/` documents (library, design, FSM).
+- Malformed AI tool arguments and unknown tool names, at the `AiDriver.call` level, so the tests outlive the chat session.
+
+A cheap, high-value first step is a smoke test that triggers every menu and action on a small fixture diagram and asserts that nothing raises. It would have caught bugs 1, 4, 6, 9 and 13 in §3.
