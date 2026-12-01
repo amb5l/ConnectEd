@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from typing import Self
 
-from ....app          import logger, session, settings
+from PyQt6.QtWidgets import QMessageBox
+
+from ....app         import logger, session, settings, window
 
 from ....core.session import DocType
 from ....core.doc     import Doc
 from ....core.utils   import cleanPath
 
-from ...dialogs.file  import FileNewDialog, FileOpenDialog, FileSaveAsDialog
+from ...dialogs.file            import FileNewDialog, FileOpenDialog, FileSaveAsDialog
+from ...dialogs.unsaved_changes import UnsavedChangesDialog
 
 from ..sub_window     import DocSubWindow
 
@@ -40,6 +43,7 @@ class NavigatorApiMixin:
         if not isinstance(self, Navigator): raise TypeError("Bad host")
         path = cleanPath(path)
         if (doc := session().load(path)) is None:
+            self._warn("Open failed", f"Could not open {path}.")
             return
         settings().addMRU(path)
         if (doc_type := session().docTypeForDoc(doc)) is None:
@@ -50,11 +54,17 @@ class NavigatorApiMixin:
 
     def docSave(self : Self, doc : Doc) -> None:
         """Save a document."""
-        session().save(doc)
+        if not session().save(doc):
+            self._warn("Save failed", f"Could not save '{doc.name()}' to {doc.path()}.")
 
     def docSaveAs(self : Self, doc : Doc, path : str) -> None:
         """Save a document as."""
-        session().saveAs(doc, path)
+        if not session().saveAs(doc, path):
+            self._warn("Save failed", f"Could not save '{doc.name()}' to {path}.")
+
+    def _warn(self : Self, title : str, text : str) -> None:
+        logger().error(text)
+        QMessageBox.warning(window(), title, f"{text}\n\nSee the log for details.")
 
     def docSaveAsPrompt(self : Self, doc : Doc) -> None:
         """Save a document as."""
@@ -68,12 +78,45 @@ class NavigatorApiMixin:
         path = dialog.selectedFiles()[0]
         self.docSaveAs(doc, path)
 
-    def docClose(self : Self, doc : Doc) -> None:
-        """Close a document and its editors."""
+    def docClose(self : Self, doc : Doc) -> bool:
+        """Close a document and its editors.
+
+        Editors close first, so a symbol editor can commit its changes into
+        the document. Then, if the document has unsaved changes, the user
+        chooses Save, Discard or Cancel. Returns False if the close was
+        cancelled; the document then stays open.
+        """
         from . import Navigator
         if not isinstance(self, Navigator): raise TypeError("Bad host")
         self._closeSubwindowsForDoc(doc)
+        if self._subwindowsForDoc(doc):
+            return False  # an editor vetoed its close
+        if doc.isModified() and not self._offerSave(doc):
+            return False
         session().close(doc)
+        return True
+
+    def docCloseAll(self : Self) -> bool:
+        """Close every open document. Returns False if the user cancelled."""
+        return all(self.docClose(doc) for doc in session().openDocs())
+
+    def _offerSave(self : Self, doc : Doc) -> bool:
+        """Ask to save a modified document. Returns False to cancel the close."""
+        dialog = UnsavedChangesDialog(
+            f"'{doc.name()}' has unsaved changes.",
+            window(),
+            commit_label = "Save",
+        )
+        if not dialog.exec():
+            return False  # Cancel
+        if dialog.discard():
+            return True
+        if doc.path():
+            self.docSave(doc)
+        else:
+            self.docSaveAsPrompt(doc)
+        # still modified: the save failed, or Save As was cancelled
+        return not doc.isModified()
 
     def fileNew(self : Self) -> None:
         """Create a new document."""

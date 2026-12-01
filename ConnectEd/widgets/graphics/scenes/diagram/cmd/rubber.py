@@ -48,6 +48,7 @@ class CmdMovePreviewRubberTee(CmdMovePreviewRubberBase[RubberTeeItem]):
         from .. import DiagramScene
         if not isinstance(scene := segment.scene(), DiagramScene):
             logger().error("Bad scene")
+            QUndoCommand.__init__(self)  # needed before setObsolete
             self.setObsolete(True)
             return
         super().__init__(scene, RubberTeeItem(segment, node))
@@ -87,6 +88,7 @@ class CmdMovePreviewRubberCorner(CmdMovePreviewRubberBase[RubberCornerItem]):
         from .. import DiagramScene
         if not isinstance(scene := segment1.scene(), DiagramScene):
             logger().error("Bad scene")
+            QUndoCommand.__init__(self)  # needed before setObsolete
             self.setObsolete(True)
             return
         super().__init__(scene, RubberCornerItem(segment1, segment2, node))
@@ -135,6 +137,7 @@ class CmdMovePreviewRubberJog(CmdMovePreviewRubberBase[RubberJogItem]):
         from .. import DiagramScene
         if not isinstance(scene := mobile.scene(), DiagramScene):
             logger().error("Bad scene")
+            QUndoCommand.__init__(self)  # needed before setObsolete
             self.setObsolete(True)
             return
         super().__init__(scene, RubberJogItem(segment_or_static, mobile, axis))

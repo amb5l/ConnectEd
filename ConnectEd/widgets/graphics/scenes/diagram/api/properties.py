@@ -10,6 +10,7 @@ from ......app import logger
 from ......core.check import checked
 from ......core.types import NoChange, NO_CHANGE, AlignH, AlignV, \
                              HandleId, RectHandleId, DataKind
+from ......core.undo  import maybeUndoMacro
 
 from ....properties import PropertyState, \
                            PropertyAdd, PropertyDelete, PropertyChange, \
@@ -243,58 +244,55 @@ class DiagramSceneApiPropertiesMixin:
         host = asDiagramScene(self)
         if len(edits) == 0:
             return
-        if undoable:
-            host.undo_stack.beginMacro("editProperties")
-        for group in edits:
-            edit = group.edit
-            if isinstance(edit, PropertyAdd):
-                property = self.addProperty(
-                    group.owner,
-                    edit.state.name,
-                    edit.state.kind,
-                    edit.state.value,
-                    undoable
-                )
-                if property is not None:
-                    for label_state in edit.labels:
-                        self.addLabel(
+        with maybeUndoMacro(host.undo_stack, "editProperties", undoable):
+            for group in edits:
+                edit = group.edit
+                if isinstance(edit, PropertyAdd):
+                    property = self.addProperty(
+                        group.owner,
+                        edit.state.name,
+                        edit.state.kind,
+                        edit.state.value,
+                        undoable
+                    )
+                    if property is not None:
+                        for label_state in edit.labels:
+                            self.addLabel(
+                                group.owner,
+                                property,
+                                **_labelKwargs(label_state),
+                                undoable = undoable
+                            )
+                elif isinstance(edit, PropertyDelete):
+                    if group.property is None:
+                        logger().error("Property delete has no property")
+                    else:
+                        self.delProperty(group.owner, group.property, undoable)
+                elif isinstance(edit, PropertyChange):
+                    if group.property is None:
+                        logger().error("Property change has no property")
+                    else:
+                        self.editProperty(
                             group.owner,
-                            property,
-                            **_labelKwargs(label_state),
+                            group.property,
+                            name     = edit.name,
+                            kind     = edit.kind,
+                            value    = edit.value,
                             undoable = undoable
                         )
-            elif isinstance(edit, PropertyDelete):
-                if group.property is None:
-                    logger().error("Property delete has no property")
-                else:
-                    self.delProperty(group.owner, group.property, undoable)
-            elif isinstance(edit, PropertyChange):
-                if group.property is None:
-                    logger().error("Property change has no property")
-                else:
-                    self.editProperty(
-                        group.owner,
-                        group.property,
-                        name     = edit.name,
-                        kind     = edit.kind,
-                        value    = edit.value,
-                        undoable = undoable
-                    )
-            for label in group.labels:
-                if isinstance(label, LabelAdd):
-                    self.addLabel(
-                        label.owner,
-                        label.property,
-                        **_labelKwargs(label.state),
-                        undoable = undoable
-                    )
-                elif isinstance(label, LabelDelete):
-                    self.delLabel(group.owner, label.item, undoable)
-                elif isinstance(label, LabelChange):
-                    self.editLabel(
-                        label.item,
-                        **_labelKwargs(label),
-                        undoable = undoable
-                    )
-        if undoable:
-            host.undo_stack.endMacro()
+                for label in group.labels:
+                    if isinstance(label, LabelAdd):
+                        self.addLabel(
+                            label.owner,
+                            label.property,
+                            **_labelKwargs(label.state),
+                            undoable = undoable
+                        )
+                    elif isinstance(label, LabelDelete):
+                        self.delLabel(group.owner, label.item, undoable)
+                    elif isinstance(label, LabelChange):
+                        self.editLabel(
+                            label.item,
+                            **_labelKwargs(label),
+                            undoable = undoable
+                        )

@@ -6,11 +6,12 @@ from collections.abc   import Sequence
 
 from PyQt6.QtCore    import QPointF, QLineF, QRectF
 from PyQt6.QtWidgets import QGraphicsItem
-from PyQt6.QtGui     import QUndoStack
+from PyQt6.QtGui     import QUndoCommand, QUndoStack
 
 from ......core.check import checked
 from ......core.defs  import PITCH
 from ......core.types import Axis, Polarity, EdgeLoc
+from ......core.undo  import undoMacro
 
 from ....items.grip      import GripItem
 from ....items.port_pin  import PortPinMixin
@@ -139,27 +140,34 @@ class RubberPreviewMixin:
                     s1, s2 = static.segments()
                     segment2 = s1 if s2 is segment else s2
                     cmd = CmdMovePreviewRubberCorner(segment, segment2, mobile)
-                    self._undo_stack.push(cmd)
-                    self._rubbers.append(cmd.rubber())
-                    _recordRubberSeg(segment)
-                    _recordRubberSeg(segment2)
+                    if self._pushPreview(cmd):
+                        self._rubbers.append(cmd.rubber())
+                        _recordRubberSeg(segment)
+                        _recordRubberSeg(segment2)
                 else:
                     cmd = CmdMovePreviewRubberTee(segment, mobile)
-                    self._undo_stack.push(cmd)
-                    self._rubbers.append(cmd.rubber())
-                    _recordRubberSeg(segment)
+                    if self._pushPreview(cmd):
+                        self._rubbers.append(cmd.rubber())
+                        _recordRubberSeg(segment)
             else:
                 cmd = CmdMovePreviewRubberJog(segment, mobile)
-                self._undo_stack.push(cmd)
-                rubber = cmd.rubber()
-                self._rubbers.append(rubber)
-                self._rubber_jogs.append(rubber)
-                _recordRubberSeg(segment)
+                if self._pushPreview(cmd):
+                    rubber = cmd.rubber()
+                    self._rubbers.append(rubber)
+                    self._rubber_jogs.append(rubber)
+                    _recordRubberSeg(segment)
         elif isinstance(segment_or_static, NodeItem):
             cmd = CmdMovePreviewRubberJog(segment_or_static, mobile, axis)
-            self._undo_stack.push(cmd)
-            self._rubbers.append(cmd.rubber())
-            self._rubber_jogs.append(cmd.rubber())
+            if self._pushPreview(cmd):
+                self._rubbers.append(cmd.rubber())
+                self._rubber_jogs.append(cmd.rubber())
+
+    def _pushPreview(self : Self, cmd : QUndoCommand) -> bool:
+        """Push a preview command; skip one that gave up in its constructor."""
+        if cmd.isObsolete():
+            return False
+        self._undo_stack.push(cmd)
+        return True
 
     @checked
     def _detachSegmentNode(
@@ -538,41 +546,38 @@ class MoveInteraction(
                     items.remove(node1)
                 if isinstance(node2, FreeNodeItem) and node2 in items:
                     items.remove(node2)
-        # start undoable sequence (macro)
-        self._scene.undo_stack.beginMacro("editMove")
-        for segment, fixed_node in self._detached_segs:
-            self._scene.detachSegmentNode(segment, fixed_node, undoable=True)
-        # delete segments (those being moved, and those that were rubberized)
-        if segments_to_delete:
-            self._scene.editDelete(segments_to_delete, undoable=True)
-        if self._rubber_segs:
-            self._scene.editDelete(self._rubber_segs, undoable=True)
-        # move remaining items
-        if items:
-            self._scene.editMove(items, offset, self._slide, undoable=True)
-        if self._slide:
-            fixed_nodes : list[FixedNodeItem] = []
-            for item in items:
-                if isinstance(item, TapItem):
-                    fixed_nodes.append(item.majorNode())
-                    fixed_nodes.append(item.minorNode())
-                elif isinstance(item, PortItem):
-                    fixed_nodes.append(item.node())
-                elif isinstance(item, GateItem | BlockItem | SymbolInstanceItem):
-                    for child in item.childItems():
-                        if isinstance(child, PortPinMixin):
-                            fixed_nodes.append(child.node())
-            self._scene.connectFixedNodes(fixed_nodes, undoable=True)
-        # recreate moved segments in their new positions
-        for segment_line in segments_to_recreate:
-            p1 = segment_line.p1() + offset
-            p2 = segment_line.p2() + offset
-            self._scene.addSegment(p1, p2, undoable=True)
-        # materialize segments from rubber captured at the drop
-        for line in rubber_lines:
-            self._scene.addSegment(line.p1(), line.p2(), undoable=True)
-        # end undoable sequence (macro)
-        self._scene.undo_stack.endMacro()
+        with undoMacro(self._scene.undo_stack, "editMove"):
+            for segment, fixed_node in self._detached_segs:
+                self._scene.detachSegmentNode(segment, fixed_node, undoable=True)
+            # delete segments (those being moved, and those that were rubberized)
+            if segments_to_delete:
+                self._scene.editDelete(segments_to_delete, undoable=True)
+            if self._rubber_segs:
+                self._scene.editDelete(self._rubber_segs, undoable=True)
+            # move remaining items
+            if items:
+                self._scene.editMove(items, offset, self._slide, undoable=True)
+            if self._slide:
+                fixed_nodes : list[FixedNodeItem] = []
+                for item in items:
+                    if isinstance(item, TapItem):
+                        fixed_nodes.append(item.majorNode())
+                        fixed_nodes.append(item.minorNode())
+                    elif isinstance(item, PortItem):
+                        fixed_nodes.append(item.node())
+                    elif isinstance(item, GateItem | BlockItem | SymbolInstanceItem):
+                        for child in item.childItems():
+                            if isinstance(child, PortPinMixin):
+                                fixed_nodes.append(child.node())
+                self._scene.connectFixedNodes(fixed_nodes, undoable=True)
+            # recreate moved segments in their new positions
+            for segment_line in segments_to_recreate:
+                p1 = segment_line.p1() + offset
+                p2 = segment_line.p2() + offset
+                self._scene.addSegment(p1, p2, undoable=True)
+            # materialize segments from rubber captured at the drop
+            for line in rubber_lines:
+                self._scene.addSegment(line.p1(), line.p2(), undoable=True)
         return True
 
     @checked
@@ -710,17 +715,16 @@ class MoveBlockPinsInteraction(
             vacated = list(self._vacated)
             self._previewRestore()
             self._undo_stack.setIndex(0)
-            self._scene.undo_stack.beginMacro("editMoveBlockPins")
-            for seg, node in vacated:
-                self._scene.detachSegmentNode(seg, node, undoable=True)
-            self._scene.editMoveBlockPins(
-                self._block,
-                self._pins,
-                after,
-                before,
-                undoable=True
-            )
-            self._scene.undo_stack.endMacro()
+            with undoMacro(self._scene.undo_stack, "editMoveBlockPins"):
+                for seg, node in vacated:
+                    self._scene.detachSegmentNode(seg, node, undoable=True)
+                self._scene.editMoveBlockPins(
+                    self._block,
+                    self._pins,
+                    after,
+                    before,
+                    undoable=True
+                )
             return True
         rubber_lines = [
             line for rubber in self._rubbers for line in rubber.geometry()
@@ -729,28 +733,27 @@ class MoveBlockPinsInteraction(
         mobile = {pin.node() for pin in self._pins}
         self._previewRestore()
         self._undo_stack.setIndex(0)
-        self._scene.undo_stack.beginMacro("editMoveBlockPins")
-        if rubber_segs:
-            self._scene.editDelete(rubber_segs, undoable=True)
-        for pin in self._pins:
-            node = pin.node()
-            for seg in list(node.segments()):
-                other = seg.otherNode(node)
-                if other in mobile:
-                    continue
-                self._scene.detachSegmentNode(seg, node, undoable=True)
-        self._scene.editMoveBlockPins(
-            self._block,
-            self._pins,
-            after,
-            before,
-            undoable=True
-        )
-        for line in rubber_lines:
-            self._scene.addSegment(line.p1(), line.p2(), undoable=True)
-        for pin in self._pins:
-            self._scene.connectFixedNode(pin.node(), undoable=True)
-        self._scene.undo_stack.endMacro()
+        with undoMacro(self._scene.undo_stack, "editMoveBlockPins"):
+            if rubber_segs:
+                self._scene.editDelete(rubber_segs, undoable=True)
+            for pin in self._pins:
+                node = pin.node()
+                for seg in list(node.segments()):
+                    other = seg.otherNode(node)
+                    if other in mobile:
+                        continue
+                    self._scene.detachSegmentNode(seg, node, undoable=True)
+            self._scene.editMoveBlockPins(
+                self._block,
+                self._pins,
+                after,
+                before,
+                undoable=True
+            )
+            for line in rubber_lines:
+                self._scene.addSegment(line.p1(), line.p2(), undoable=True)
+            for pin in self._pins:
+                self._scene.connectFixedNode(pin.node(), undoable=True)
         return True
 
     def _cancel(self : Self) -> None:

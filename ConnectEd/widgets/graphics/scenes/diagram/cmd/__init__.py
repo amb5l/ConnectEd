@@ -6,6 +6,8 @@ from PyQt6.QtCore    import QPointF
 from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui     import QUndoCommand
 
+from ......app import logger
+
 from ......core.check    import checked
 from ......core.required import required
 from ......core.utils    import camel2proper
@@ -47,6 +49,11 @@ def cmdExec(
     cmd      : CmdBase,
     undoable : bool
 ) -> None:
+    # A command marks itself obsolete when its constructor gives up, leaving
+    # it incomplete. Running it would fail (and QUndoStack.push runs redo).
+    if cmd.isObsolete():
+        logger().warning(f"Skipping obsolete command {type(cmd).__name__}")
+        return
     if undoable:
         if (undo_stack := scene.undo_stack) is None:
             raise TypeError("No undo stack")

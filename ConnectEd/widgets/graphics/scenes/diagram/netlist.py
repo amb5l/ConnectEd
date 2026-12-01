@@ -239,6 +239,9 @@ class Netlist:
             if refresh:
                 self._refreshSegments(refresh)
         elif subnet1 is not None:
+            # Still one subnet, but the removed segment may have carried the
+            # only net label naming it, so resolve the name again.
+            self._resolveSubnet(subnet1)
             self._refreshSegments([subnet1])
             self._dropIsolated(node1)
             self._dropIsolated(node2)

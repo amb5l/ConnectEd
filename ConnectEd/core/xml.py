@@ -2,7 +2,7 @@ from typing          import Self, Protocol, Any, cast, runtime_checkable
 from collections.abc import Callable, Mapping
 
 from PyQt6.QtCore    import QXmlStreamWriter, QXmlStreamReader, \
-                            QFile, QIODevice, QByteArray, QMimeData
+                            QFile, QIODevice, QByteArray, QMimeData, QSaveFile
 from PyQt6.QtWidgets import QApplication
 
 from ..app  import logger
@@ -97,15 +97,16 @@ def saveXml(
     if save_path == "":
         logger().warning(f"Document has no path to save to: {instance}")
         return None
-    temp_path = f"{save_path}.tmp"
-    temp_file = QFile(temp_path)
-    if not temp_file.open(
+    # QSaveFile writes a temporary file and replaces the target only on
+    # commit(), so a failed save leaves the existing file untouched.
+    file = QSaveFile(save_path)
+    if not file.open(
         QIODevice.OpenModeFlag.WriteOnly | QIODevice.OpenModeFlag.Text
     ):
-        logger().warning(f"Failed to open file {temp_path} for writing")
+        logger().error(f"Failed to open {save_path} for writing: {file.errorString()}")
         return None
     try:
-        xw = QXmlStreamWriter(temp_file)
+        xw = QXmlStreamWriter(file)
         xw.setAutoFormatting(True)
         xw.setAutoFormattingIndent(2)
         xw.writeStartDocument()
@@ -113,19 +114,18 @@ def saveXml(
         instance.toXml(xw)
         toXmlEndElement(xw)
         xw.writeEndDocument()
-    except Exception as e:
-        logger().error(f"Failed to save {save_path}: {e}")
-        temp_file.close()
-        temp_file.remove()
+    except Exception:
+        logger().exception(f"Failed to save {save_path}")
+        file.cancelWriting()
+        file.commit()  # discards the temporary file
         return None
-    temp_file.close()
-    if QFile.exists(save_path) and not QFile.remove(save_path):
-        logger().warning(f"Failed to replace {save_path}")
-        temp_file.remove()
+    if xw.hasError():
+        logger().error(f"Failed to write {save_path}: {file.errorString()}")
+        file.cancelWriting()
+        file.commit()
         return None
-    if not QFile.rename(temp_path, save_path):
-        logger().warning(f"Failed to rename {temp_path} to {save_path}")
-        temp_file.remove()
+    if not file.commit():
+        logger().error(f"Failed to save {save_path}: {file.errorString()}")
         return None
     return save_path
 
@@ -180,6 +180,13 @@ def loadXml(
                 doc = cast(FileXmlProtocol, doc_cls.fromXml(xr))
             except Exception:
                 logger().exception(f"Failed to load {path}")
+                return None
+            # A malformed or truncated file stops the reader part way, and
+            # fromXml returns what it read so far. Never use a partial load.
+            if xr.hasError():
+                logger().error(
+                    f"Failed to load {path}: line {xr.lineNumber()}: {xr.errorString()}"
+                )
                 return None
             doc.setPath(path)
             return doc

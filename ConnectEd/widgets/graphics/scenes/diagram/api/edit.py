@@ -12,6 +12,7 @@ from ......app import logger
 from ......core.check import checked
 from ......core.types import NoChange, NO_CHANGE, AlignH, AlignV, \
                              EdgeLoc, Direction, HandleId, RectHandleId
+from ......core.undo  import maybeUndoMacro
 from ......core.xml   import XmlProtocol
 
 from ....items.grip       import GripItem
@@ -210,37 +211,31 @@ class DiagramSceneApiEditMixin:
             if isinstance(parent, BlockItem) and parent not in items:
                 pins.append(item)
         # filter out items with parents apart from labels
-        for item in items:
-            if item.parentItem() is not None:
-                if isinstance(item, LabelItem):
-                    continue
-                items.remove(item)
+        items = [
+            item for item in items
+            if item.parentItem() is None or isinstance(item, LabelItem)
+        ]
         # check that there is something to do
         if items == [] and pins == []:
             logger().warning("No items to delete")
             return
-        # start macro
-        if undoable:
-            host.undo_stack.beginMacro("editDelete")
-        for pin in pins:
-            block = pin.parentItem()
-            if not isinstance(block, BlockItem):
-                continue
-            for seg in list(pin.node().segments()):
-                host.removeSegment(seg, undoable)
-            cmdExec(host, CmdDeleteBlockPin(block, pin), undoable)
-        # remove segments (netlist aware)
-        for item in items[:]:
-            if isinstance(item, SegmentItem):
-                host.removeSegment(item, undoable)
-                items.remove(item)
-        # delete remaining items
-        if items:
-            cmd = CmdDelete(host, items)
-            cmdExec(host, cmd, undoable)
-        # end macro
-        if undoable:
-            host.undo_stack.endMacro()
+        with maybeUndoMacro(host.undo_stack, "editDelete", undoable):
+            for pin in pins:
+                block = pin.parentItem()
+                if not isinstance(block, BlockItem):
+                    continue
+                for seg in list(pin.node().segments()):
+                    host.removeSegment(seg, undoable)
+                cmdExec(host, CmdDeleteBlockPin(block, pin), undoable)
+            # remove segments (netlist aware)
+            for item in items[:]:
+                if isinstance(item, SegmentItem):
+                    host.removeSegment(item, undoable)
+                    items.remove(item)
+            # delete remaining items
+            if items:
+                cmd = CmdDelete(host, items)
+                cmdExec(host, cmd, undoable)
 
     @checked
     def editPortPin(

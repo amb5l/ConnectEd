@@ -249,7 +249,7 @@ class MenuSeparator:
 @dataclass(frozen=True)
 class MenuAction:
     label   : str
-    handler : Callable[[], None]
+    handler : Callable[[], object]  # return value is ignored
     enabled : bool = True
 
 

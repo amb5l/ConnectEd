@@ -113,9 +113,14 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
     @override
     @checked
     def save(self : Self, path : str | None = None) -> bool:
+        # Mark clean only after the file is written, so a failed save
+        # still counts as unsaved changes.
+        if not super().save(path):
+            return False
         self._object.undo_stack.setClean()
         self._modified = []
-        return super().save(path)
+        self.onChanged()
+        return True
 
     @classmethod
     @checked

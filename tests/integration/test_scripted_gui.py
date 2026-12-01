@@ -12,6 +12,7 @@ from integration.gui.validators import (
     validateMainWindow,
     validateMainWidgets,
     validateMenus,
+    validateUnsavedClose,
 )
 
 
@@ -26,6 +27,7 @@ def test(app : cs.App) -> None:
     validateMenus(window, MENUS_STARTUP)
     validateHelpAbout(window)
     validateDiagram(window)
+    validateUnsavedClose(window)
 
     print("test finished")
 

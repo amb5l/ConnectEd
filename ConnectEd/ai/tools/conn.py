@@ -7,6 +7,7 @@ from typing import Any
 from PyQt6.QtCore import QPointF
 
 from ...core.check import checked
+from ...core.undo  import undoMacro
 
 from ..refs  import RefRegistry
 from ..types import ToolEntry
@@ -188,8 +189,8 @@ def _routeConnection(
     start : QPointF,
     legs  : list[tuple[str, float]],
 ) -> QPointF:
-    scene.undo_stack.beginMacro("addConnection")
-    try:
+    # All legs or none: a failure part way undoes the legs already added.
+    with undoMacro(scene.undo_stack, "addConnection"):
         pos  = QPointF(start)
         prev = QPointF(start)
         for axis, delta in legs:
@@ -199,6 +200,4 @@ def _routeConnection(
                 pos = QPointF(pos.x(), pos.y() + delta)
             scene.addSegment(prev, pos, undoable=True)
             prev = QPointF(pos)
-    finally:
-        scene.undo_stack.endMacro()
     return pos

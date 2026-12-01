@@ -6,7 +6,8 @@ from math   import isclose
 from PyQt6.QtCore import Qt, QPointF, QLineF
 from PyQt6.QtGui  import QPainterPath, QPainterPathStroker
 
-from ......core.check  import checked
+from ......core.check import checked
+from ......core.undo  import maybeUndoMacro
 
 from ....items.node    import NodeItem, FreeNodeItem, FixedNodeItem
 from ....items.segment import SegmentItem
@@ -204,7 +205,20 @@ class DiagramSceneApiConnMixin:
     ) -> None:
         """
         Create or find node at each endpoint.
+
+        When undoable, everything this does (endpoint nodes, segment splits,
+        new segments, culled nodes) is one undo step.
         """
+        host = asDiagramScene(self)
+        with maybeUndoMacro(host.undo_stack, "addSegment", undoable):
+            self._addSegment(p1_or_node1, p2_or_node2, undoable)
+
+    def _addSegment(
+        self        : Self,
+        p1_or_node1 : QPointF | NodeItem,
+        p2_or_node2 : QPointF | NodeItem,
+        undoable    : bool,
+    ) -> None:
         host = asDiagramScene(self)
         # get/create endpoint vertices/entries
         if isinstance(p1_or_node1, QPointF):
@@ -223,9 +237,6 @@ class DiagramSceneApiConnMixin:
         if p1 == p2 and node1 != node2:
             cmdExec(host, CmdAddSegment(host, node1, node2), undoable)
             return
-        # begin macro
-        if undoable:
-            host.undo_stack.beginMacro("addSegment")
         # get vertices items along line from p1 to p2
         line_path = QPainterPath()
         line_path.moveTo(p1)
@@ -251,9 +262,6 @@ class DiagramSceneApiConnMixin:
         for node in nodes:
             if isinstance(node, FreeNodeItem) and host.isRedundantNode(node):
                 cmdExec(host, CmdUnsplitSegment(host, node), undoable)
-        # end macro
-        if undoable:
-            host.undo_stack.endMacro()
 
     @checked
     def removeSegment(

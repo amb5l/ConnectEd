@@ -1,6 +1,7 @@
 """GUI integration validators (fat); names negotiable."""
 
 from .about        import validateHelpAbout
+from .close        import validateUnsavedClose
 from .diagram      import validateDiagram
 from .main_window  import validateMainWindow
 from .main_widgets import validateMainWidgets
@@ -11,5 +12,6 @@ __all__ = [
     "validateHelpAbout",
     "validateMainWindow",
     "validateMainWidgets",
-    "validateMenus"
+    "validateMenus",
+    "validateUnsavedClose",
 ]

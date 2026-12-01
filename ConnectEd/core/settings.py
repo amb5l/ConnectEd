@@ -300,9 +300,14 @@ class Settings(QObject):
         qsettings : QSettings,
         path      : str
     ) -> None:
-        """Recursively load settings from QSettings."""
+        """Recursively load settings from QSettings.
+
+        Stored values are merged into the defaults already in ``settings``,
+        so a default added in a later version survives loading an older store.
+        """
         for group in qsettings.childGroups():
-            settings[group] = {}
+            if not isinstance(settings.get(group), dict):
+                settings[group] = {}
             qsettings.beginGroup(group)
             self._load(settings[group], qsettings, f"{path}/{group}")
             qsettings.endGroup()
@@ -311,7 +316,7 @@ class Settings(QObject):
                 full_path = f"{path}/{key}"
                 kind = self._getSettingKind(full_path)
                 if kind is not None:
-                    logger().debug(f"Loading setting: {full_path} = {value} ({kind})")
+                    logger().debug(f"Loading setting: {full_path} ({kind})")
                     settings[key] = str2val(str(value), kind)
                 else:
                     logger().warning(f"Unknown setting: {full_path}")
@@ -322,16 +327,30 @@ class Settings(QObject):
         qsettings : QSettings,
         path      : str
     ) -> None:
-        """Recursively save settings to QSettings."""
+        """Recursively save settings to QSettings.
+
+        Only values that differ from the factory default are stored; a stored
+        value equal to its default is removed. Otherwise every default would be
+        frozen into the store, hiding later changes to settings.yaml and themes.
+        """
         for key, value in settings.items():
             if isinstance(value, dict):
                 qsettings.beginGroup(key)
                 self._save(value, qsettings, f"{path}/{key}")
                 qsettings.endGroup()
+                continue
+            full_path = f"{path}/{key}"
+            text = val2str(value)
+            try:
+                default = val2str(self._get(FACTORY_SETTINGS, full_path))
+            except KeyError:
+                default = None
+            if text == default:
+                qsettings.remove(key)
             else:
-                full_path = f"{path}/{key}"
-                logger().debug(f"Saving setting: {full_path} = {value}")
-                qsettings.setValue(key, val2str(value))
+                # Path only: values can be secrets (AI profile API keys).
+                logger().debug(f"Saving setting: {full_path}")
+                qsettings.setValue(key, text)
 
     def _toNamespace(self : Self, d : dict) -> SimpleNamespace:
         """Convert a dictionary to a SimpleNamespace."""

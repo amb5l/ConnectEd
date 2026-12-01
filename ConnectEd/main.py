@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui  import QIcon, QUndoStack
+from PyQt6.QtGui  import QIcon
 
 from .app       import ConnectEdApp
 from .resources import getIconPath, initResources
@@ -12,7 +12,7 @@ from .resources import getIconPath, initResources
 from .core.log       import logger
 from .core.args      import parseArgs
 from .core.settings  import Settings
-from .core.session   import Session
+from .core.session   import Session, releaseUndoStacks
 from .widgets.splash import Splash, progress
 
 
@@ -115,17 +115,9 @@ def main(func : Callable | None = None) -> int:
             failure.append(e)
     elif func is None or known_args.noexit or not known_args.cli:
         r = app.exec()
-    # Undo commands keep item pointers. Clear those stacks while the items
-    # still exist, or destroying a scene later aborts the process.
-    def _clearUndoStack(scene : object) -> None:
-        stack = getattr(scene, "undo_stack", None)
-        if isinstance(stack, QUndoStack):
-            stack.clear()
-
-    for doc in list(app.session()._open_docs):
-        _clearUndoStack(getattr(doc, "_object", None))
-        for scene in getattr(doc, "_scenes", {}).values():
-            _clearUndoStack(scene)
+    # Documents still open (Session.close does this for closed ones).
+    for doc in app.session().openDocs():
+        releaseUndoStacks(doc)
     app.session().releaseDocs()
     gc.collect()
     app.processEvents()

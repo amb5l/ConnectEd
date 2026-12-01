@@ -153,6 +153,11 @@ class Window(QMainWindow):
         if a0 is None:
             logger().warning("No close event")
             return
+        # Close documents first: each may ask to save, and Cancel keeps the
+        # application running.
+        if not self.navigator().docCloseAll():
+            a0.ignore()
+            return
         try:
             self._mdi_area.subWindowActivated.disconnect(
                 self._menu_bar._actions.onSubWindowActivated

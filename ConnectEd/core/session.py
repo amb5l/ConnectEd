@@ -4,6 +4,7 @@ from typing      import Self, ClassVar, cast
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtGui  import QUndoStack
 
 from ..app  import logger
 
@@ -12,6 +13,21 @@ from .defs  import APP_EXT
 from .doc   import Doc
 from .utils import cleanPath
 from .xml   import loadXml
+
+
+def releaseUndoStacks(doc : Doc) -> None:
+    """Clear the undo stacks of a document's scenes.
+
+    Undo commands keep item pointers. Destroying a scene whose stack still
+    holds commands aborts the process, so a document's stacks are cleared
+    when it is closed, while its items still exist.
+    """
+    scenes = [getattr(doc, "_object", None)]
+    scenes.extend(getattr(doc, "_scenes", {}).values())
+    for scene in scenes:
+        stack = getattr(scene, "undo_stack", None)
+        if isinstance(stack, QUndoStack):
+            stack.clear()
 
 
 @dataclass
@@ -84,16 +100,16 @@ class Session(QObject):
         self._open_docs.append(cast(Doc, doc))
         return cast(Doc, doc)
 
-    def save(self : Self, doc : Doc) -> None:
-        """Save a document."""
+    def save(self : Self, doc : Doc) -> bool:
+        """Save a document to its path. Returns False if it was not saved."""
         for open_doc in self._open_docs:
             if open_doc == doc:
                 if doc.path() == "":
                     logger().warning(f"Document has no path: {doc}")
-                else:
-                    doc.save()
-                return
+                    return False
+                return doc.save()
         logger().warning(f"Document not found: {doc}")
+        return False
 
     def saveAs(self : Self, doc : Doc, path : str) -> bool:
         """Save a document."""
@@ -102,6 +118,10 @@ class Session(QObject):
                 return doc.save(path)
         logger().warning(f"Document not found: {doc}")
         return False
+
+    def openDocs(self : Self) -> list[Doc]:
+        """Open documents (a copy: closing one does not disturb iteration)."""
+        return list(self._open_docs)
 
     def releaseDocs(self : Self) -> None:
         """Drop open documents while the application object still exists."""
@@ -113,6 +133,7 @@ class Session(QObject):
             if open_doc == doc:
                 self._open_docs.remove(open_doc)
                 self.docClosed.emit(doc)
+                releaseUndoStacks(doc)
                 return
         logger().warning(f"Document not found: {doc}")
 

@@ -124,6 +124,18 @@ I confirmed each of these in the source or by running it.
 
 ## 4. Undo/redo and data safety
 
+> **Status (2026-12-01): addressed.** Each fix has a test that fails on the old code.
+> - **Unsaved changes on quit:** confirmed, and worse than stated. No close path offered to save: not quitting, not File → Close, and not the Navigator's Close. Closing a modified document now asks Save / Discard / Cancel, and Cancel stops the close or the quit. This is step 5 of the old `CLOSE.md` plan. The scripted GUI test covers each choice.
+> - **Closed documents and undo:** a document closed during a session kept its undo stack, which could crash the app on exit. `Session.close` now clears it.
+> - **Saving:** `saveXml` uses `QSaveFile` and checks for write errors. A failed save leaves the old file intact. `HdlSchematicDiagramDoc.save` no longer marks the document clean before writing.
+> - **Loading:** `loadXml` rejects malformed or truncated files instead of loading part of them. The Navigator now warns when a save or an open fails.
+> - **Undo macros:** `core/undo.py` adds `undoMacro`. The macro is always closed, and if the body raises, what it already applied is rolled back. Every macro site uses it, including the AI connection tool. `addSegment` is now one undo step; before, a single wire took three.
+> - **Commands:** `cmdExec` and the move previews skip obsolete commands. The rubber-band commands initialise their Qt base before marking themselves obsolete.
+> - **Netlist:** removing a segment that doesn't split its subnet now re-resolves the subnet's name.
+> - **Settings:** loading merges stored values into the defaults, and saving stores only changed values. Values stored by older versions stay until the user resets. Values are no longer written to the log, which also covers the API-key leak in §5.2 #6.
+>
+> Also fixed along the way: §3 #5 (`editDelete` modified a list while iterating over it).
+
 **Unsaved changes on quit (probable).** [Window.closeEvent](../ConnectEd/widgets/window/__init__.py#L152) never calls `mayCloseSubWindow` or `closeAllSubWindows`. Quitting the app probably drops unsaved edits without showing `UnsavedChangesDialog`. This is the highest-priority data-loss risk.
 
 **Saving (`core/xml.py:89-130`):**

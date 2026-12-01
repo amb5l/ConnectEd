@@ -18,9 +18,10 @@ class UnsavedChangesDialog(QDialog):
 
     @checked
     def __init__(
-        self   : Self,
-        text   : str,
-        parent : QWidget
+        self         : Self,
+        text         : str,
+        parent       : QWidget,
+        commit_label : str = "Commit",
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Unsaved Changes")
@@ -31,7 +32,7 @@ class UnsavedChangesDialog(QDialog):
         self._text_layout.addWidget(self._text_label)
         self._dialog_layout.addLayout(self._text_layout)
         self._buttons_layout = QHBoxLayout()
-        self._commit_button = QPushButton("Commit")
+        self._commit_button = QPushButton(commit_label)
         self._commit_button.setAutoDefault(False)
         self._commit_button.setDefault(False)
         self._commit_button.clicked.connect(self._onCommitClicked)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing      import Self, Protocol, TypeVar, Generic
+from typing      import Self, Protocol, TypeVar, Generic, cast
 from abc         import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -71,6 +71,10 @@ class Doc(ABC, Generic[T]):
         ``subject=None`` → document-level; otherwise that bound row.
         """
         ...
+
+    def isModified(self : Self) -> bool:
+        """True when the document has edits that are not saved to its file."""
+        return not self.isClean(cast(DocSubjectProtocol, self._object))
 
     @classmethod
     def tag(cls : type[Self]) -> str:
