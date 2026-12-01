@@ -1,6 +1,9 @@
 import ConnectEd.scripting as cs
 
-from typing import Self
+from typing  import Self
+from pathlib import Path
+
+from integration.scripted       import runScript
 
 from integration.gui.specs      import MAIN_WIDGETS, MENUS_STARTUP
 from integration.gui.validators import (
@@ -28,8 +31,8 @@ def test(app : cs.App) -> None:
 
 
 class TestScriptedGUI:
-    def test_scripted_gui(self : Self) -> None:
-        cs.run(test, ["--nosplash"])
+    def test_scripted_gui(self : Self, tmp_path : Path) -> None:
+        runScript(Path(__file__), tmp_path)
 
 
 if __name__ == "__main__":

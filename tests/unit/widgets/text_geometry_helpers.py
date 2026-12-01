@@ -10,13 +10,15 @@ from dataclasses import dataclass
 from PyQt6.QtCore    import QPointF, QRectF
 from PyQt6.QtWidgets import QGraphicsSimpleTextItem, QGraphicsTextItem
 
-from ConnectEd.core.db    import DesignDbNode
 from ConnectEd.core.types import AlignH, AlignV, DataKind, RectHandleId
 from ConnectEd.core.utils import val2str
 
-from ConnectEd.widgets.graphics.items.label    import LabelItem
-from ConnectEd.widgets.graphics.items.polyline import PolylineItem
-from ConnectEd.widgets.graphics.items.text     import TextItem, TextLineRenderer
+from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
+
+from ConnectEd.widgets.graphics.items.base_text import TextLineRenderer
+from ConnectEd.widgets.graphics.items.label     import LabelItem
+from ConnectEd.widgets.graphics.items.polyline  import PolylineItem
+from ConnectEd.widgets.graphics.items.text      import TextItem
 
 from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
 
@@ -122,6 +124,12 @@ def _apply_text_transform(
         label.updateTransform()
 
 
+def caption_label(poly : PolylineItem) -> LabelItem:
+    labels = poly.labelItems(poly.properties[CAPTION])
+    assert len(labels) == 1, f"expected one {CAPTION} label, got {len(labels)}"
+    return labels[0]
+
+
 def apply_permutation(poly : PolylineItem, row : int, col : int) -> None:
     align_idx         = row // 16
     parent_orient_idx = row % 16
@@ -135,8 +143,7 @@ def apply_permutation(poly : PolylineItem, row : int, col : int) -> None:
 
     _apply_parent_transform(poly, parent_rot, parent_mh, parent_mv)
 
-    label = poly.properties.text(CAPTION)
-    assert label is not None
+    label = caption_label(poly)
     label.setAlignH(align_h)
     label.setAlignV(align_v)
     _apply_text_transform(label, text_rot, text_mh, text_mv)
@@ -145,15 +152,15 @@ def apply_permutation(poly : PolylineItem, row : int, col : int) -> None:
 
 def make_chevron_polyline() -> PolylineItem:
     poly = PolylineItem(vertices=_CHEVRON_VERTICES)
-    poly.properties.add(CAPTION, DataKind.STR, SHORT)
-    poly.properties.addText(
-        CAPTION,
-        cleat      = RectHandleId.MIDDLE_RIGHT,
-        x          = 0.0,
-        y          = 0.0,
-        origin     = RectHandleId.MIDDLE_LEFT,
-        align_h    = AlignH.LEFT,
-        align_v    = AlignV.MIDDLE,
+    caption = poly.propertyAdd(CAPTION, DataKind.STR, SHORT)
+    assert caption is not None
+    LabelItem(
+        caption,
+        cleat   = RectHandleId.MIDDLE_RIGHT,
+        pos     = QPointF(0.0, 0.0),
+        origin  = RectHandleId.MIDDLE_LEFT,
+        align_h = AlignH.LEFT,
+        align_v = AlignV.MIDDLE,
     )
     return poly
 
@@ -176,18 +183,15 @@ def build_parented_text_matrix(scene : DiagramScene) -> list[TextCase]:
             )
             apply_permutation(poly, row, col)
             scene.addItem(poly)
-            label = poly.properties.text(CAPTION)
-            assert label is not None
+            label = caption_label(poly)
             cases.append(TextCase(row = row, col = col, poly = poly, label = label))
     return cases
 
 
-def build_design() -> DesignDbNode:
-    node = DesignDbNode()
-    node.setText("TextPermutations")
-    scene = node.scene()
-    build_parented_text_matrix(scene)
-    return node
+def build_design() -> HdlSchematicDiagramDoc:
+    doc = HdlSchematicDiagramDoc("TextPermutations")
+    build_parented_text_matrix(doc._object)
+    return doc
 
 
 def collect_cases_from_scene(scene : DiagramScene) -> list[TextCase]:
@@ -201,8 +205,7 @@ def collect_cases_from_scene(scene : DiagramScene) -> list[TextCase]:
         pos = poly.pos()
         col = int((pos.x() - GRID_ORIGIN.x()) / X_STEP)
         row = int((pos.y() - GRID_ORIGIN.y()) / Y_STEP)
-        label = poly.properties.text(CAPTION)
-        assert label is not None
+        label = caption_label(poly)
         cases.append(TextCase(row = row, col = col, poly = poly, label = label))
     return cases
 

@@ -1,3 +1,10 @@
+"""Command line arguments.
+
+``main()`` parses the real command line with ``parseArgs()``. Until then,
+``knownArgs()`` returns the defaults, so importing the app (from tests, or
+from a host process with its own arguments) never reads a foreign ``sys.argv``.
+"""
+
 import argparse
 
 parser = argparse.ArgumentParser(
@@ -12,4 +19,17 @@ parser.add_argument("--dump", action="store_true", help="dump settings")
 parser.add_argument("-x", "--exec", metavar="SCRIPT", help="execute script file")
 parser.add_argument("--noexit", action="store_true", help="do not exit after script execution")
 parser.add_argument("-v", "--version", action="store_true", help="print version")
-known_args, unknown_args = parser.parse_known_args()
+
+_known_args : argparse.Namespace = parser.parse_known_args([])[0]
+
+
+def parseArgs(argv : list[str] | None = None) -> argparse.Namespace:
+    """Parse ``argv`` (default: ``sys.argv[1:]``). Unknown arguments are left for Qt."""
+    global _known_args
+    _known_args = parser.parse_known_args(argv)[0]
+    return _known_args
+
+
+def knownArgs() -> argparse.Namespace:
+    """Arguments from the last ``parseArgs()``, or the defaults."""
+    return _known_args

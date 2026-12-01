@@ -152,11 +152,11 @@ def test_get_items_returns_requested_properties(monkeypatch) -> None:
     item = MagicMock()
     item.parentItem.return_value = None
     item.settingsName.return_value = "Block"
-    item.properties.has.side_effect = lambda name: name in ("X", "Width")
-    item.properties.value.side_effect = lambda name: {
-        "X"     : 10.0,
-        "Width" : 50.0,
-    }.get(name)
+    # PropertiesMixin.properties is a dict of Property objects.
+    item.properties = {
+        name : MagicMock(value=MagicMock(return_value=value))
+        for name, value in (("X", 10.0), ("Width", 50.0))
+    }
 
     def isinstance_stub(obj, cls) -> bool:
         if obj is item:

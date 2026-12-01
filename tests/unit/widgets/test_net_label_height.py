@@ -34,7 +34,7 @@ def test_net_label_default_height_constraint(connect_ed_app : ConnectEdApp) -> N
     label = NetLabelItem(name="Name", value="clk")
 
     assert label.height() == PITCH
-    assert label.properties.default("Height") == float(PITCH)
+    assert label.properties["Height"].default() == float(PITCH)
     assert label.handleRect().height() == pytest.approx(PITCH)
     assert label.alignV() == AlignV.MIDDLE
-    assert label.properties.default("AlignV") == AlignV.MIDDLE
+    assert label.properties["AlignV"].default() == AlignV.MIDDLE

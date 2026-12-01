@@ -146,5 +146,5 @@ def test_net_kind_for_segment_prefers_net_suffix(
     net.suffix = "31:0"
     scene.netlist._refreshSegments([subnet])
 
-    assert scene.netlist.netKindForSegment(seg) == NetKind.VECTOR
+    assert scene.netlist.segmentNetKind(seg) == NetKind.VECTOR
     assert seg.netKind() == NetKind.VECTOR

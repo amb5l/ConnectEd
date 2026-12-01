@@ -31,11 +31,6 @@ def test_connected_session_seeds_system_prompt(
         "ConnectEd.ai.session.getProfile",
         lambda profile_id: profile if profile_id == "1" else None,
     )
-    monkeypatch.setattr(
-        "ConnectEd.ai.session.createProviderForProfile",
-        lambda *args, **kwargs: object(),
-    )
-
     class _FakeSettings:
         def get(self, path : str) -> str:
             return ""
@@ -57,7 +52,10 @@ def test_connected_session_seeds_system_prompt(
             return None
 
     session = AiChatSession(FakeWindow(), FakeDock())  # type: ignore[arg-type]
-    assert len(session._messages) == 1
-    assert session._messages[0].role == "system"
-    assert "ConnectEd" in session._messages[0].content
-    assert "**ping**" in session._messages[0].content
+    try:
+        assert len(session._messages) == 1
+        assert session._messages[0].role == "system"
+        assert "ConnectEd" in session._messages[0].content
+        assert "**ping**" in session._messages[0].content
+    finally:
+        session.shutdown()

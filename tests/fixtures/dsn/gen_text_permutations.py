@@ -1,8 +1,8 @@
-"""Save text_permutations.dsn for viewing (run from repo root with venv Python).
+"""Save text_permutations.sch.hdl.ce for viewing (run from repo root with venv Python).
 
 Equivalent to::
 
-    pytest tests/unit/widgets/test_text_item_geometry.py --save-dsn tests/fixtures/dsn/text_permutations.dsn -q
+    pytest tests/unit/widgets/test_text_item_geometry.py --save-dsn tests/fixtures/dsn/text_permutations.sch.hdl.ce -q
 """
 
 import subprocess
@@ -10,7 +10,7 @@ import sys
 
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent / "text_permutations.dsn"
+OUT = Path(__file__).resolve().parent / "text_permutations.sch.hdl.ce"
 _REPO = Path(__file__).resolve().parents[2]
 _PYTHON = _REPO / ".venv" / "Scripts" / "python.exe"
 

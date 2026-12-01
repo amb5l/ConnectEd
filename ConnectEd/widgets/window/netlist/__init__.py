@@ -19,7 +19,7 @@ class NetlistBrowser(TreeView):
     _model   : QStandardItemModel
 
     @checked
-    def __init__(self : Self, parent : QWidget) -> None:
+    def __init__(self : Self, parent : QWidget | None) -> None:
         self._diagram = None
         self._model = QStandardItemModel()
         self._model.setHorizontalHeaderLabels(_HEADERS)

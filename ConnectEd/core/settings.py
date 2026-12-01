@@ -9,6 +9,7 @@ including loading, saving, and accessing configuration values.
 # persistant settings for application
 # session settings for diagram and library
 
+import os
 import yaml
 
 from typing              import Self, Any
@@ -24,6 +25,18 @@ from .check  import checked
 from .defs   import ORG_NAME, APP_NAME, DEFS
 from .themes import BUILTIN_THEMES, loadTheme
 from .utils  import getDefaultPath, val2str, str2val
+
+
+# Tests set this so they never touch the user's real settings store.
+SETTINGS_DIR_ENV = "CONNECTED_SETTINGS_DIR"
+
+
+def _qsettings() -> QSettings:
+    """Persistent store: the native one, or an INI file under SETTINGS_DIR_ENV."""
+    if settings_dir := os.environ.get(SETTINGS_DIR_ENV):
+        path = Path(settings_dir) / f"{APP_NAME}.ini"
+        return QSettings(str(path), QSettings.Format.IniFormat)
+    return QSettings(ORG_NAME, APP_NAME)
 
 
 # Leaf path -> type name for app settings (from export of FACTORY_SETTINGS).
@@ -208,7 +221,7 @@ class Settings(QObject):
     def reset(self : Self) -> None:
         """Clear all saved settings from QSettings."""
         logger().info("Clearing all persistent settings")
-        qsettings = QSettings(ORG_NAME, APP_NAME)
+        qsettings = _qsettings()
         qsettings.clear()
         self._settings = self._deepCopy(FACTORY_SETTINGS)
         self.changed.emit()
@@ -217,7 +230,7 @@ class Settings(QObject):
     def load(self : Self) -> None:
         """Load settings from QSettings into the settings store."""
         logger().debug("Loading settings")
-        qsettings = QSettings(ORG_NAME, APP_NAME)
+        qsettings = _qsettings()
         for group in FACTORY_SETTINGS.keys():
             qsettings.beginGroup(group)
             self._load(self._settings[group], qsettings, group)
@@ -228,7 +241,7 @@ class Settings(QObject):
     def save(self : Self) -> None:
         """Save settings to QSettings storage."""
         logger().debug("Saving settings")
-        qsettings = QSettings(ORG_NAME, APP_NAME)
+        qsettings = _qsettings()
         for group, value in self._settings.items():
             qsettings.beginGroup(group)
             self._save(value, qsettings, group)

@@ -2,6 +2,8 @@
 
 import pytest
 
+from types import SimpleNamespace
+
 from PyQt6.QtWidgets import QApplication
 
 from ConnectEd.ai.session                  import AiChatSession
@@ -14,6 +16,16 @@ def qapp():
     if app is None:
         app = QApplication([])
     yield app
+
+
+def _dockState(profile_id : str, provider : str, model : str) -> SimpleNamespace:
+    # Stand-in for AiChatDock state. Do not use AiChatDock.__new__: a QDockWidget
+    # wrapper without its C++ object crashes the interpreter when collected.
+    return SimpleNamespace(
+        _profile_id = profile_id,
+        _provider   = provider,
+        _model      = model,
+    )
 
 
 def test_unbound_dock_title_ignores_configured_profiles(
@@ -34,27 +46,20 @@ def test_unbound_dock_title_ignores_configured_profiles(
     ]
     monkeypatch.setattr("ConnectEd.ai.profiles.loadProfiles", lambda: profiles)
 
-    dock = AiChatDock.__new__(AiChatDock)
-    dock._profile_id = ""
-    dock._provider = ""
-    dock._model = ""
-
-    assert dock.providerLabel() == "no provider"
-    assert not dock.isConnected()
+    dock = _dockState("", "", "")
+    assert AiChatDock.providerLabel(dock) == "no provider"  # type: ignore[arg-type]
+    assert not AiChatDock.isConnected(dock)  # type: ignore[arg-type]
 
 
 def test_connected_dock_requires_profile_and_model(qapp) -> None:
-    dock = AiChatDock.__new__(AiChatDock)
-    dock._profile_id = "1"
-    dock._provider = "xai"
-    dock._model = "grok-3"
-    assert dock.isConnected()
+    dock = _dockState("1", "xai", "grok-3")
+    assert AiChatDock.isConnected(dock)  # type: ignore[arg-type]
 
     dock._model = ""
-    assert not dock.isConnected()
+    assert not AiChatDock.isConnected(dock)  # type: ignore[arg-type]
 
 
-def test_unbound_session_has_no_provider(
+def test_unbound_session_is_not_connected(
     qapp,
     monkeypatch : pytest.MonkeyPatch,
 ) -> None:
@@ -87,4 +92,8 @@ def test_unbound_session_has_no_provider(
             return None
 
     session = AiChatSession(FakeWindow(), FakeDock())  # type: ignore[arg-type]
-    assert session._provider is None
+    try:
+        assert not session._isConnected()
+        assert session._messages == []
+    finally:
+        session.shutdown()

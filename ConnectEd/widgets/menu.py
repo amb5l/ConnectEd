@@ -8,8 +8,6 @@ from PyQt6.QtGui     import QAction
 from ..core.check import checked
 from ..core.types import MenuAction, MenuSub, MenuSeparator, MenuEntry
 
-from .action      import Action
-
 
 class Menu(QMenu):
 
@@ -63,19 +61,20 @@ class Menu(QMenu):
         submenus = {}
         for a in self.actions():
             if (menu := a.menu()) is None:
-                raise RuntimeError("No menu")
-            submenus[menu.title().replace("&", "")] = a.menu()
+                continue  # plain action or separator
+            submenus[menu.title().replace("&", "")] = menu
         return submenus
 
-    def getActions(self : Self) -> dict[str, Action]:
-        actions = {}
+    def getActions(self : Self) -> dict[str, QAction]:
+        """Leaf actions by label. Separators and submenus are skipped."""
+        actions : dict[str, QAction] = {}
         for a in self.actions():
-            if not isinstance(a, Action):
-                raise RuntimeError("Bad action")
+            if a.isSeparator() or a.menu() is not None:
+                continue
             actions[a.text().replace("&", "").replace("...", "")] = a
         return actions
 
-    def getAction(self : Self, name : str) -> Action | None:
+    def getAction(self : Self, name : str) -> QAction | None:
         actions = self.getActions()
         return actions[name] if name in actions else None
 

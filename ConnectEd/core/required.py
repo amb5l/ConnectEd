@@ -27,5 +27,5 @@ def required(fn : F) -> F:
             name = f"{type(args[0]).__name__}.{fn.__name__}"
         raise NotImplementedError(f"{name} must be implemented by a subclass")
 
-    setattr(wrapper, "__isabstractmethod__", True)
+    setattr(wrapper, "__isabstractmethod__", True)  # noqa: B010 (mypy rejects attribute assignment on a callable)
     return cast(F, wrapper)

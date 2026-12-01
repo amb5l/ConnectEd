@@ -14,7 +14,7 @@ from PyQt6.QtGui     import QIcon, QCloseEvent
 from ...app       import app, logger, settings
 from ...resources import getIconPath
 
-from ...core.args  import known_args
+from ...core.args  import knownArgs
 from ...core.check import checked
 from ...core.defs  import APP_NAME
 from ...ai.lock    import AiEditLock as AiEditLock
@@ -139,7 +139,7 @@ class Window(QMainWindow):
         self._restoreDockState()
 
         # ready — the splash shows this window when it finishes
-        if not app().cli() and known_args.nosplash:
+        if not app().cli() and knownArgs().nosplash:
             self.show()
             self.raise_()
             self.activateWindow()

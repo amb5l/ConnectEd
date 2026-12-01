@@ -92,7 +92,7 @@ def test_segment_subscribes_to_endpoint_nodes(connect_ed_app : ConnectEdApp) -> 
     seg = SegmentItem(n1, n2)
     assert seg in n1._subs[SCENE_POS_CHANGE]
     assert seg in n2._subs[SCENE_POS_CHANGE]
-    assert n1._subs[SCENE_POS_CHANGE][seg] == SegmentItem._SCENE_POS_METHOD
+    assert n1._subs[SCENE_POS_CHANGE][seg] == "onGeometryChanged"
 
 
 def test_segment_unsubscribes_on_disconnect(connect_ed_app : ConnectEdApp) -> None:

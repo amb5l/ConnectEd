@@ -189,7 +189,7 @@ class PreviewStateMixin(ABC):
     def _previewRestoreTarget(self : Self, target : Any, state : Any) -> None:
         ...
 
-    def _previewDidRestore(self : Self) -> None:
+    def _previewDidRestore(self : Self) -> None:  # noqa: B027 (optional hook)
         """Hook for interactions that need post-restore cleanup."""
         pass
 

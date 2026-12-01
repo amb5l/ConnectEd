@@ -1,26 +1,15 @@
 """Block-format TextItem must honour horizontal alignment within a width constraint."""
 
-import logging
 import pytest
 
 from PyQt6.QtCore    import QPointF
-from PyQt6.QtWidgets import QApplication, QGraphicsSimpleTextItem
+from PyQt6.QtWidgets import QGraphicsSimpleTextItem
 
-from ConnectEd.app                             import ConnectEdApp
-from ConnectEd.core.settings                   import Settings
-from ConnectEd.core.types                      import AlignH
-from ConnectEd.widgets.graphics.items.text     import TextItem, TextBlockRenderer
-from ConnectEd.widgets.graphics.scenes.drawing import DrawingScene
-
-
-@pytest.fixture
-def connect_ed_app() -> ConnectEdApp:
-    app = QApplication.instance()
-    if not isinstance(app, ConnectEdApp):
-        app = ConnectEdApp()
-    app.setSettings(Settings())
-    app.setLogger(logging.getLogger("test"))
-    return app
+from ConnectEd.app                              import ConnectEdApp
+from ConnectEd.core.types                       import AlignH
+from ConnectEd.widgets.graphics.items.base_text import TextBlockRenderer
+from ConnectEd.widgets.graphics.items.text      import TextItem
+from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 
 
 def _glyph_scene_rect(item : TextItem) -> tuple[float, float, float, float]:
@@ -37,7 +26,7 @@ def _glyph_scene_rect(item : TextItem) -> tuple[float, float, float, float]:
 def test_block_text_center_align_within_width(
     connect_ed_app : ConnectEdApp,
 ) -> None:
-    scene = DrawingScene()
+    scene = DiagramScene(fresh=False)
     item = TextItem(text="hello", pos=QPointF(100.0, 100.0), width=80.0)
     item.setBlock(True)
     item.setAlignH(AlignH.CENTER)
@@ -55,7 +44,7 @@ def test_block_text_center_align_within_width(
 def test_block_text_center_align_auto_width_multiline(
     connect_ed_app : ConnectEdApp,
 ) -> None:
-    scene = DrawingScene()
+    scene = DiagramScene(fresh=False)
     item = TextItem(
         text="Destination Register\nData Source",
         pos=QPointF(100.0, 100.0),

@@ -10,18 +10,26 @@ from .app       import ConnectEdApp
 from .resources import getIconPath, initResources
 
 from .core.log       import logger
-from .core.args      import known_args
+from .core.args      import parseArgs
 from .core.settings  import Settings
 from .core.session   import Session
 from .widgets.splash import Splash, progress
 
 
 def main(func : Callable | None = None) -> int:
-    def _func():
+    known_args = parseArgs()
+    # An exception escaping a Qt slot aborts the process with no traceback,
+    # so the script's exception is held here and re-raised after shutdown.
+    failure : list[BaseException] = []
+
+    def _func() -> None:
         if func is None:
             raise RuntimeError("No function")
         try:
             func(app)
+        except BaseException as e:
+            logger.exception("script failed")
+            failure.append(e)
         finally:
             if not known_args.noexit:
                 w = app.window()
@@ -100,7 +108,11 @@ def main(func : Callable | None = None) -> int:
         splash.finish(app.window())
     r = 0
     if func is not None and known_args.cli:
-        func(app)
+        try:
+            func(app)
+        except BaseException as e:
+            logger.exception("script failed")
+            failure.append(e)
     elif func is None or known_args.noexit or not known_args.cli:
         r = app.exec()
     # Undo commands keep item pointers. Clear those stacks while the items
@@ -119,6 +131,8 @@ def main(func : Callable | None = None) -> int:
     app.processEvents()
     app.settings().save()
     logger.info("finished")
+    if failure:
+        raise failure[0]
     return r
 
 if __name__ == "__main__":

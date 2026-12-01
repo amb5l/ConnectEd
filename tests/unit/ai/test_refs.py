@@ -3,7 +3,9 @@
 import json
 import pytest
 
-from ConnectEd.ai.refs import RefRegistry, refKind, toolError, toolOk
+from ConnectEd.ai.refs        import RefRegistry, refKind
+from ConnectEd.ai.tools.utils import toolError, toolOk
+
 
 def test_tool_error_and_ok_json() -> None:
     err = json.loads(toolError("nope"))

@@ -18,7 +18,7 @@ from ConnectEd.scripting import (
 
 MENUS_BASE : dict[str, list] = {
     "File" : [
-        {"New" : ["Design", "Library"]},
+        "New",
         "Open",
         "Save",
         "Save As",
@@ -64,7 +64,8 @@ MENUS_BASE : dict[str, list] = {
         "Log",
     ],
     "AI" : [
-        {"New Chat" : ["no provider"]},
+        # Tests run with empty settings, so no AI profiles exist.
+        {"New Chat" : ["(add an AI profile)"]},
         "Settings",
     ],
     "Help" : [

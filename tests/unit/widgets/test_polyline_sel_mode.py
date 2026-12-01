@@ -1,28 +1,13 @@
 """Polyline selection mode resets on select/deselect transitions."""
 
-import logging
-import pytest
-
-from PyQt6.QtCore    import QPointF
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QPointF
 
 from ConnectEd.app                             import ConnectEdApp
-from ConnectEd.core.settings                   import Settings
 from ConnectEd.widgets.graphics.items.polyline import PolylineItem
-from ConnectEd.widgets.graphics.scenes.drawing import DrawingScene
+from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
 
 
-@pytest.fixture
-def connect_ed_app() -> ConnectEdApp:
-    app = QApplication.instance()
-    if not isinstance(app, ConnectEdApp):
-        app = ConnectEdApp()
-    app.setSettings(Settings())
-    app.setLogger(logging.getLogger("test"))
-    return app
-
-
-def _polyline(scene : DrawingScene) -> PolylineItem:
+def _polyline(scene : DiagramScene) -> PolylineItem:
     item = PolylineItem(
         QPointF(0.0, 0.0),
         vertices = [QPointF(100.0, 0.0), QPointF(100.0, 100.0)],
@@ -34,7 +19,7 @@ def _polyline(scene : DrawingScene) -> PolylineItem:
 def test_polyline_sel_mode_resets_on_select(
     connect_ed_app : ConnectEdApp,
 ) -> None:
-    scene = DrawingScene()
+    scene = DiagramScene(fresh=False)
     item = _polyline(scene)
     item.setSelectMode(1)
 
@@ -46,7 +31,7 @@ def test_polyline_sel_mode_resets_on_select(
 def test_polyline_sel_mode_resets_on_deselect(
     connect_ed_app : ConnectEdApp,
 ) -> None:
-    scene = DrawingScene()
+    scene = DiagramScene(fresh=False)
     item = _polyline(scene)
     item.setSelected(True)
     item.setSelectMode(1)
@@ -66,7 +51,7 @@ def test_polyline_loaded_starts_in_outline_mode(
 def test_polyline_new_vertex_grips_visible_in_edit_mode(
     connect_ed_app : ConnectEdApp,
 ) -> None:
-    scene = DrawingScene()
+    scene = DiagramScene(fresh=False)
     item = PolylineItem(
         QPointF(0.0, 0.0),
         vertices = [QPointF(100.0, 0.0)],

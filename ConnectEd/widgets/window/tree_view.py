@@ -19,7 +19,7 @@ class TreeView(UiFontSizeMixin, QTreeView):
     def __init__(
         self   : Self,
         model  : QAbstractItemModel,
-        parent : QWidget
+        parent : QWidget | None
     ) -> None:
         super().__init__(parent)
         self.setModel(model)
