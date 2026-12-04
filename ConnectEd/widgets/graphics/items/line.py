@@ -118,6 +118,14 @@ class LineItem(
             case LineHandleId.P2:
                 self.setP2(self.p2() + d)
 
+    @override
+    @checked
+    def onPositionChanged(self : Self, _pos : QPointF | None = None) -> None:
+        # A line has no X/Y properties: its position is P1, and P2 is stored
+        # relative to it, so a move changes both endpoints.
+        for name in ("X1", "Y1", "X2", "Y2"):
+            self.properties[name].notify()
+
     def updateHandles(self : Self) -> None:
         self._handles[LineHandleId.P2].setPos(self._line.p2())
 
