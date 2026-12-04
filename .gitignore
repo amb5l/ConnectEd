@@ -5,3 +5,4 @@ ConnectEd.egg-info/
 **/__pycache__/**
 **/*.tokens
 **/*.interp
+.claude/settings.local.json
