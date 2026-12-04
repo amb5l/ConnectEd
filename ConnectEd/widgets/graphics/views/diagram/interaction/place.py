@@ -356,14 +356,15 @@ class DiagramPlaceConnInteraction(DiagramInteraction):
         ]
         # create first segment
         self._scene.addSegment(self._p0(), self._p1(), undoable=True)
-        completed = False
         if terminals_1:
             # terminal reached at end of first preview segment
             self._cleanup()
+            completed = True
         elif complete or terminals_2:
             # complete or terminal reached at end of second preview segment
             self._scene.addSegment(self._p1(), self._p2(), undoable=True)
             self._cleanup()
+            completed = True
         else:
             # continue interaction
             self._restart(pos)
