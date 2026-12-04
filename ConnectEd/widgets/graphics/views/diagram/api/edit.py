@@ -15,12 +15,14 @@ from ....query  import QueryWindow
 from ....scenes import withScene
 
 from ....items.port      import PortItem
+from ....items.block     import BlockItem
 from ....items.block_pin import BlockPinItem
 
 from ..interaction import RotateItemMixin
 from ..host        import asDiagramView
 
-from ..interaction.move  import MoveInteraction, MoveGripInteraction
+from ..interaction.move  import MoveInteraction, MoveGripInteraction, \
+                                MoveBlockPinsInteraction
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -125,6 +127,27 @@ class DiagramViewApiEditMixin:
         host = asDiagramView(self)
         host.state.interact(
             MoveGripInteraction(host, grip, pos), host.stateEditMoveGrip
+        )
+
+    @checked
+    def editMovePins(
+        self  : Self,
+        pin   : BlockPinItem,
+        slide : bool = True
+    ) -> None:
+        """Move a block pin along its block's edge, with any selected sibling
+        pins. Slide keeps the pins' wires attached; Move leaves them."""
+        host = asDiagramView(self)
+        if not isinstance(block := pin.parentItem(), BlockItem):
+            raise TypeError("Block pin is not on a block")
+        scene = block.scene()
+        selected = scene.selectedItems() if scene is not None else []
+        pins = host._siblingBlockPins(selected)
+        if pin not in pins:
+            pins = [pin]
+        host.state.interact(
+            MoveBlockPinsInteraction(host, block, pins, slide=slide),
+            host.stateEditMovePins
         )
 
     @withScene

@@ -176,15 +176,16 @@ class MoveGripItem(OriginGripShapeMixin, HandleGripItem):
     ) -> list[QAction | QMenu]:
         if (item := self.item()) is None:
             raise TypeError("No item")
+        # QAction.triggered passes a checked flag, so the lambdas take no
+        # parameters: a defaulted one (lambda i=item) would receive it.
         entries : list[QAction | QMenu] = [
             view.action(
-                "Slide", lambda i = item: view.editSlide([i], self.scenePos())
+                "Slide", lambda: view.editSlide([item], self.scenePos())
             ),
             view.action(
-                "Move", lambda i = item: view.editMove([i], self.scenePos())
+                "Move", lambda: view.editMove([item], self.scenePos())
             )
         ]
-        item = self.item()
         if isinstance(item, ItemTransformMixin) and item.hasOrigin():
             if (h := self.handle()) is not None:
                 entries.extend([
@@ -207,7 +208,15 @@ class ResizeGripItem(MoveGripItem):
         view : DiagramView,
         spos : QPointF
     ) -> list[QAction | QMenu]:
-        raise NotImplementedError("Need Label support")
+        from .block     import BlockItem     # circular: these import grip
+        from .block_pin import BlockPinItem
+        item = self.item()
+        if isinstance(item, BlockPinItem) and isinstance(item.parentItem(), BlockItem):
+            # A pin's grips move it along its block's edge, as dragging does.
+            return [
+                view.action("Slide", lambda: view.editMovePins(item, slide=True)),
+                view.action("Move", lambda: view.editMovePins(item, slide=False)),
+            ]
         entries : list[QAction | QMenu] = [
             view.action("Resize", lambda: view.editMoveGrip(self, self.scenePos())),
         ]

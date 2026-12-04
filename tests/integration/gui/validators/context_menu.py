@@ -1,4 +1,4 @@
-"""Diagram context menu: Rotate CW/CCW act on the items under the cursor."""
+"""Diagram context menu: item Rotate CW/CCW, and the menus of item grips."""
 
 from __future__ import annotations
 
@@ -8,9 +8,14 @@ from PyQt6.QtGui  import QContextMenuEvent
 from ConnectEd.app       import session
 from ConnectEd.scripting import Window
 
+from ConnectEd.core.types import Direction, Edge
+
 from ConnectEd.widgets.menu import Menu
 
 from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
+from ConnectEd.widgets.graphics.items.block      import BlockItem
+from ConnectEd.widgets.graphics.items.block_pin  import BlockPinItem
+from ConnectEd.widgets.graphics.items.grip       import GripItem, MoveGripItem, ResizeGripItem
 from ConnectEd.widgets.graphics.items.rectangle  import RectangleItem
 from ConnectEd.widgets.graphics.views.diagram    import DiagramView
 
@@ -81,4 +86,91 @@ def validateContextRotate(window : Window) -> None:
     _contextMenuAction(view, _onBody(rect), "Rotate CW")
     assert rect.rotation() == other.rotation() == 90.0
     assert (rect.pos(), other.pos()) != before, "group rotation moves the items"
+    scene.clearSelection()
+
+
+def _grip(item : RectangleItem | BlockPinItem, cls : type[GripItem]) -> GripItem:
+    """One of the selected item's grips, of exactly this class."""
+    scene = item.scene()
+    assert scene is not None
+    grips = [
+        g for g in scene.items()
+        if type(g) is cls and isinstance(g, MoveGripItem) and g.item() is item
+    ]
+    assert grips, f"{type(item).__name__} has no {cls.__name__} (is it selected?)"
+    return grips[0]
+
+
+def _finish(view : DiagramView, spos : QPointF) -> None:
+    """Complete the interaction a menu action started, as a click at spos would.
+
+    The interaction may already have moved its preview to the real mouse
+    position, so take spos from positions read before the action ran.
+    """
+    interaction = view.interaction
+    assert interaction is not None, "the action did not start an interaction"
+    interaction.update(spos)
+    assert interaction.commit(spos)
+    view.editCancel()  # back to idle
+
+
+def validateGripMenus(window : Window) -> None:
+    """Right-click on a grip: every action runs. Leaves a modified diagram open."""
+    doc, view = _newDiagramView(window)
+    scene = doc._object
+    offset = QPointF(20, 20)
+
+    rect = RectangleItem(QPointF(100, 100), QSizeF(120, 80))
+    scene.addItems([rect], undoable=True)
+    rect.setSelected(True)
+
+    # resize grip: Resize changes the size
+    grip = _grip(rect, ResizeGripItem)
+    size = rect.sceneBoundingRect().size()
+    steps = scene.undo_stack.count()
+    start = grip.scenePos()
+    _contextMenuAction(view, start, "Resize")
+    _finish(view, start + offset)
+    assert rect.sceneBoundingRect().size() != size, "Resize did not resize"
+    assert scene.undo_stack.count() == steps + 1
+    scene.undo_stack.undo()
+
+    # move grips, and the moves a resize grip offers: the item moves
+    for cls, text in [
+        (MoveGripItem,   "Slide"),
+        (MoveGripItem,   "Move"),
+        (ResizeGripItem, "Slide"),
+        (ResizeGripItem, "Move"),
+    ]:
+        grip = _grip(rect, cls)
+        pos  = rect.pos()
+        size = rect.sceneBoundingRect().size()
+        start = grip.scenePos()
+        _contextMenuAction(view, start, text)
+        _finish(view, start + offset)
+        # The menu uses the grip under the cursor, which may be a near
+        # neighbour of this one, so check the kind of change, not its size.
+        assert rect.pos() != pos, f"{cls.__name__} {text} did not move it"
+        assert rect.sceneBoundingRect().size() == size, f"{cls.__name__} {text} resized it"
+        scene.undo_stack.undo()
+        assert rect.pos() == pos
+
+    # block pin grip: Slide moves the pin along its block's edge
+    block = BlockItem(QPointF(300, 300), QPointF(460, 420))
+    scene.addItems([block], undoable=True)
+    pin = BlockPinItem()
+    pin.setName("a")
+    pin.setDirection(Direction.IN)
+    pin.setLocEdge(Edge.LEFT)
+    pin.setLocOffset(40.0)
+    scene.addBlockPin(block, pin, undoable=True)
+    scene.clearSelection()
+    pin.setSelected(True)
+    grip = _grip(pin, ResizeGripItem)
+    loc = pin.loc()
+    start = grip.scenePos()
+    _contextMenuAction(view, start, "Slide")
+    _finish(view, start + QPointF(0, 20))
+    assert pin.loc().edge == Edge.LEFT, "the pin left its edge"
+    assert pin.loc() != loc, "Slide did not move the pin"
     scene.clearSelection()
