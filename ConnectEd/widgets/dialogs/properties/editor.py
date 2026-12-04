@@ -50,7 +50,7 @@ class PropertiesEditorWidget(QWidget):
     ) -> None:
         # superclass init
         super().__init__(parent)
-        # control layout
+        # control layout (the grid widget needs its transpose checkbox)
         self._buildControlLayout()
         # grid widget
         self._grid_widget = PropertiesGridWidget(store, self._transpose_checkbox)
@@ -58,6 +58,10 @@ class PropertiesEditorWidget(QWidget):
         self._bush_widget = PropertiesBushWidget(store)
         # default main widget
         self._setMainWidget(self._grid_widget)
+        # view combo: fill it once the widgets it selects exist
+        self._view_combo.addItem("Grid", self._grid_widget)
+        self._view_combo.addItem("List", self._bush_widget)
+        self._view_combo.currentIndexChanged.connect(self._onViewChanged)
         # dialog layout
         self._layout = QVBoxLayout(self)
         self._layout.addWidget(self._main_widget)
@@ -69,10 +73,7 @@ class PropertiesEditorWidget(QWidget):
         # view label and combo
         self._view_label = QLabel("View:")
         self._control_layout.addWidget(self._view_label)
-        self._view_combo = QComboBox()
-        self._view_combo.addItem("Grid", self._grid_widget)
-        self._view_combo.addItem("List", self._bush_widget)
-        self._view_combo.currentIndexChanged.connect(self._onViewChanged)
+        self._view_combo = QComboBox()  # items are added by __init__
         self._control_layout.addWidget(self._view_combo)
         # transpose label and checkbox
         self._transpose_label = QLabel("Transpose:")

@@ -96,7 +96,7 @@ I confirmed each of these in the source or by running it.
 
 | # | Location | Problem |
 |---|---|---|
-| 1 | [dialogs/properties/editor.py:54-74](../ConnectEd/widgets/dialogs/properties/editor.py#L54) | `_buildControlLayout()` reads `self._grid_widget` and `self._bush_widget` before they are assigned. Every **Properties…** action raises `AttributeError`. |
+| 1 | [dialogs/properties/editor.py:54-74](../ConnectEd/widgets/dialogs/properties/editor.py#L54) | `_buildControlLayout()` reads `self._grid_widget` and `self._bush_widget` before they are assigned. Every **Properties…** action raises `AttributeError`. **Fixed:** the combo is filled after the widgets exist. |
 | 2 | [dialogs/properties/editor.py:141](../ConnectEd/widgets/dialogs/properties/editor.py#L141) | `_main_widget` is reassigned before `replaceWidget(self._main_widget, widget)`, so the call replaces the widget with itself. Grid/List switching does nothing. The six button handlers are empty stubs. |
 | 3 | [views/diagram/interaction/place.py:359-372](../ConnectEd/widgets/graphics/views/diagram/interaction/place.py#L359) | Wire placement: `completed` is `False` on every path. When a wire reaches a terminal, the preview is cleaned up but the interaction stays live. The next click draws a wire from stale points. |
 | 4 | [views/diagram/menu.py:89-92](../ConnectEd/widgets/graphics/views/diagram/menu.py#L89) | `host.editRotateCW(items, rpos)` is called positionally. The `@withScene` wrapper's signature is `(self, scene=None, *args)`, so `items` is bound to `scene`. Context-menu Rotate CW/CCW is broken. It also passes `items`, not `top_items`. `editRepeat` has the same `withScene` problem. |
