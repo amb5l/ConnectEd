@@ -7,6 +7,7 @@ from integration.scripted       import runScript
 
 from integration.gui.specs      import MAIN_WIDGETS, MENUS_STARTUP
 from integration.gui.validators import (
+    validateContextRotate,
     validateDiagram,
     validateHelpAbout,
     validateMainWindow,
@@ -27,6 +28,7 @@ def test(app : cs.App) -> None:
     validateMenus(window, MENUS_STARTUP)
     validateHelpAbout(window)
     validateDiagram(window)
+    validateContextRotate(window)
     validateUnsavedClose(window)
 
     print("test finished")

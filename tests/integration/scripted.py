@@ -4,6 +4,8 @@
 fresh process: one ``QApplication``, its own command line, and a clean exit.
 Each script runs with settings and its log file in a temporary directory, so
 a test never touches the user's preferences or writes into the repository.
+Scripts run with ``--dev``, so a script that fails with unsaved changes
+exits without waiting for an answer to the save prompt.
 """
 
 import os
@@ -27,7 +29,7 @@ def runScript(script : Path, work_dir : Path, timeout : float = 300.0) -> None:
     )
     env["PYTHONUNBUFFERED"] = "1"
     result = subprocess.run(
-        [sys.executable, str(script)],
+        [sys.executable, str(script), "--dev"],
         cwd            = work_dir,
         env            = env,
         capture_output = True,

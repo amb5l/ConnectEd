@@ -85,11 +85,14 @@ class DiagramViewMenuMixin:
                     menu.addAction(f"Slide{f}", lambda: host.editSlide(top_items, spos))
                     menu.addAction(f"Move{f}", lambda: host.editMove(top_items, spos))
                     rpos = None if len(top_items) == 1 else spos
+                    # keywords: @withScene takes the first positional as scene
                     menu.addAction(
-                        "Rotate CW", lambda: host.editRotateCW(items, rpos)
+                        f"Rotate CW{f}",
+                        lambda: host.editRotateCW(items=top_items, pos=rpos)
                     )
                     menu.addAction(
-                        "Rotate CCW", lambda: host.editRotateCCW(items, rpos)
+                        f"Rotate CCW{f}",
+                        lambda: host.editRotateCCW(items=top_items, pos=rpos)
                     )
                     menu.addSeparator()
                     # common actions: clipboard/delete/duplicate

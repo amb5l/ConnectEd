@@ -44,7 +44,6 @@ class DiagramViewApiEditMixin:
     def editRedo(self : Self, scene : DiagramScene) -> None:
         scene.redo()
 
-    @withScene
     @checked
     def editRepeat(self : Self) -> None:
         raise NotImplementedError("editRepeat not implemented")

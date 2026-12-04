@@ -99,7 +99,7 @@ I confirmed each of these in the source or by running it.
 | 1 | [dialogs/properties/editor.py:54-74](../ConnectEd/widgets/dialogs/properties/editor.py#L54) | `_buildControlLayout()` reads `self._grid_widget` and `self._bush_widget` before they are assigned. Every **Properties…** action raises `AttributeError`. **Fixed:** the combo is filled after the widgets exist. |
 | 2 | [dialogs/properties/editor.py:141](../ConnectEd/widgets/dialogs/properties/editor.py#L141) | `_main_widget` is reassigned before `replaceWidget(self._main_widget, widget)`, so the call replaces the widget with itself. Grid/List switching does nothing. The six button handlers are empty stubs. |
 | 3 | [views/diagram/interaction/place.py:359-372](../ConnectEd/widgets/graphics/views/diagram/interaction/place.py#L359) | Wire placement: `completed` is `False` on every path. When a wire reaches a terminal, the preview is cleaned up but the interaction stays live. The next click draws a wire from stale points. **Fixed:** both finishing paths return `True`. |
-| 4 | [views/diagram/menu.py:89-92](../ConnectEd/widgets/graphics/views/diagram/menu.py#L89) | `host.editRotateCW(items, rpos)` is called positionally. The `@withScene` wrapper's signature is `(self, scene=None, *args)`, so `items` is bound to `scene`. Context-menu Rotate CW/CCW is broken. It also passes `items`, not `top_items`. `editRepeat` has the same `withScene` problem. |
+| 4 | [views/diagram/menu.py:89-92](../ConnectEd/widgets/graphics/views/diagram/menu.py#L89) | `host.editRotateCW(items, rpos)` is called positionally. The `@withScene` wrapper's signature is `(self, scene=None, *args)`, so `items` is bound to `scene`. Context-menu Rotate CW/CCW is broken. It also passes `items`, not `top_items`. `editRepeat` has the same `withScene` problem. **Fixed:** the menu passes `top_items` by keyword, and `editRepeat` no longer takes a scene. |
 | 5 | [scenes/diagram/api/edit.py:213-217](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L213) | `items.remove(item)` runs while iterating over `items`, so the element after each removed one is skipped. **Fixed** in the §4 work: the list is filtered instead. |
 | 6 | [scenes/diagram/api/edit.py:52](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L52) | `editSelectAll` raises `NotImplementedError` but is wired to **Edit → Select All**. The same applies to `editSelectArea`, and to tap rotate in the context menu. |
 | 7 | [scenes/diagram/api/edit.py:116-128](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L116) | `editCut` deletes with a plain `CmdDelete`. Cut segments and wired gates leave netlist nodes and edges that are no longer in the scene. `editDelete` handles this correctly. |
@@ -119,6 +119,14 @@ I confirmed each of these in the source or by running it.
 | # | Location | Problem |
 |---|---|---|
 | 13 | [window/spreadsheet.py](../ConnectEd/widgets/window/spreadsheet.py) | The code that builds the models is commented out, so `_tab_models[...]` raises `KeyError`. Nothing constructs `SpreadsheetSubWindow`, so all 788 lines are dead. Delete the file, or rebuild it on `widgets/table/`, which already has the zoom and sort logic. |
+
+### Found while fixing the above
+
+| # | Location | Problem |
+|---|---|---|
+| 14 | [items/grip.py:205-210](../ConnectEd/widgets/graphics/items/grip.py#L205) | `ResizeGripItem.ctxMenuItems` starts with `raise NotImplementedError("Need Label support")`, and the code after it never runs. Right-clicking any resize grip raises inside `contextMenuEvent`, which aborts the application. Rectangles, ellipses and blocks have resize grips at their corners and edge midpoints, so this is easy to hit. |
+| 15 | [domains/hdl/fsm/diagram_doc.py](../ConnectEd/domains/hdl/fsm/diagram_doc.py) | `HdlFsmDiagramDoc` is registered as a document type but implements none of `Doc`'s 17 abstract methods. `Session.new` raises `TypeError: Can't instantiate abstract class`, so **File → New → HDL State Diagram** fails, probably aborting the application because it happens inside a slot. Implement the methods or unregister the type until it exists. |
+| 16 | [dialogs/properties/editor.py:192-223](../ConnectEd/widgets/dialogs/properties/editor.py#L192) | `PropertiesEditorTabWidget` sorts tabs with `_TAB_ORDER.index(name)`, but `_TAB_ORDER` holds plural names ("Rectangles") and `description()` returns singular ones ("Rectangle"), so it raises `ValueError`. It is only reached when the dialog gets several item types at once, which the app never does today: `DiagramViewStateEditItemProperties` accepts exactly one item. |
 
 ---
 

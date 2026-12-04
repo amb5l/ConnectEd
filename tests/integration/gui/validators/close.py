@@ -11,6 +11,8 @@ from PyQt6.QtCore import QPointF, QSizeF
 from ConnectEd.app       import session
 from ConnectEd.scripting import Window
 
+from ConnectEd.core.args import knownArgs
+
 from ConnectEd.scripting.qt.modal                import activeModal, withModal
 from ConnectEd.widgets.dialogs.unsaved_changes   import UnsavedChangesDialog
 from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
@@ -73,7 +75,25 @@ def _discardAll(window : Window) -> None:
 
 
 def validateUnsavedClose(window : Window) -> None:
-    """Run in the scripted GUI test's working directory (a temporary one)."""
+    """Run in the scripted GUI test's working directory (a temporary one).
+
+    Scripts run with ``--dev``, which skips the prompt, so this turns
+    developer mode off while it runs.
+    """
+    args = knownArgs()
+    dev, args.dev = args.dev, False
+    try:
+        _validateUnsavedClose(window)
+    finally:
+        args.dev = dev
+    # Developer mode: a modified document closes without a prompt.
+    if dev:
+        doc = _newModifiedDiagram(window)
+        assert window.navigator().docClose(doc)
+        assert doc not in session().openDocs()
+
+
+def _validateUnsavedClose(window : Window) -> None:
     _discardAll(window)
 
     # Cancel: the document stays open and modified.

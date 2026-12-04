@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QMessageBox
 
 from ....app         import logger, session, settings, window
 
+from ....core.args    import knownArgs
 from ....core.session import DocType
 from ....core.doc     import Doc
 from ....core.utils   import cleanPath
@@ -83,7 +84,8 @@ class NavigatorApiMixin:
 
         Editors close first, so a symbol editor can commit its changes into
         the document. Then, if the document has unsaved changes, the user
-        chooses Save, Discard or Cancel. Returns False if the close was
+        chooses Save, Discard or Cancel (in developer mode, ``--dev``, the
+        changes are discarded without asking). Returns False if the close was
         cancelled; the document then stays open.
         """
         from . import Navigator
@@ -91,8 +93,11 @@ class NavigatorApiMixin:
         self._closeSubwindowsForDoc(doc)
         if self._subwindowsForDoc(doc):
             return False  # an editor vetoed its close
-        if doc.isModified() and not self._offerSave(doc):
-            return False
+        if doc.isModified():
+            if knownArgs().dev:
+                logger().warning(f"Developer mode: discarding changes to '{doc.name()}'")
+            elif not self._offerSave(doc):
+                return False
         session().close(doc)
         return True
 
