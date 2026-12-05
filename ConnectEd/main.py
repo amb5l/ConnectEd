@@ -9,11 +9,12 @@ from PyQt6.QtGui  import QIcon
 from .app       import ConnectEdApp
 from .resources import getIconPath, initResources
 
-from .core.log       import logger
-from .core.args      import parseArgs
-from .core.settings  import Settings
-from .core.session   import Session, releaseUndoStacks
-from .widgets.splash import Splash, progress
+from .core.log        import logger
+from .core.args       import parseArgs
+from .core.excepthook import installExceptHook, uninstallExceptHook, takeUncaughtErrors
+from .core.settings   import Settings
+from .core.session    import Session, releaseUndoStacks
+from .widgets.splash  import Splash, progress
 
 
 def main(func : Callable | None = None) -> int:
@@ -21,6 +22,9 @@ def main(func : Callable | None = None) -> int:
     # An exception escaping a Qt slot aborts the process with no traceback,
     # so the script's exception is held here and re-raised after shutdown.
     failure : list[BaseException] = []
+    # Errors in Qt callbacks would otherwise abort the process. In developer
+    # mode they are not shown; a script that leaves any behind fails below.
+    installExceptHook(report = not (known_args.dev or known_args.cli))
 
     def _func() -> None:
         if func is None:
@@ -123,8 +127,15 @@ def main(func : Callable | None = None) -> int:
     app.processEvents()
     app.settings().save()
     logger.info("finished")
+    uncaught = takeUncaughtErrors()
+    uninstallExceptHook()
     if failure:
         raise failure[0]
+    if uncaught and func is not None and known_args.dev:
+        raise RuntimeError(
+            f"{len(uncaught)} unhandled exception(s) in Qt callbacks "
+            "during the script (see the log)"
+        ) from uncaught[0]
     return r
 
 if __name__ == "__main__":

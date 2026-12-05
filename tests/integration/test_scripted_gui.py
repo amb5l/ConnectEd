@@ -9,6 +9,7 @@ from integration.gui.specs      import MAIN_WIDGETS, MENUS_STARTUP
 from integration.gui.validators import (
     validateContextRotate,
     validateDiagram,
+    validateErrorRecovery,
     validateGripMenus,
     validateHelpAbout,
     validateMainWindow,
@@ -31,6 +32,7 @@ def test(app : cs.App) -> None:
     validateDiagram(window)
     validateContextRotate(window)
     validateGripMenus(window)
+    validateErrorRecovery(window)
     validateUnsavedClose(window)
 
     print("test finished")

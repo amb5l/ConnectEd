@@ -12,7 +12,8 @@ import os
 import subprocess
 import sys
 
-from pathlib import Path
+from collections.abc import Sequence
+from pathlib         import Path
 
 from ConnectEd.core.settings import SETTINGS_DIR_ENV
 
@@ -20,8 +21,14 @@ _TESTS_DIR = Path(__file__).resolve().parents[1]
 _REPO_DIR  = _TESTS_DIR.parent
 
 
-def runScript(script : Path, work_dir : Path, timeout : float = 300.0) -> None:
-    """Run ``script`` with Python; fail with its output if it exits non-zero."""
+def runScript(
+    script   : Path,
+    work_dir : Path,
+    timeout  : float         = 300.0,
+    args     : Sequence[str] = ("--dev",),
+) -> str:
+    """Run ``script`` with Python and ``args``; fail with its output if it
+    exits non-zero. Returns its stdout and stderr."""
     env = dict(os.environ)
     env[SETTINGS_DIR_ENV] = str(work_dir)
     env["PYTHONPATH"] = os.pathsep.join(
@@ -29,7 +36,7 @@ def runScript(script : Path, work_dir : Path, timeout : float = 300.0) -> None:
     )
     env["PYTHONUNBUFFERED"] = "1"
     result = subprocess.run(
-        [sys.executable, str(script), "--dev"],
+        [sys.executable, str(script), *args],
         cwd            = work_dir,
         env            = env,
         capture_output = True,
@@ -42,3 +49,4 @@ def runScript(script : Path, work_dir : Path, timeout : float = 300.0) -> None:
             f"--- stdout ---\n{result.stdout}\n"
             f"--- stderr ---\n{result.stderr}"
         )
+    return result.stdout + result.stderr
