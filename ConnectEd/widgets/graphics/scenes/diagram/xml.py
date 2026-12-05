@@ -36,7 +36,7 @@ from ...items.symbol   import SymbolDefinitionItem, SymbolInstanceItem
 from ...items.port_pin import PortPinMixin
 
 # connectivity items
-from ...items.segment   import SegmentItem
+from ...items.segment   import SegmentItem, SegmentPastePreviewItem
 from ...items.node      import NodeItem, FreeNodeItem, FixedNodeItem
 from ...items.net_label import NetLabelItem
 
@@ -432,7 +432,13 @@ class DiagramSceneXmlMixin:
 
     @checked
     def paste(self : Self) -> tuple[list[QGraphicsItem], QPointF | None]:
-        items, attributes = pasteXml(diagram_scene_xml_items)
+        """Items from the clipboard, not yet in the scene, and the copy origin.
+
+        Wires come back as SegmentPastePreviewItem: a real segment needs
+        nodes, which only exist once it is placed (see addPasted).
+        """
+        xref = diagram_scene_xml_items | {"Segment" : SegmentPastePreviewItem}
+        items, attributes = pasteXml(xref)
         x = attributes.get("X", None)
         y = attributes.get("Y", None)
         pos = None if x is None or y is None else QPointF(float(x), float(y))

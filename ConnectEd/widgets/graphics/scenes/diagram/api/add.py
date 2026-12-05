@@ -5,11 +5,13 @@ from typing import Self
 from PyQt6.QtCore    import QPointF
 from PyQt6.QtWidgets import QGraphicsItem
 
-from ......core.check    import checked
+from ......core.check import checked
+from ......core.undo  import maybeUndoMacro
 
 from ....items.polyline  import PolylineItem, PolyVtxItem
 from ....items.block     import BlockItem
 from ....items.block_pin import BlockPinItem
+from ....items.segment   import SegmentPastePreviewItem
 
 from ..cmd  import cmdExec, CmdAdd
 from ..host import asDiagramScene
@@ -29,6 +31,26 @@ class DiagramSceneApiAddMixin:
         host = asDiagramScene(self)
         cmd = CmdAdd(host, items)
         cmdExec(host, cmd, undoable)
+
+    @checked
+    def addPasted(
+        self     : Self,
+        items    : list[QGraphicsItem],
+        undoable : bool = False
+    ) -> None:
+        """Add pasted or duplicated items at their current positions, as one
+        undo step. Wire previews become real segments. They are added after
+        the other items, so a wire that ends on a pasted pin connects to it."""
+        host = asDiagramScene(self)
+        wires = [i for i in items if isinstance(i, SegmentPastePreviewItem)]
+        others = [i for i in items if not isinstance(i, SegmentPastePreviewItem)]
+        with maybeUndoMacro(host.undo_stack, "Paste", undoable):
+            if others:
+                host.addItems(others, undoable)
+            for wire in wires:
+                if wire.scene() is host:
+                    host.removeItem(wire)
+                host.addSegment(wire.p1(), wire.p2(), undoable=undoable)
 
     @checked
     def addPolyVtx(

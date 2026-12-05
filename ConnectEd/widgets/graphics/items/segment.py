@@ -26,6 +26,7 @@ from .mixin.change       import ItemChangeMixin
 from .mixin.clone        import ItemCloneMixin
 from .mixin.xml          import ItemXmlMixin
 from .mixin.menu         import ItemMenuMixin
+from .mixin.move         import ItemMoveMixin
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -322,3 +323,16 @@ class SegmentPreview1Item(SegmentPreviewItem):
 
 class SegmentPreview2Item(SegmentPreviewItem):
     _RESOURCE_NAME = "SegmentPreview2"
+
+
+class SegmentPastePreviewItem(ItemMoveMixin, SegmentPreview1Item):
+    """A wire being pasted or duplicated. It follows the mouse as a plain
+    line; on commit the scene replaces it with a real segment (addSegment),
+    which creates the nodes and the netlist entries."""
+
+    @classmethod
+    def fromSegment(cls : type[Self], segment : SegmentItem) -> Self:
+        line = segment.sceneLine()
+        instance = cls()
+        instance.setP1P2(line.p1(), line.p2())
+        return instance

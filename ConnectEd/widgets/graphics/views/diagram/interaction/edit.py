@@ -9,7 +9,8 @@ from PyQt6.QtWidgets import QGraphicsItem, QGraphicsLineItem
 
 from ......core.check      import checked
 
-from ....items.polyline    import PolylineItem, PolySegItem
+from ....items.polyline import PolylineItem, PolySegItem
+from ....items.segment  import SegmentItem, SegmentPastePreviewItem
 
 from ....items.mixin.clone import ItemCloneMixin
 
@@ -40,7 +41,8 @@ class EditPasteInteraction(
         super().__init__(view, [])
         items, copy_pos = self._scene.paste()
         if items:
-            self._cpos = self._ipos = copy_pos or pos
+            # not "copy_pos or pos": QPointF(0, 0) is falsy
+            self._cpos = self._ipos = pos if copy_pos is None else copy_pos
             self._items = items
             self._previewSave()
             self._addToScene(select=True)
@@ -51,7 +53,7 @@ class EditPasteInteraction(
         self._previewRestore()  # restore initial positions
         self.update(pos)     # apply final offset
         # add pasted items to scene
-        self._scene.addItems(self._items, undoable=True)
+        self._scene.addPasted(self._items, undoable=True)
         return True
 
     def _cancel(self : Self) -> None:
@@ -68,9 +70,12 @@ class EditDuplicateInteraction(EditPasteInteraction):
         items : list[QGraphicsItem],  # items to duplicate
         pos   : QPointF               # duplication origin
     ) -> None:
-        clone_items = []
+        clone_items : list[QGraphicsItem] = []
         for item in items:
-            if isinstance(item, ItemCloneMixin):
+            if isinstance(item, SegmentItem):
+                # a wire has no nodes until it is placed (scene.addPasted)
+                clone_items.append(SegmentPastePreviewItem.fromSegment(item))
+            elif isinstance(item, ItemCloneMixin):
                 clone_items.append(item.clone())
         if clone_items:
             DiagramItemsInteraction.__init__(self, view, clone_items)
