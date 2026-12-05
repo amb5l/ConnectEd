@@ -92,6 +92,9 @@ class DiagramViewApiEditMixin:
     @withScene
     @checked
     def editSelectAll(self : Self, scene : DiagramScene) -> None:
+        host = asDiagramView(self)
+        if host.interaction is not None:
+            return  # items being placed or moved are in the scene too
         scene.editSelectAll()
 
     @checked

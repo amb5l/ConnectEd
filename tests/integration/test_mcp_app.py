@@ -115,6 +115,50 @@ def test_edit_a_diagram_over_mcp(app : tuple[subprocess.Popen, int, Path]) -> No
     assert not (settings_dir / "mcp-server.json").exists(), "the instance record was left behind"
 
 
+def test_edit_menu_selection_actions(app : tuple[subprocess.Popen, int, Path]) -> None:
+    """Edit > Select All and Select Area, and Rotate while placing a tap, run
+    without error when chosen from the menus (review §3 #6)."""
+    process, port, settings_dir = app
+    token = (settings_dir / "mcp-token").read_text(encoding="ascii").strip()
+
+    async def work(client : Client) -> None:
+        doc  = await _call(client, "new_document")
+        view = doc["views"][0]["ref"]
+        a    = await _call(client, "add_port", view=view, name="a", direction="in",  x=100, y=100)
+        y    = await _call(client, "add_port", view=view, name="y", direction="out", x=300, y=100)
+        await _call(client, "add_wire", view=view, points=[{"item" : a["ref"]}, {"item" : y["ref"]}])
+        await _call(client, "select_items", view=view, items=[])
+        assert (await _call(client, "get_selection", view=view))["items"] == []
+
+        enabled = {
+            action["name"] for action in (await _call(client, "list_actions"))["actions"]
+            if action["enabled"]
+        }
+        assert {"editSelectAll", "editSelectArea", "placeTap", "editRotateCW"} <= enabled
+
+        await _call(client, "invoke_action", name="editSelectAll")
+        kinds = [item["kind"] for item in (await _call(client, "get_selection", view=view))["items"]]
+        assert len(kinds) >= 3, f"both ports and their wire are selected: {kinds}"
+        assert (await _call(client, "get_errors"))["errors"] == []
+
+        # Select Area waits for the marquee; Cancel leaves it.
+        await _call(client, "invoke_action", name="editSelectArea")
+        await _call(client, "invoke_action", name="editCancel")
+        assert (await _call(client, "get_selection", view=view))["items"] == []
+
+        # Rotate while the Tap tool is active.
+        await _call(client, "invoke_action", name="placeTap")
+        await _call(client, "invoke_action", name="editRotateCW")
+        await _call(client, "invoke_action", name="editRotateCCW")
+        await _call(client, "invoke_action", name="editCancel")
+
+        assert (await _call(client, "get_errors"))["errors"] == []
+        await _call(client, "quit")
+
+    _run(port, token, work)
+    process.wait(timeout=_EXIT_TIMEOUT)
+
+
 def test_request_without_the_token_is_refused(app : tuple[subprocess.Popen, int, Path]) -> None:
     _process, port, _settings_dir = app
     request = {"jsonrpc" : "2.0", "id" : 1, "method" : "tools/list"}

@@ -149,6 +149,10 @@ class TapItem(
         spos : QPointF
     ) -> list[QAction | QMenu]:
         return [
-            view.action("Rotate CW",  lambda: self.rotateCW(),  shortcut="]"),
-            view.action("Rotate CCW", lambda: self.rotateCCW(), shortcut="["),
+            view.action(
+                "Rotate CW", lambda: view.editRotateCW(items=[self]), shortcut="]"
+            ),
+            view.action(
+                "Rotate CCW", lambda: view.editRotateCCW(items=[self]), shortcut="["
+            ),
         ]

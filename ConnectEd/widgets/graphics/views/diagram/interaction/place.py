@@ -433,26 +433,12 @@ class DiagramPlaceConnInteraction(DiagramInteraction):
                 scene.removeItem(item)
 
 
-class DiagramPlaceTapInteraction(DiagramPlaceBase1PosInteraction):
+class DiagramPlaceTapInteraction(
+    RotateItemMixin, DiagramPlaceBase1PosInteraction
+):
     _ITEM_TYPE = TapItem
 
     _item : TapItem
-
-    def rotateCW(self : Self) -> None:
-        raise NotImplementedError("Not implemented")
-        #self._item.reorientCW()
-
-    def rotateCCW(self : Self) -> None:
-        raise NotImplementedError("Not implemented")
-        #self._item.reorientCCW()
-
-    @override
-    def ctxMenuItems(self : Self, pos : QPointF) -> list[QAction | QMenu]:
-        return [
-            self._view.action("Rotate CW",  self.rotateCW,  shortcut="]"),
-            self._view.action("Rotate CCW", self.rotateCCW, shortcut="["),
-            self._view.separator()
-        ] + super().ctxMenuItems(pos)
 
 
 class DiagramPlaceNetLabelInteraction(DiagramPlaceBase1PosInteraction):

@@ -56,12 +56,23 @@ def _fixedNodes(item : QGraphicsItem) -> list[FixedNodeItem]:
 class DiagramSceneApiEditMixin:
 
     @checked
-    def editSelectArea(self : Self) -> None:
-        raise NotImplementedError("Not implemented yet")
-
-    @checked
     def editSelectAll(self : Self) -> None:
-        raise NotImplementedError("Not implemented yet")
+        """Select every item on the diagram. An item's parts (pins, labels,
+        vertices) are not selected separately: they belong to their item."""
+        host = asDiagramScene(self)
+        items = [
+            item for item in host._topItems(host.items())
+            if item.isVisible()
+            and item.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+        ]
+        # one selectionChanged for the lot, not one per item
+        host.blockSignals(True)
+        try:
+            for item in items:
+                item.setSelected(True)
+        finally:
+            host.blockSignals(False)
+        host.selectionChanged.emit()
 
     @checked
     def editMove(
