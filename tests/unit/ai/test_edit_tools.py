@@ -156,6 +156,43 @@ def test_move_then_undo_restores_the_position(call : Call) -> None:
     assert after == before
 
 
+def _netConnections(call : Call) -> dict[str, int]:
+    return {
+        net["name"] : len(net["connections"])
+        for net in _ok(call("get_netlist"))["nets"]
+    }
+
+
+def test_rotating_a_wired_circuit_about_a_point_keeps_it_wired(
+    call      : Call,
+    qt_errors : list[BaseException],
+) -> None:
+    items  = _nand(call)
+    before = _netConnections(call)
+    assert {name : before[name] for name in "aby"} == {"a" : 2, "b" : 2, "y" : 2}
+    wires = [wire["ref"] for wire in _ok(call("get_wires"))["wires"]]
+    assert wires, "the circuit is wired"
+    everything = [row["ref"] for row in _ok(call("get_items"))["items"]] + wires
+
+    # in place: a wire has nowhere to turn
+    refused = call("rotate_items", items=everything, direction="cw")
+    assert refused["ok"] is False and "about" in refused["error"]
+    assert _netConnections(call) == before
+
+    about = {"x" : 300, "y" : 120}
+    place = _ok(call("get_item_details", items=[items["a"]["ref"]]))["items"][0]["bounds"]
+    _ok(call("rotate_items", items=everything, direction="cw", about=about))
+    assert _netConnections(call) == before, "the same nets, still connected"
+    moved = _ok(call("get_item_details", items=[items["a"]["ref"]]))["items"][0]["bounds"]
+    assert moved != place
+
+    _ok(call("undo"))
+    assert _netConnections(call) == before
+    after = _ok(call("get_item_details", items=[items["a"]["ref"]]))["items"][0]["bounds"]
+    assert after == place, "one undo step"
+    assert qt_errors == []
+
+
 def test_delete_makes_the_ref_stale_until_undone(call : Call) -> None:
     port = _ok(call("add_port", name="a", direction="in", x=100, y=100))
     _ok(call("delete_items", items=[port["ref"]]))

@@ -325,7 +325,10 @@ def move_items(
 @aitool(
     description = (
         "Rotate items by 90 degrees. Each item turns about its own origin, "
-        "or all turn together about a point when about is given. One undo "
+        "or all turn together about a point when about is given. Wires turn "
+        "only with about: they are redrawn where the turn takes them, so "
+        "include the wires between the items you turn. Wires left out stay "
+        "where they are and are detached from the turned items. One undo "
         "step."
     ),
     parameters  = {
@@ -363,6 +366,9 @@ def rotate_items(
     about, err = _point(arguments.get("about"), "about", optional=True)
     if err is not None:
         return toolError(err)
+    from ...widgets.graphics.items.segment import SegmentItem
+    if about is None and any(isinstance(item, SegmentItem) for item in items):
+        return toolError("A wire can only be rotated about a point: give about")
     with undoMacro(scene.undo_stack, "AI: rotate"):
         if arguments["direction"] == "cw":
             scene.editRotateCW(items, about, undoable=True)

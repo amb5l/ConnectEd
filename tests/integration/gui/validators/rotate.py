@@ -1,6 +1,7 @@
 """Rotate CW/CCW on several items turns them as a group: about their centre
 from the Edit menu (the ] and [ keys), and about the point the context menu
-was opened at. The pivot is snapped to the grid if snap is on."""
+was opened at. The pivot is snapped to the grid if snap is on. Wires in the
+selection turn with it."""
 
 from __future__ import annotations
 
@@ -10,7 +11,9 @@ from PyQt6.QtGui     import QAction
 
 from ConnectEd.scripting import Window
 
+from ConnectEd.widgets.graphics.items.port      import PortItem
 from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
+from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 from ConnectEd.widgets.graphics.views.diagram   import DiagramView
 
 from .context_menu import _contextMenuAction, _newDiagramView, _onBody
@@ -138,4 +141,54 @@ def validateGroupRotate(window : Window) -> None:
     scene.undo_stack.undo()
 
     scene.clearSelection()
+    _validateWiredRotate(window, view)
+    scene.clearSelection()
     QApplication.processEvents()
+
+
+def _wires(scene : DiagramScene) -> set[tuple[tuple[float, float], tuple[float, float]]]:
+    """Each wire as a pair of end points, in a fixed order."""
+    wires = set()
+    for segment in scene.netlist.segments():
+        line = segment.sceneLine()
+        ends = sorted([(line.x1(), line.y1()), (line.x2(), line.y2())])
+        wires.add((ends[0], ends[1]))
+    return wires
+
+
+def _validateWiredRotate(window : Window, view : DiagramView) -> None:
+    """Select All then Rotate turns the wires with everything else."""
+    scene = view.scene()
+    assert isinstance(scene, DiagramScene)
+    ports : list[PortItem] = []
+    for name, pos in (("a", QPointF(100, 500)), ("b", QPointF(300, 600))):
+        port = PortItem()
+        port.setName(name)
+        port.setPos(pos)
+        ports.append(port)
+    scene.addItems(ports, undoable=True)
+    scene.addSegment(ports[0].node(), QPointF(300, 500), undoable=True)
+    scene.addSegment(QPointF(300, 500), ports[1].node(), undoable=True)
+    scene.clearSelection()
+
+    def joined() -> bool:
+        subnet = scene.netlist.nodeSubnet(ports[0].node())
+        return subnet is not None and subnet is scene.netlist.nodeSubnet(ports[1].node())
+
+    wires = _wires(scene)
+    assert len(wires) == 2 and joined()
+    places = [port.pos() for port in ports]
+    _action(window, "editSelectAll").trigger()
+    steps = scene.undo_stack.count()
+    _action(window, "editRotateCW").trigger()
+    assert scene.undo_stack.count() == steps + 1, "one undo step"
+    assert len(_wires(scene)) == 2 and _wires(scene) != wires, "the wires turned"
+    assert [port.rotation() for port in ports] == [90.0, 90.0]
+    assert joined(), "the wire still joins the ports"
+    for _ in range(3):
+        _action(window, "editRotateCW").trigger()
+    assert _wires(scene) == wires, "four turns bring the wires back"
+    assert [port.pos() for port in ports] == places and joined()
+    _action(window, "editRotateCCW").trigger()
+    scene.undo_stack.undo()
+    assert _wires(scene) == wires and joined()

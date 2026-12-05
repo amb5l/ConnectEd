@@ -17,6 +17,7 @@ from ....scenes import withScene
 from ....items.port      import PortItem
 from ....items.block     import BlockItem
 from ....items.block_pin import BlockPinItem
+from ....items.segment   import SegmentItem
 
 from ..interaction import RotateItemMixin
 from ..host        import asDiagramView
@@ -166,7 +167,8 @@ class DiagramViewApiEditMixin:
         group about ``pos``, which defaults to their centre. Either way the
         pivot is snapped to the grid if snap is on, so that items on the grid
         stay on it. The parts of other items (labels, pins) only ever turn in
-        place.
+        place. A wire has no place to turn in, so a selection with a wire in
+        it always turns as a group, and any such parts are left out of it.
         """
         host = asDiagramView(self)
         if items is None:
@@ -174,7 +176,10 @@ class DiagramViewApiEditMixin:
             items = [item for item in selected if item.parentItem() not in selected]
         elif not isinstance(items, list):
             items = [items]
-        if len(items) < 2 or any(item.parentItem() is not None for item in items):
+        if any(isinstance(item, SegmentItem) for item in items):
+            items = [item for item in items if item.parentItem() is None]
+        elif len(items) < 2 \
+        or any(item.parentItem() is not None for item in items):
             return items, None
         if pos is None:
             pos = host._itemsCenter(items)

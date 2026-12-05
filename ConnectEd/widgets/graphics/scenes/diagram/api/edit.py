@@ -25,7 +25,7 @@ from ....items.block      import BlockItem
 from ....items.symbol     import SymbolInstanceItem
 from ....items.label      import LabelItem
 from ....items.segment    import SegmentItem
-from ....items.node       import FixedNodeItem
+from ....items.node       import FixedNodeItem, FreeNodeItem
 from ....items.mixin      import ItemMixin
 
 from ....items.mixin.move      import ItemMoveMixin
@@ -115,11 +115,7 @@ class DiagramSceneApiEditMixin:
         pos      : QPointF       | None = None,  # individual if None, group otherwise
         undoable : bool = False
     ) -> None:
-        host = asDiagramScene(self)
-        if not isinstance(items, list):
-            items = [items]
-        cmd = CmdRotateCW(host, items, pos)
-        cmdExec(host, cmd, undoable)
+        self._editRotate(items, pos, undoable, clockwise=True)
 
     @checked
     def editRotateCCW(
@@ -128,11 +124,65 @@ class DiagramSceneApiEditMixin:
         pos      : QPointF       | None = None,  # individual if None, group otherwise
         undoable : bool = False
     ) -> None:
+        self._editRotate(items, pos, undoable, clockwise=False)
+
+    def _editRotate(
+        self      : Self,
+        items     : QGraphicsItem | list[QGraphicsItem],
+        pos       : QPointF       | None,
+        undoable  : bool,
+        clockwise : bool,
+    ) -> None:
+        """Rotate items a quarter turn: each in place, or as a group about pos.
+
+        A group is turned as Move moves one. Its wires are removed and redrawn
+        where the turn takes them, so they join whatever they land on. Wires
+        that are not in the group are left where they are, detached from the
+        items that turn. Free nodes follow their wires.
+        """
         host = asDiagramScene(self)
         if not isinstance(items, list):
             items = [items]
-        cmd = CmdRotateCCW(host, items, pos)
-        cmdExec(host, cmd, undoable)
+        segments = [item for item in items if isinstance(item, SegmentItem)]
+        others   = [
+            item for item in items
+            if not isinstance(item, SegmentItem | FreeNodeItem)
+        ]
+        cmd_cls = CmdRotateCW if clockwise else CmdRotateCCW
+        if pos is None:
+            if segments:
+                raise ValueError("A wire can only be rotated about a point")
+            if others:
+                cmdExec(host, cmd_cls(host, others, pos), undoable)
+            return
+        if not segments and not others:
+            return
+        pivot = pos
+
+        def turned(point : QPointF) -> QPointF:
+            offset = point - pivot
+            return pivot + QPointF(
+                cmd_cls._SIGN_X * offset.y(), cmd_cls._SIGN_Y * offset.x()
+            )
+
+        lines  = [segment.sceneLine() for segment in segments]
+        before = set(host.netlist.segments())
+        with maybeUndoMacro(host.undo_stack, "editRotate", undoable):
+            if segments:
+                host.editDelete(segments, undoable=undoable)
+            for item in others:
+                for node in _fixedNodes(item):
+                    host.detachFixedNode(node, undoable)
+            if others:
+                cmdExec(host, cmd_cls(host, others, pos), undoable)
+            for line in lines:
+                host.addSegment(turned(line.p1()), turned(line.p2()), undoable)
+        # The redrawn wires are new items: select them, so that the same
+        # selection can be turned again.
+        if segments:
+            for segment in host.netlist.segments():
+                if segment not in before:
+                    segment.setSelected(True)
 
     @checked
     def editCut(
