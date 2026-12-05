@@ -1,5 +1,5 @@
 {
-    "python.defaultInterpreterPath": ".venv/Scripts/python.exe",
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
     "cursorpyright.analysis.typeCheckingMode": "standard",
     "cursorpyright.analysis.diagnosticMode": "workspace",
     "cursorpyright.analysis.exclude": [
