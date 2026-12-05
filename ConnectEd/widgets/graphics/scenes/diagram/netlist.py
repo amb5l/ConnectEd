@@ -574,21 +574,9 @@ class Netlist:
                     resolved_suffix = name_parts[0][1]
             elif vector_count and not (scalar_count or member_count):
                 # ensure all ranges have the same width and direction
-                def _delta(range_l : int, range_r : int) -> int:
-                    return range_l - range_r
-                ranges : list[tuple[int, int]] = []
-                consistent = True
-                for _, suffix in name_parts:
-                    range_l_str, range_r_str = suffix.split(':')
-                    range_l = evaluate(range_l_str)
-                    range_r = evaluate(range_r_str)
-                    ranges.append((range_l, range_r))
-                    if len(ranges) > 1 \
-                    and _delta(*ranges[-1]) != _delta(*ranges[0]):
-                        consistent = False
-                        break
-                if consistent:
-                    resolved_suffix = name_parts[0][1]
+                suffixes = [suffix for _, suffix in name_parts]
+                if _rangesAgree(suffixes):
+                    resolved_suffix = suffixes[0]
         # update subnet, recording previous name and suffix
         old_name      = subnet.name
         old_suffix    = subnet.suffix
@@ -720,5 +708,29 @@ def _netNameAndSuffix(full_name : str) -> tuple[str, str]:
     if "[" not in full_name:
         return full_name.replace(" ", ""), ""
     base_name = full_name.split('[')[0].replace(" ", "")
-    suffix = full_name.split('[')[1].split(']')[0]
+    suffix = full_name.split('[')[1].split(']')[0].replace(" ", "")
     return base_name, suffix
+
+
+@checked
+def _rangeDelta(suffix : str) -> int | None:
+    """Left bound minus right bound of a range such as ``7:0``: its width and
+    direction. None if the range is malformed, or uses a parameter, whose
+    value is not known here."""
+    bounds = suffix.split(":")
+    if len(bounds) != 2 or not all(bounds):
+        return None
+    try:
+        return evaluate(bounds[0]) - evaluate(bounds[1])
+    except ValueError:
+        return None
+
+
+@checked
+def _rangesAgree(suffixes : list[str]) -> bool:
+    """Whether ranges have the same width and direction. Ranges that cannot
+    be evaluated agree only if they are written identically."""
+    if all(suffix == suffixes[0] for suffix in suffixes):
+        return True
+    deltas = [_rangeDelta(suffix) for suffix in suffixes]
+    return deltas[0] is not None and all(delta == deltas[0] for delta in deltas)
