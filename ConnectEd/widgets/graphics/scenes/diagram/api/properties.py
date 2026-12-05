@@ -51,11 +51,12 @@ def _wiredNodesMovedBy(
     owner : PropertiesMixin,
     cmd   : CmdEditProperty
 ) -> list[FixedNodeItem]:
-    """The owner's wired connection nodes that the edit would move.
+    """The owner's wired connection nodes that the edit would move or remove.
 
     Which nodes move depends on the property and the item (a position moves
-    them all, a rotation all but one at the origin, a name none), so the edit
-    is tried and taken back to find out. An item with no wires is not tried.
+    them all, a rotation all but one at the origin, a name none, a gate's
+    Inputs some and may remove others), so the edit is tried and taken back
+    to find out. An item with no wires is not tried.
     """
     if not isinstance(owner, QGraphicsItem) or cmd.isObsolete():
         return []
@@ -68,7 +69,7 @@ def _wiredNodesMovedBy(
     cmd.redo()
     moved = [
         node for node in wired
-        if node.scene() is not None and node.scenePos() != before[node]
+        if node.scene() is None or node.scenePos() != before[node]
     ]
     cmd.undo()
     return moved
@@ -114,8 +115,9 @@ class DiagramSceneApiPropertiesMixin:
             value = value,
             kind  = kind
         ))
-        # A wire on a pin that the edit moves (X, Y, Rotation, a mirror) is
-        # left where it is, detached, as Move and Rotate leave it.
+        # A wire on a pin that the edit moves (X, Y, Rotation, a mirror) or
+        # removes (a gate's Inputs) is left where it is, detached, as Move and
+        # Rotate leave it.
         moving = _wiredNodesMovedBy(owner, cmd)
         if not moving:
             cmdExec(host, cmd, undoable)

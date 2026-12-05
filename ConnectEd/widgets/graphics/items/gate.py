@@ -8,6 +8,7 @@ from PyQt6.QtCore    import Qt, QPointF, QRectF, QXmlStreamWriter
 from PyQt6.QtWidgets import QGraphicsPathItem, QMenu
 from PyQt6.QtGui     import QAction
 
+from ....app import logger
 
 from ....core.check    import checked
 from ....core.required import required
@@ -230,6 +231,8 @@ class LogicGateItem(GateItem):
         PrimaryItemMixin._PROPERTIES_FILL
     _PEN_CAP_STYLE = Qt.PenCapStyle.RoundCap
     _PEN_JOIN_STYLE = Qt.PenJoinStyle.RoundJoin
+    _MIN_INPUTS = 2
+    _MAX_INPUTS = 99  # as the Gate dialog allows
 
     @override
     @classmethod
@@ -237,8 +240,9 @@ class LogicGateItem(GateItem):
         return "GateRound"  # gate pen with round cap and round join
 
     # instance attributes
-    _inputs : list[GatePinItem]
-    _output : GatePinItem
+    _inputs     : list[GatePinItem]
+    _input_pool : dict[tuple[int, type[GatePinItem]], GatePinItem]
+    _output     : GatePinItem
 
     @checked
     def __init__(self : Self, width : int | None = None, fresh : bool = True) -> None:
@@ -267,34 +271,73 @@ class LogicGateItem(GateItem):
         return "" if not hasattr(self, '_inputs') else \
                "".join(["L" if pin.inverted() else "H" for pin in self._inputs])
 
+    @classmethod
+    def inputsError(cls : type[Self], levels : object) -> str | None:
+        """Why ``levels`` cannot be a gate's inputs, or None if it can."""
+        if not isinstance(levels, str) \
+        or not cls._MIN_INPUTS <= len(levels) <= cls._MAX_INPUTS \
+        or set(levels) - {"H", "L"}:
+            return (
+                f"Inputs must be {cls._MIN_INPUTS} to {cls._MAX_INPUTS} "
+                "letters, one for each input: H (active high) or L (active low)"
+            )
+        return None
+
     @checked
     def setInputs(self : Self, levels : str) -> None:
+        """Set the number of inputs and which of them are inverted.
+
+        An input pin is the same object whenever the gate has it, so that undo
+        brings back the very pin a wire was detached from. A pin the gate no
+        longer has leaves the scene and is kept for the next time.
+        """
+        if (error := self.inputsError(levels)) is not None:
+            logger().error(error)
+            return
         w = len(levels)
-        if not hasattr(self, '_inputs'):
-            self._inputs = []
-            for i, level in enumerate(levels):
-                pin_cls = self._PIN_CLS
-                if (w % 2) and (i == w // 2):
-                    pin_cls = self._MID_PIN_CLS
-                pin = pin_cls(self)
-                pin.setDirection(Direction.IN)
-                pin.setName(f"i{i+1}")
-                a = 0 if w % 2 == 1 or i < w // 2 else 1 # skip/don't center
-                y = 10 * (-(w // 2) + i + a)
-                pin.setPos(QPointF(-30, y))
-                pin.setInverted(level == "L")
-                self._inputs.append(pin)
-            if w > 3:
-                # widen gate input side
-                path = self.path()
-                y = 10 * (w // 2)
-                path.moveTo(-30, -y)
-                path.lineTo(-30, -10)
-                path.moveTo(-30, y)
-                path.lineTo(-30, 10)
-                self.setPath(path)
-                self.updateHandlePositions()
+        pins : list[GatePinItem] = []
+        for i, level in enumerate(levels):
+            pin_cls = self._PIN_CLS
+            if (w % 2) and (i == w // 2):
+                pin_cls = self._MID_PIN_CLS
+            pin = self._inputPin(i, pin_cls)
+            a = 0 if w % 2 == 1 or i < w // 2 else 1 # skip/don't center
+            y = 10 * (-(w // 2) + i + a)
+            pin.setPos(QPointF(-30, y))
+            pin.setInverted(level == "L")
+            pins.append(pin)
+        for pin in getattr(self, '_inputs', []):
+            if pin not in pins:
+                pin.setParentItem(None)
+                if (scene := pin.scene()) is not None:
+                    scene.removeItem(pin)
+        self._inputs = pins
+        self.initPath()
+        if w > 3:
+            # widen gate input side
+            path = self.path()
+            y = 10 * (w // 2)
+            path.moveTo(-30, -y)
+            path.lineTo(-30, -10)
+            path.moveTo(-30, y)
+            path.lineTo(-30, 10)
+            self.setPath(path)
+        self.updateHandlePositions()
         self.properties["Inputs"].notify()
+
+    def _inputPin(self : Self, index : int, pin_cls : type[GatePinItem]) -> GatePinItem:
+        """The input pin of this class at this index, made on first use."""
+        if not hasattr(self, '_input_pool'):
+            self._input_pool = {}
+        pin = self._input_pool.get((index, pin_cls))
+        if pin is None:
+            pin = pin_cls(self)
+            pin.setDirection(Direction.IN)
+            pin.setName(f"i{index+1}")
+            self._input_pool[(index, pin_cls)] = pin
+        elif pin.parentItem() is not self:
+            pin.setParentItem(self)
+        return pin
 
 
 class AndGateItem(LogicGateItem):
@@ -329,6 +372,8 @@ class OrGateItem(LogicGateItem):
     @checked
     def setInputs(self : Self, levels : str) -> None:
         super().setInputs(levels)
+        if not hasattr(self, '_inputs'):
+            return  # bad levels, on a gate that has no inputs yet
         if len(self._inputs) % 2 == 1:  # odd width => center input
             # tweak position of center input
             i = len(self._inputs) // 2

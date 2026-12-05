@@ -271,6 +271,113 @@ def test_moving_a_wired_gate_by_property_detaches_the_pins_that_move(
     assert qt_errors == []
 
 
+def _gate(call : Call, ref : str) -> dict[str, Any]:
+    """A gate's Inputs, its bounds, and where each of its pins connects."""
+    details = _ok(call("get_item_details", items=[ref]))["items"][0]
+    return {
+        "inputs" : details["properties"]["Inputs"],
+        "bounds" : details["bounds"],
+        "pins"   : {
+            pin["name"] : (pin["ref"], pin["connection_point"])
+            for pin in details["pins"]
+        },
+    }
+
+
+def _pinPoints(gate : dict[str, Any]) -> dict[str, Any]:
+    return {name : pin[1] for name, pin in gate["pins"].items()}
+
+
+@pytest.mark.parametrize("function", ["and", "or", "xor"])
+@pytest.mark.parametrize("levels", ["LH", "HHL", "HLHH", "HHHHH"])
+def test_setting_a_gates_inputs_rebuilds_its_pins(
+    call      : Call,
+    qt_errors : list[BaseException],
+    function  : str,
+    levels    : str,
+) -> None:
+    """Review §3 #25: Inputs was ignored once the gate had been built."""
+    gate   = _ok(call("add_gate", function=function, inputs=2, x=300, y=120))["ref"]
+    before = _gate(call, gate)
+    assert before["inputs"] == "HH"
+
+    _ok(call("set_properties", items=[gate], properties={"Inputs" : levels}))
+    after = _gate(call, gate)
+    assert after["inputs"] == levels
+    assert sorted(after["pins"]) == sorted(
+        ["o"] + [f"i{n + 1}" for n in range(len(levels))]
+    )
+    # the same as a gate placed with that many inputs
+    placed = _ok(call(
+        "add_gate", function=function, inputs=len(levels), x=300, y=120
+    ))["ref"]
+    assert after["bounds"] == _gate(call, placed)["bounds"]
+    assert _pinPoints(after) == _pinPoints(_gate(call, placed))
+    _ok(call("undo"))  # the placed gate
+
+    _ok(call("undo"))
+    assert _gate(call, gate) == before, "the same pins, by ref, in the same places"
+    _ok(call("redo"))
+    assert _gate(call, gate) == after
+    assert qt_errors == []
+
+
+def test_adding_an_input_to_a_wired_gate_detaches_the_pins_that_move(
+    call      : Call,
+    qt_errors : list[BaseException],
+) -> None:
+    items  = _nand(call)
+    before = _netConnections(call)
+    wires  = _wireEnds(call)
+
+    _ok(call("set_properties", items=[items["gate"]["ref"]], properties={"Inputs" : "HHH"}))
+    assert _wireEnds(call) == wires, "the wires stay where they were drawn"
+    after = _netConnections(call)
+    # i1 stays where it was; i2 moves to the middle, off its wire
+    assert {name : after[name] for name in "aby"} == {"a" : 2, "b" : 1, "y" : 2}
+
+    _ok(call("undo"))
+    assert _netConnections(call) == before
+    assert _wireEnds(call) == wires
+    assert qt_errors == []
+
+
+def test_removing_a_wired_input_leaves_its_wire(
+    call      : Call,
+    qt_errors : list[BaseException],
+) -> None:
+    gate = _ok(call("add_gate", function="and", inputs=3, x=300, y=120))
+    pin  = next(pin for pin in gate["pins"] if pin["name"] == "i3")
+    port = _ok(call(
+        "add_port", name="c", direction="in",
+        x=100, y=pin["connection_point"]["y"],
+    ))
+    _ok(call("add_wire", points=[{"item" : port["ref"]}, {"item" : pin["ref"]}]))
+    assert _netConnections(call)["c"] == 2
+    before = _gate(call, gate["ref"])
+    wires  = _wireEnds(call)
+
+    _ok(call("set_properties", items=[gate["ref"]], properties={"Inputs" : "HH"}))
+    assert sorted(_gate(call, gate["ref"])["pins"]) == ["i1", "i2", "o"]
+    assert _wireEnds(call) == wires, "the wire stays where it was drawn"
+    assert _netConnections(call)["c"] == 1
+
+    _ok(call("undo"))
+    assert _gate(call, gate["ref"]) == before, "the pin comes back, with its ref"
+    assert _netConnections(call)["c"] == 2, "and its wire"
+    assert _wireEnds(call) == wires
+    assert qt_errors == []
+
+
+@pytest.mark.parametrize("levels", ["", "H", "HX", "hh", "H" * 100])
+def test_bad_gate_inputs_are_refused(call : Call, levels : str) -> None:
+    gate    = _ok(call("add_gate", function="and", inputs=2, x=300, y=120))["ref"]
+    before  = _gate(call, gate)
+    refused = call("set_properties", items=[gate], properties={"Inputs" : levels})
+    assert refused["ok"] is False and "Inputs must be" in refused["error"]
+    assert _gate(call, gate) == before
+
+
 def test_delete_makes_the_ref_stale_until_undone(call : Call) -> None:
     port = _ok(call("add_port", name="a", direction="in", x=100, y=100))
     _ok(call("delete_items", items=[port["ref"]]))

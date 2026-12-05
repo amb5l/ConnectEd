@@ -205,6 +205,7 @@ def set_properties(
     if scene is None:
         return toolError(err or "Invalid view")
     from ...widgets.graphics.properties import PropertiesMixin
+    from ...widgets.graphics.items.gate import LogicGateItem
     owners : list[Any] = items or [scene]
     changes = arguments["properties"]
     if not changes:
@@ -229,6 +230,9 @@ def set_properties(
             value, err = _propertyValue(prop.kind(), value_in)
             if err is not None:
                 return toolError(f"{name}: {err}")
+            if name == "Inputs" and isinstance(owner, LogicGateItem):
+                if (err := owner.inputsError(value)) is not None:
+                    return toolError(err)
             edits.append((owner, name, prop, value))
     with undoMacro(scene.undo_stack, "AI: set properties"):
         for owner, name, prop, value in edits:
