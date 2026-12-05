@@ -4,7 +4,7 @@ from typing            import Self
 from typing_extensions import override
 
 from PyQt6.QtCore    import QPointF, QRectF, QSizeF, QXmlStreamWriter
-from PyQt6.QtWidgets import QGraphicsRectItem
+from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem
 
 from ....core.check import checked
 from ....core.defs  import PITCH
@@ -26,6 +26,10 @@ from .mixin.change       import ItemChangeMixin
 from .mixin.clone        import ItemCloneMixin, _copyPropertyDisplay
 from .mixin.xml          import ItemXmlMixin
 from .mixin.menu         import ItemMenuMixin
+
+
+# Tags of the graphics that can be drawn inside a symbol.
+_DECORATION_TAGS = frozenset({"Line", "Rectangle", "Ellipse", "Polyline", "Text"})
 
 
 class SymbolBaseItem(
@@ -122,13 +126,51 @@ class SymbolBaseItem(
     def handleRect(self : Self) -> QRectF:
         return self.rect()
 
+    def decorations(self : Self) -> list[QGraphicsItem]:
+        """The graphics drawn inside the symbol: its lines, rectangles,
+        ellipses, polylines and text. Not its pins or its property labels."""
+        return [
+            child for child in self.childItems()
+            if isinstance(child, ItemXmlMixin)
+            and type(child).xmlTag() in _DECORATION_TAGS
+        ]
+
+    def _copyContentFrom(self : Self, source : SymbolBaseItem) -> None:
+        """Replace the outline, pins and decorations with copies of the
+        source's. Properties and their labels are left alone."""
+        old = [
+            child for child in self.childItems()
+            if isinstance(child, SymbolPinItem)
+        ] + self.decorations()
+        for child in old:
+            # Unparenting alone leaves it in the scene, as a top-level item.
+            child.setParentItem(None)
+            if (scene := child.scene()) is not None:
+                scene.removeItem(child)
+        for child in source.childItems():
+            if isinstance(child, SymbolPinItem):
+                child.clone().setParentItem(self)
+        # after the pins, so that they are put back on the new edges
+        self.setRect(source.rect())
+        for child in source.decorations():
+            if isinstance(child, ItemCloneMixin):
+                clone = child.clone()
+                if isinstance(clone, QGraphicsItem):
+                    clone.setParentItem(self)
+
     @override
     def _cloneAfter(self : Self, clone : ItemCloneMixin) -> None:
-        """The outline is not a property, so copy it here. The pins are
-        already on the clone, and setRect puts them back on its edges."""
+        """The outline and the decorations are not properties, so copy them
+        here. The pins are already on the clone, and setRect puts them back
+        on its edges."""
         if not isinstance(clone, SymbolBaseItem):
             raise TypeError("Bad clone")
         clone.setRect(self.rect())
+        for child in self.decorations():
+            if isinstance(child, ItemCloneMixin):
+                copy = child.clone()
+                if isinstance(copy, QGraphicsItem):
+                    copy.setParentItem(clone)
 
     @checked
     def setRect(self : Self, rect : QRectF) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
@@ -218,22 +260,41 @@ class SymbolBaseItem(
 
 class SymbolDefinitionItem(SymbolBaseItem):
     # class attributes
-    _XML_CHILDREN = frozenset({
-        "SymbolPin", "Label", "Line", "Rectangle", "Ellipse", "Polyline", "Text"
-    })
+    # The outline's size is the definition's alone: an instance takes its
+    # outline from its definition. Read before the pins, which are children.
+    _PROPERTIES_SIZE = {
+        "Width" : PropertySpec["SymbolDefinitionItem"](
+            kind   = DataKind.FLOAT,
+            getter = lambda self: self.width(),
+            setter = lambda self, value: self.setWidth(value)
+        ),
+        "Height" : PropertySpec["SymbolDefinitionItem"](
+            kind   = DataKind.FLOAT,
+            getter = lambda self: self.height(),
+            setter = lambda self, value: self.setHeight(value)
+        )
+    }
+    _PROPERTIES = \
+        propertySpecs(SymbolBaseItem._PROPERTIES) | \
+        propertySpecs(_PROPERTIES_SIZE)
+    _XML_CHILDREN = frozenset({"SymbolPin", "Label"}) | _DECORATION_TAGS
+
+    @override
+    def toXmlChildren(
+        self : Self,
+        xw   : QXmlStreamWriter,
+        *,
+        pins : bool = True
+    ) -> None:
+        super().toXmlChildren(xw, pins=pins)
+        for child in self.decorations():
+            if isinstance(child, ItemXmlMixin):
+                child.toXml(xw)
 
     @checked
     def syncFromDefinition(self : Self, item : SymbolDefinitionItem) -> None:
-        # remove all current children
-        for child in self.childItems():
-            child.setParentItem(None)
-        # sync shape
-        self.setRect(item.rect())
-        # copy children
-        for child in item.childItems():
-            if isinstance(child, SymbolPinItem):
-                clone = child.clone()
-                clone.setParentItem(self)
+        """Take the outline, pins and decorations of an edited copy."""
+        self._copyContentFrom(item)
 
 
 class SymbolInstanceItem(ItemTransformMixin, SymbolBaseItem):
