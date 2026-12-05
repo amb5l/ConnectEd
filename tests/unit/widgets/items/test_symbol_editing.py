@@ -8,7 +8,7 @@ import pytest
 
 from collections.abc import Iterator
 
-from PyQt6.QtCore    import Qt, QByteArray, QPointF, QRectF, QXmlStreamWriter
+from PyQt6.QtCore    import QByteArray, QPointF, QRectF, QXmlStreamWriter
 from PyQt6.QtWidgets import QGraphicsItem
 
 from ConnectEd.app        import ConnectEdApp
@@ -71,11 +71,15 @@ def _xml(item : SymbolDefinitionItem) -> str:
 
 
 def _beside(scene : SymbolScene) -> list[QGraphicsItem]:
-    """The graphics at the top level of the scene, in the order drawn."""
-    return [
-        item for item in scene.items(Qt.SortOrder.AscendingOrder)
-        if item.parentItem() is None and isDecoration(item)
-    ]
+    """The graphics at the top level of the scene, in the order added."""
+    order = scene._addOrder()
+    return sorted(
+        (
+            item for item in scene.items()
+            if item.parentItem() is None and isDecoration(item)
+        ),
+        key = lambda item : order[item],
+    )
 
 
 def _kinds(items : list[QGraphicsItem]) -> list[str]:

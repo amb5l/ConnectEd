@@ -2,13 +2,23 @@ from __future__ import annotations
 
 from typing import Self
 
+from PyQt6.QtWidgets import QGraphicsScene
+
 from ....app import logger
 
-from ....widgets.graphics.items.symbol import SymbolDefinitionItem
+from ....widgets.graphics.items.symbol import SymbolDefinitionItem, \
+                                              SymbolInstanceItem
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ....widgets.graphics.scenes.symbol import SymbolScene
+
+
+def showMessage(text : str) -> None:
+    """Tell the user something in the status bar, without stopping them."""
+    from ....app import window
+    if (status_bar := window().statusBar()) is not None:
+        status_bar.showMessage(text, 10000)
 
 
 class SymbolsMixin:
@@ -36,7 +46,8 @@ class SymbolsMixin:
             self.addSymbol(symbol)
 
     def renSymbol(self : Self, symbol: SymbolDefinitionItem, name: str) -> None:
-        """Rename a symbol, here and on the symbol itself."""
+        """Rename a symbol: here, on the symbol itself, and on its instances
+        in a diagram, which find their symbol by its name when loaded."""
         old = symbol.name()
         if name == old:
             return
@@ -50,23 +61,49 @@ class SymbolsMixin:
             for key, value in self._symbols.items()
         }
         symbol.setName(name)
+        if isinstance(self, QGraphicsScene):
+            for item in self.items():
+                if isinstance(item, SymbolInstanceItem) and item.name() == old:
+                    item.setName(name)
 
-    def commitSymbol(self : Self, symbol: SymbolDefinitionItem, scene: SymbolScene) -> None:
+    def commitSymbol(
+        self   : Self,
+        symbol : SymbolDefinitionItem,
+        scene  : SymbolScene
+    ) -> str | None:
         """Take a symbol back from the scene it was edited in.
 
-        A new name is taken too, unless another symbol already has it: then
-        the symbol keeps its name, and everything else is still taken.
+        A new name is taken too, unless another symbol already has it. Then
+        the symbol keeps its name, in the scene as well, everything else is
+        still taken, and the name that was refused is returned for the
+        caller to tell the user. Otherwise returns None.
         """
         edited = scene.editedSymbol()
         symbol.syncFromDefinition(edited)
         name = edited.name()
         if name == symbol.name():
-            return
+            return None
         if name in self._symbols:
             logger().warning(
                 f"Symbol {symbol.name()} not renamed: there is already a "
                 f"symbol {name}"
             )
-            return
+            if (shown := scene.symbol()) is not None:
+                shown.setName(symbol.name())  # show the name it still has
+            return name
         self.renSymbol(symbol, name)
+        return None
+
+    def commitSymbolAndTell(
+        self   : Self,
+        symbol : SymbolDefinitionItem,
+        scene  : SymbolScene
+    ) -> None:
+        """``commitSymbol``, telling the user if the new name was refused."""
+        refused = self.commitSymbol(symbol, scene)
+        if refused is not None:
+            showMessage(
+                f"Symbol '{symbol.name()}' was not renamed: there is "
+                f"already a symbol '{refused}'"
+            )
 

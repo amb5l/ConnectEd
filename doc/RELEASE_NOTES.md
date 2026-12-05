@@ -35,6 +35,9 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- A saved symbol library now opens with its name and its symbols. Before, it opened empty and untitled.
+- Renaming a symbol now works, from the navigator and from the symbol editor, and renames the symbol's instances in the diagram. A name that another symbol already has is refused, with a message in the status bar.
+- A symbol that has been committed but not yet saved is now marked as changed in the navigator.
 - Lines, rectangles, ellipses, polylines and text drawn in the symbol editor are now saved with the symbol, and so are changes to its properties, its labels and its name. Before, only the outline and pins were saved.
 - A symbol's outline size is now saved with it, and the lines, rectangles, ellipses, polylines and text inside a symbol are saved and are shown in the symbol editor and the library preview. Before, a saved symbol lost its size and its graphics.
 - Undoing a resize of a polyline from a grip now puts its points back exactly. Before, a drag past the opposite side came back at a different size.

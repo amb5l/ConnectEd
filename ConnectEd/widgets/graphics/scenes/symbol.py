@@ -5,8 +5,9 @@ import weakref
 from typing            import Self
 from typing_extensions import override
 
-from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui  import QPainter
+from PyQt6.QtCore    import QRectF
+from PyQt6.QtWidgets import QGraphicsItem
+from PyQt6.QtGui     import QPainter
 
 from ....app                           import settings
 
@@ -57,6 +58,20 @@ class SymbolScene(DiagramScene):
             scene.addItem(item)
         return scene
 
+    def _addOrder(self : Self) -> dict[QGraphicsItem, int]:
+        """When each item was first added to the scene, counting from 0."""
+        # made on first use: items are added while the scene is being built
+        order : dict[QGraphicsItem, int] = self.__dict__.setdefault("_add_order", {})
+        return order
+
+    @override
+    def addItem(self : Self, item : QGraphicsItem | None) -> None:
+        if item is not None:
+            order = self._addOrder()
+            # an item that comes back (undo of a delete) keeps its place
+            order.setdefault(item, len(order))
+        super().addItem(item)
+
     @checked
     def symbol(self : Self) -> SymbolDefinitionItem | None:
         return self._definition
@@ -70,10 +85,17 @@ class SymbolScene(DiagramScene):
             raise RuntimeError("Scene has no symbol")
         copy   = definition.clone()
         origin = definition.scenePos()
-        # in the order they were added, so that they are drawn in that order
-        for item in self.items(Qt.SortOrder.AscendingOrder):
-            if item is definition or item.parentItem() is not None \
-            or not isDecoration(item) or not isinstance(item, ItemCloneMixin):
+        beside = [
+            item for item in self.items()
+            if item is not definition and item.parentItem() is None
+            and isDecoration(item)
+        ]
+        # In the order they were first added, so that a symbol that is not
+        # changed is saved as it was. The scene does not keep that order.
+        order = self._addOrder()
+        beside.sort(key = lambda item : order.get(item, len(order)))
+        for item in beside:
+            if not isinstance(item, ItemCloneMixin):
                 continue
             inside = item.clone()
             inside.setParentItem(copy)

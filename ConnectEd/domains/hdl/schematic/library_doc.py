@@ -5,7 +5,7 @@ from typing_extensions import override
 
 from PyQt6.QtCore import QSize, QXmlStreamWriter, QXmlStreamReader
 
-from ....app       import window
+from ....app       import logger, window
 from ....resources import getIconPath
 
 from ....core.check   import checked
@@ -24,6 +24,7 @@ from ....widgets.graphics.views.symbol  import SymbolView
 from ....widgets.graphics.scenes.symbol import SymbolScene
 from ....widgets.graphics.items.symbol  import SymbolDefinitionItem
 from ....domains.hdl.schematic.library  import HdlSchematicLibrary
+from ....domains.hdl.schematic.symbols  import showMessage
 
 
 class BaseIcon(SvgIconSingleton):
@@ -70,8 +71,8 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
             ) and len(self._modified) == 0
         if not isinstance(subject, SymbolDefinitionItem):
             raise RuntimeError("Bad subject")
-        clean = True
-        clean = subject.name() not in self._modified
+        # committed but not yet saved, or being edited and not yet committed
+        clean = subject not in self._modified
         if subject in self._scenes.keys():
             clean = clean and self._scenes[subject].undo_stack.isClean()
         return clean
@@ -100,10 +101,16 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         xr  : QXmlStreamReader,
     ) -> Self:
         doc = cls()
-        xref = {
-            "Symbol" : lambda xr: SymbolDefinitionItem.fromXml(xr)
-        }
-        fromXml(xr, xref, cls._XML_TAG)
+        if xr.isStartElement() and xr.name() == cls._XML_TAG:
+            if xr.attributes().hasAttribute("name"):
+                doc.setName(xr.attributes().value("name"))
+            xr.readNext()  # past the library's own start element
+        symbols = fromXml(xr, {"Symbol" : SymbolDefinitionItem}, cls._XML_TAG)
+        for symbol in symbols:
+            if doc._object.getSymbol(symbol.name()) is not None:
+                logger().warning(f"Symbol {symbol.name()} is in the library twice")
+                continue
+            doc._object.addSymbol(symbol)
         return doc
 
     @override
@@ -113,7 +120,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         for symbol, scene in self._scenes.items():
             if scene.undo_stack.isClean():
                 continue
-            self._object.commitSymbol(symbol, scene)
+            self._object.commitSymbolAndTell(symbol, scene)
             scene.undo_stack.setClean()
             self._modified.add(symbol)
         # attempt to save
@@ -154,7 +161,17 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         subject : DocSubjectProtocol,
         label   : str,
     ) -> bool:
-        subject.setName(label)
+        if label == subject.name():
+            return False
+        if isinstance(subject, SymbolDefinitionItem):
+            # a symbol is kept under its name
+            if self._object.getSymbol(label) is not None:
+                showMessage(f"There is already a symbol '{label}'")
+                return False
+            self._object.renSymbol(subject, label)
+            self._modified.add(subject)
+        else:
+            subject.setName(label)
         return True
 
     @checked
@@ -340,7 +357,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         if isinstance(subject, SymbolDefinitionItem):
             if not isinstance(scene, SymbolScene):
                 raise RuntimeError("Bad scene")
-            self._object.commitSymbol(subject, scene)
+            self._object.commitSymbolAndTell(subject, scene)
         else:
             raise RuntimeError("Bad subject")
         scene.undo_stack.setClean()

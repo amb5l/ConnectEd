@@ -30,6 +30,7 @@ from ....widgets.dialogs.unsaved_changes import UnsavedChangesDialog
 
 from ....widgets.graphics.scenes.diagram import DiagramScene
 from ....widgets.graphics.items.symbol   import SymbolDefinitionItem
+from ....domains.hdl.schematic.symbols   import showMessage
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -161,8 +162,11 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
                 changed = True
             elif isinstance(subject, SymbolDefinitionItem) \
             and subject in self._object.getSymbols().values():
-                self._object.renSymbol(subject, label)
-                changed = True
+                if self._object.getSymbol(label) is not None:
+                    showMessage(f"There is already a symbol '{label}'")
+                else:
+                    self._object.renSymbol(subject, label)
+                    changed = True
         # update window titles and menu if any windows are open
         if window().mdiArea().docSubjectSubWindows(self, subject):
             window().mdiArea().onSubWindowsChanged()
@@ -332,7 +336,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         elif isinstance(subject, SymbolDefinitionItem):
             scene = self._scenes[subject]
             if isinstance(scene, SymbolScene):
-                self._object.commitSymbol(subject, scene)
+                self._object.commitSymbolAndTell(subject, scene)
             else:
                 raise RuntimeError("Bad scene")
             scene.undo_stack.setClean()
