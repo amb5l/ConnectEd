@@ -251,7 +251,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
     def showWindow(self : Self, subject : DocSubjectProtocol) -> bool:
         """
         Show existing primary editing subwindow for subject, or creates a new
-        one if none exists. Ignores auxilliary editors (spreadsheets etc).
+        one if none exists. Ignores auxiliary editors.
         """
         from ....widgets.graphics.views.diagram import DiagramSubWindow
         from ....widgets.graphics.views.symbol  import SymbolSubWindow

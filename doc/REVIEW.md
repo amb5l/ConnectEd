@@ -118,7 +118,7 @@ I confirmed each of these in the source or by running it.
 
 | # | Location | Problem |
 |---|---|---|
-| 13 | [window/spreadsheet.py](../ConnectEd/widgets/window/spreadsheet.py) | The code that builds the models is commented out, so `_tab_models[...]` raises `KeyError`. Nothing constructs `SpreadsheetSubWindow`, so all 788 lines are dead. Delete the file, or rebuild it on `widgets/table/`, which already has the zoom and sort logic. |
+| 13 | `window/spreadsheet.py` | The code that builds the models is commented out, so `_tab_models[...]` raises `KeyError`. Nothing constructs `SpreadsheetSubWindow`, so all 788 lines are dead. Delete the file, or rebuild it on `widgets/table/`, which already has the zoom and sort logic. **Fixed by deleting the file.** The Place menu's check for a spreadsheet window, the only reference to it, is gone too. A table editor should be built on `widgets/table/`. |
 
 ### Found while fixing the above
 
@@ -263,7 +263,6 @@ Items are built from about 18 mixins. `ItemMixin.initItem` calls each mixin's in
 |---|---|---|
 | `items/base_text.py` | 1144 | Separate the renderers, menus and state dataclasses. `originMenu` is nine copy-pasted blocks. |
 | `interaction/move.py` | 812 | Move the jog-lane layout in `_updateJogs` into its own module. |
-| `window/spreadsheet.py` | 788 | Dead (see §3). |
 | `scenes/diagram/netlist.py` | 721 | `_resolveSubnet` alone is about 150 lines. |
 | `scenes/diagram/resources.py` | 627 | |
 
@@ -277,7 +276,7 @@ Duplication:
 - `CmdSplitNet`: no `undo`, and unused.
 - The `id()`/`mergeWith` overrides in `CmdBase` do nothing useful.
 - `scene.editPaste`.
-- `SpreadsheetSubWindow`.
+- `SpreadsheetSubWindow`. **Deleted** (§3 #13).
 - `hdl_model.py`.
 - CLI flags `--exec` and `--version` are defined but never acted on. As a side effect, `-x` breaks pytest (§1).
 

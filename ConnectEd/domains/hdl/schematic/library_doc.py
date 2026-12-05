@@ -253,7 +253,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
     def showWindow(self : Self, subject : DocSubjectProtocol) -> bool:
         """
         Show existing primary editing subwindow for subject, or creates a new
-        one if none exists. Ignores auxilliary editors (spreadsheets etc).
+        one if none exists. Ignores auxiliary editors.
         """
         subwindows = window().mdiArea().docSubjectSubWindows(self, subject)
         if subject is self._object:

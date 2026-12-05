@@ -177,7 +177,6 @@ class MenuBar(QMenuBar):
     def updatePlaceMenu(self : Self) -> None:
         from ...graphics.views.diagram import DiagramSubWindow
         from ...graphics.views.symbol  import SymbolSubWindow
-        from ..spreadsheet import SpreadsheetSubWindow
         subwindow = window().mdiArea().activeSubWindow()
         if subwindow.__class__ == self.place_menu.subwindow_cls:
             return  # no change
@@ -210,9 +209,6 @@ class MenuBar(QMenuBar):
             self.place_menu.addAction(a.placePolyline)
             self.place_menu.addAction(a.placeText)
             self.place_menu.setEnabled(True)
-        elif isinstance(subwindow, SpreadsheetSubWindow):
-            # Spreadsheet window - disable the menu
-            self.place_menu.setEnabled(False)
         else:
             # No active window or unknown type - disable the menu
             self.place_menu.setEnabled(False)
