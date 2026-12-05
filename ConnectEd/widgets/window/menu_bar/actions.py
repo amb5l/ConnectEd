@@ -86,7 +86,6 @@ class Actions:
         self.windowMessages     = Action( window(), "Messages"      , "Show the messages window"            , None                         )  # noqa E501
         self.windowTranscript   = Action( window(), "Transcript"    , "Show the transcript window"          , None                         )  # noqa E501
         self.windowLog          = Action( window(), "Log"           , "Show the log window"                 , None                         )  # noqa E501
-        self.aiSettings         = Action( window(), "Settings"      , "Configure AI providers"              , None                         )  # noqa E501
         self.aiMcpServer        = Action( window(), "MCP Server"    , "Let MCP clients edit diagrams"       , None           , True , False)  # noqa E501
         self.aiMcpCopyConfig    = Action( window(), "Copy MCP Client Config", "Copy the MCP client configuration", None                    )  # noqa E501
         self.windowNext         = Action( window(), "Next"          , "Next"                                , "Ctrl+F6"                    )  # noqa E501
@@ -159,7 +158,6 @@ class Actions:
         self.windowMessages     .triggered.connect(slots.windowMessages)
         self.windowTranscript   .triggered.connect(slots.windowTranscript)
         self.windowLog          .triggered.connect(slots.windowLog)
-        self.aiSettings         .triggered.connect(slots.aiSettings)
         self.aiMcpServer        .triggered.connect(slots.aiMcpServer)
         self.aiMcpCopyConfig    .triggered.connect(slots.aiMcpCopyConfig)
         self.windowNext         .triggered.connect(slots.windowNext)

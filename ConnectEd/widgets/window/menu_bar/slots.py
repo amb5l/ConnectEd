@@ -396,19 +396,6 @@ class Slots:
         if (messages := window().messages()) is not None:
             messages.appendPlainText("MCP client configuration copied.")
 
-    def aiSettings(self : Self) -> None:
-        from ....widgets.dialogs.ai_profiles import AiProfilesDialog
-        dialog = AiProfilesDialog(window())
-        if not dialog.exec():
-            return
-        if (manager := window().aiChatManager()) is not None:
-            manager.refreshChatTitles()
-            manager.refreshChatWidgets()
-        if (menu_bar := window().menuBar()) is not None:
-            menu_bar.updateAiMenu()
-        else:
-            logger().error("No menu bar")
-
     def windowNext(self : Self) -> None:
         window().mdiArea().nextSubWindow()
 

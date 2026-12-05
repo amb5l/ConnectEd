@@ -6,7 +6,7 @@ from collections.abc import Callable
 from PyQt6.QtCore    import Qt
 from PyQt6.QtWidgets import QDockWidget, QMenuBar, QMdiArea, QStatusBar, QWidget
 
-from ConnectEd.scripting import AiChatDock, Window
+from ConnectEd.scripting import Window
 
 
 def _findChromeWidgets(window : Window) -> list[QWidget]:
@@ -34,23 +34,15 @@ def validateMainWidgets(
         expected.append(widget)
 
     found = _findChromeWidgets(window)
-    ai_chat_docks = [w for w in found if isinstance(w, AiChatDock)]
-    fixed_found = [w for w in found if not isinstance(w, AiChatDock)]
-    fixed_expected = [w for w in expected if not isinstance(w, AiChatDock)]
-
-    for dock in fixed_found:
+    for dock in found:
         if isinstance(dock, QDockWidget) and dock.isVisible():
             assert dock.windowTitle() in spec, (
                 f"unexpected dock {dock.windowTitle()!r}"
             )
 
-    assert len(ai_chat_docks) >= 1, "expected at least one AI chat dock"
-    assert len(fixed_found) == len(fixed_expected), (
-        f"chrome count: expected {len(fixed_expected)} fixed widgets, "
-        f"found {len(fixed_found)}"
+    assert len(found) == len(expected), (
+        f"chrome count: expected {len(expected)} widgets, found {len(found)}"
     )
-    assert {id(w) for w in fixed_expected} == {id(w) for w in fixed_found}, (
-        "fixed chrome identity mismatch"
+    assert {id(w) for w in expected} == {id(w) for w in found}, (
+        "chrome identity mismatch"
     )
-    ai_chat_widget = spec["AI Chat"][1](window)
-    assert ai_chat_widget in ai_chat_docks, "AI Chat accessor not in visible docks"

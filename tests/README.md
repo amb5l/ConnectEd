@@ -49,9 +49,9 @@ python -m pytest -m slow tests/unit/widgets/test_text_item_geometry.py --save-ds
 - **Qt objects.** Never create a Qt object with `Cls.__new__(Cls)` to skip
   `__init__`. The wrapper has no C++ object and crashes the interpreter when
   it is garbage collected, often in a later, unrelated test. Use a plain
-  stand-in object instead (see `tests/unit/ai/test_unbound_chat.py`).
+  stand-in object instead (see `tests/unit/ai/test_mcp_resources.py`).
 - **Threads.** Shut down anything that starts a `QThread` (for example
-  `AiChatSession.shutdown()`) before the test ends.
+  `McpService.stop()`) before the test ends.
 
 ## Scripted integration tests
 

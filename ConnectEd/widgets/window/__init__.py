@@ -17,7 +17,6 @@ from ...resources import getIconPath
 from ...core.args  import knownArgs
 from ...core.check import checked
 from ...core.defs  import APP_NAME
-from ...ai.lock    import AiEditLock as AiEditLock
 
 from ..splash                 import progress
 
@@ -32,31 +31,10 @@ from .text_view       import TextView
 from .messages_view   import MessagesViewDock
 from .transcript_view import TranscriptViewDock
 from .log_view        import LogViewDock
-from .ai              import AiChatDock as AiChatDock, AiChatManager, AiManager
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ...ai.mcp import McpService
-
-
-def _savedChatIds(state : bytes) -> list[int]:
-    """Object names ``AiChat<id>`` stored as UTF-16 in a QMainWindow state blob."""
-    token = "AiChat".encode("utf-16-be")
-    ids   : list[int] = []
-    start = 0
-    while True:
-        found = state.find(token, start)
-        if found < 0:
-            break
-        cursor = found + len(token)
-        digits : list[str] = []
-        while cursor + 1 < len(state) and state[cursor] == 0 and 48 <= state[cursor + 1] <= 57:
-            digits.append(chr(state[cursor + 1]))
-            cursor += 2
-        if digits:
-            ids.append(int("".join(digits)))
-        start = found + len(token)
-    return ids
 
 
 class Window(QMainWindow):
@@ -68,7 +46,6 @@ class Window(QMainWindow):
     _messages_dock   : MessagesViewDock
     _transcript_dock : TranscriptViewDock
     _log_dock        : LogViewDock
-    _ai_manager      : AiManager
     _mdi_area        : MdiArea
     _mcp_service     : "McpService | None"
 
@@ -112,16 +89,10 @@ class Window(QMainWindow):
         self._status_bar = StatusBar(self)
         self.setStatusBar(self._status_bar)
 
-        # Split chat off Messages before tabifying, or the new dock joins that tab group.
         progress("Building messages...", 0.90)
         qd = Qt.DockWidgetArea
         self._messages_dock = MessagesViewDock(self)
         self.addDockWidget(qd.BottomDockWidgetArea, self._messages_dock)
-        progress("Building chat...", 0.93)
-        self._ai_manager = AiManager(self, self._messages_dock)
-        self._ai_manager.chatManager().newChat()
-        self._menu_bar.updateAiMenu()
-        self._ai_manager.scheduleStartup()
         self._transcript_dock = TranscriptViewDock(self)
         self.addDockWidget(qd.BottomDockWidgetArea, self._transcript_dock)
         self._log_dock = LogViewDock(self)
@@ -192,8 +163,6 @@ class Window(QMainWindow):
             pass
         settings().set("startup/geometry", self.saveGeometry().data())
         settings().set("startup/state", self.saveState().data())
-        if (ai := self.aiManager()) is not None:
-            ai.shutdown()
         self.setMcpEnabled(False)
         super().closeEvent(a0)
 
@@ -241,8 +210,6 @@ class Window(QMainWindow):
         state = settings().get("startup/state")
         if not isinstance(state, bytes) or not state:
             return
-        if (manager := self.aiChatManager()) is not None:
-            manager.ensureSavedChats(_savedChatIds(state))
         self.restoreState(state)
 
     def _onSubWindowActivated(
@@ -325,18 +292,6 @@ class Window(QMainWindow):
         if (dock := self.logDock()) is None:
             return None
         return dock._text_view
-
-    @checked
-    def aiManager(self : Self) -> AiManager | None:
-        if not hasattr(self, "_ai_manager"):
-            return None
-        return self._ai_manager
-
-    @checked
-    def aiChatManager(self : Self) -> AiChatManager | None:
-        if (manager := self.aiManager()) is None:
-            return None
-        return manager.chatManager()
 
     @checked
     def mdiArea(self : Self) -> MdiArea:

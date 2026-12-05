@@ -7,11 +7,9 @@ from PyQt6.QtWidgets import QMenuBar
 from ....app                   import settings, window
 
 from ....core.check  import checked
-from ....ai.profiles import loadProfiles, profileMenuLabel
 
 from ...splash import progress
 from ...menu   import Menu, PlaceMenu
-from ...action import Action
 
 from ...graphics.views.diagram import DiagramSubWindow
 
@@ -101,7 +99,6 @@ class MenuBar(QMenuBar):
         self.updatePlaceMenu()
 
         self.ai_menu = Menu("&AI")
-        self.ai_new_chat_menu = Menu("&New Chat")
         self.updateAiMenu()
 
         self.window_menu = Menu("&Window")
@@ -225,73 +222,11 @@ class MenuBar(QMenuBar):
     def updateAiMenu(self : Self) -> None:
         a = self._actions
         self.ai_menu.clear()
-        self.ai_new_chat_menu.clear()
-        manager = window().aiChatManager()
-        profiles = loadProfiles()
-        if profiles:
-            for profile in profiles:
-                label = profileMenuLabel(profile)
-                models_menu = Menu(label)
-                models = profile.cached_models
-                if models:
-                    for model in models:
-                        action = Action(
-                            window(),
-                            model,
-                            f"New chat using {label} with {model}",
-                            data = (profile.id, model),
-                        )
-                        if manager is not None:
-                            action.triggered.connect(
-                                lambda checked=False,
-                                pid=profile.id,
-                                m=model : manager.newChat(
-                                    profile_id = pid,
-                                    model      = m,
-                                )
-                            )
-                        models_menu.addAction(action)
-                else:
-                    action = Action(
-                        window(),
-                        "(no models)",
-                        f"No models cached for {label}",
-                    )
-                    action.setEnabled(False)
-                    models_menu.addAction(action)
-                self.ai_new_chat_menu.addMenu(models_menu)
-        else:
-            action = Action(
-                window(),
-                "(add an AI profile)",
-                "Add an AI profile in AI → Settings…",
-            )
-            action.setEnabled(False)
-            self.ai_new_chat_menu.addAction(action)
-        self.ai_menu.addMenu(self.ai_new_chat_menu)
-        if manager is not None:
-            chats = manager.chats()
-            if chats:
-                self.ai_menu.addSeparator()
-                for dock in chats:
-                    title = dock.windowTitle()
-                    action = Action(
-                        window(),
-                        title,
-                        f"Show {title}",
-                    )
-                    action.triggered.connect(
-                        lambda checked=False, d=dock : manager.focusChat(d)
-                    )
-                    self.ai_menu.addAction(action)
-        self.ai_menu.addSeparator()
         running = window().mcpService() is not None
         a.aiMcpServer.setChecked(running)
         a.aiMcpCopyConfig.setEnabled(running)
         self.ai_menu.addAction(a.aiMcpServer)
         self.ai_menu.addAction(a.aiMcpCopyConfig)
-        self.ai_menu.addSeparator()
-        self.ai_menu.addAction(a.aiSettings)
 
     def updateWindowMenu(self : Self) -> None:
         a = self._actions

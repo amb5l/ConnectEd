@@ -4,7 +4,6 @@ from typing          import Any
 from collections.abc import Callable
 
 from ConnectEd.scripting import (
-    AiChatDock,
     LogViewDock,
     MdiArea,
     MenuBar,
@@ -64,9 +63,8 @@ MENUS_BASE : dict[str, list] = {
         "Log",
     ],
     "AI" : [
-        # Tests run with empty settings, so no AI profiles exist.
-        {"New Chat" : ["(add an AI profile)"]},
-        "Settings",
+        "MCP Server",
+        "Copy MCP Client Config",
     ],
     "Help" : [
         "About",
@@ -100,5 +98,4 @@ MAIN_WIDGETS : dict[str, tuple[type, Callable[[Window], Any]]] = {
     "Messages"   : ( MessagesViewDock   , lambda win : win.messagesDock()   ),
     "Transcript" : ( TranscriptViewDock , lambda win : win.transcriptDock() ),
     "Log"        : ( LogViewDock        , lambda win : win.logDock()        ),
-    "AI Chat"    : ( AiChatDock         , lambda win : win.aiChatManager().chats()[0] ),
 }

@@ -56,7 +56,7 @@ The slot calls `AiDriver.call` and sets the future's result or exception. Tool c
 
 ## Status (2026-12-05)
 
-The server and the full set of diagram editing tools are built and tested. The in-app chat is untouched: Phase 5 has not started.
+The server and the full set of diagram editing tools are built and tested. The in-app chat has been removed (Phase 5). Still to do there: delete the retired `ai/*` settings keys with a migration, reword `prompt.md`, and write the release note.
 
 **What works**
 
@@ -251,17 +251,17 @@ Add **prompts**: publish `ai/prompt.md` as the prompt `connected_diagram_editing
 
 This is decided: the chat is retired as part of this work. Do it as soon as Phase 1a meets its "done when", so that the replacement is proven before the chat goes. Do not fix the chat and provider bugs in REVIEW.md §5.2 in the meantime, unless one blocks other work.
 
-- [ ] Remove these files:
+- [x] Remove these files: Also `prompt.py` and `widgets/window/ai/manager.py`.
   - from `ConnectEd/ai/`: `providers/`, `chat_worker.py`, `session.py`, `profiles.py`, `profile_models.py`, `profile_refresh.py`, `welcome.py`, `chat_mru.py`, `html.py`
   - `widgets/window/ai/chat/`
   - `widgets/dialogs/ai_profiles.py`
 - [ ] Remove the matching `ai/*` settings keys, with a migration that deletes them from QSettings, and the profile-related menu entries.
-- [ ] Remove `openai` and `anthropic` from the dependencies.
-- [ ] Remove `lock.py`. Calls are serialised on the GUI thread, so nothing needs the lock once the chat is gone. `AiDriver.call` loses its `session` argument and its lock check.
-- [ ] Leave the survivors (`tools/`, `refs.py`, `driver.py`, `types.py`, `prompt.md`) in `ConnectEd/ai/` as the tool package. Nothing in them depends on MCP.
-- [ ] Remove the `import ConnectEd.ai.providers` step from start-up in `main.py`.
+- [x] Remove `openai` and `anthropic` from the dependencies.
+- [x] Remove `lock.py`. Calls are serialised on the GUI thread, so nothing needs the lock once the chat is gone. `AiDriver.call` loses its `session` argument and its lock check.
+- [x] Leave the survivors (`tools/`, `refs.py`, `driver.py`, `types.py`, `prompt.md`) in `ConnectEd/ai/` as the tool package. Nothing in them depends on MCP.
+- [x] Remove the `import ConnectEd.ai.providers` step from start-up in `main.py`.
 - [ ] Write a release note: AI features now need an MCP client.
-- [ ] Remove the related tests: about 15 of the 23 files in `tests/unit/ai/` cover the chat, profiles and providers. Keep the tool, ref and driver tests.
+- [x] Remove the related tests: about 15 of the 23 files in `tests/unit/ai/` cover the chat, profiles and providers. Keep the tool, ref and driver tests.
 
 An in-app prompt box can come back later if users ask for one. It would be a **thin MCP client** of the app's own server. It would talk to a single provider, or embed the Claude Agent SDK. That keeps one tool surface, but it is a separate project.
 
