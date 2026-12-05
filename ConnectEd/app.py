@@ -24,7 +24,7 @@ class ConnectEdApp(QApplication):
     _logger   : Logger
     _settings : Settings
     _session  : Session
-    _window   : Window
+    _window   : Window | None
     _cli      : bool
     ready     : Ready
 
@@ -32,6 +32,7 @@ class ConnectEdApp(QApplication):
     def __init__(self   : Self, cli : bool = False) -> None:
         super().__init__([])
         self._logger = core_logger
+        self._window = None  # none in CLI mode, or before the window is built
         self._cli    = cli
         self.ready   = self.Ready()
 
