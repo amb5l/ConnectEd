@@ -35,6 +35,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- Rotating a single wired item in place no longer leaves its wires attached to pins that have moved away. As with Move, the wires stay where they are and are detached from those pins. A pin that the turn does not move, such as a port's, keeps its wire.
 - A net label now names its net as soon as it is added, and the name is removed when the label is deleted. Undo and redo keep the name in step.
 - A diagram that contains a tap can now be saved and opened.
 - Wiring to the bus side of a tap no longer raises an error.

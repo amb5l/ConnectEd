@@ -193,6 +193,48 @@ def test_rotating_a_wired_circuit_about_a_point_keeps_it_wired(
     assert qt_errors == []
 
 
+def _wireEnds(call : Call) -> list[Any]:
+    return sorted(
+        [{k : v for k, v in wire.items() if k != "ref"} for wire in _ok(call("get_wires"))["wires"]], key=str
+    )
+
+
+def test_rotating_a_wired_gate_in_place_detaches_the_pins_that_move(
+    call      : Call,
+    qt_errors : list[BaseException],
+) -> None:
+    """Review §3 #23: the wires stayed attached to pins that had moved."""
+    items  = _nand(call)
+    before = _netConnections(call)
+    wires  = _wireEnds(call)
+
+    _ok(call("rotate_items", items=[items["gate"]["ref"]], direction="cw"))
+    assert _wireEnds(call) == wires, "the wires stay where they were drawn"
+    after = _netConnections(call)
+    # the input pins moved off their wires; the output pin is at the gate's
+    # origin, so it and its wire stayed put
+    assert {name : after[name] for name in "aby"} == {"a" : 1, "b" : 1, "y" : 2}
+
+    _ok(call("undo"))
+    assert _netConnections(call) == before, "one undo step reconnects the gate"
+    assert _wireEnds(call) == wires
+    assert qt_errors == []
+
+
+def test_rotating_a_wired_port_in_place_keeps_it_wired(
+    call      : Call,
+    qt_errors : list[BaseException],
+) -> None:
+    """A port turns about its own connection point, which does not move."""
+    items  = _nand(call)
+    before = _netConnections(call)
+    wires  = _wireEnds(call)
+    _ok(call("rotate_items", items=[items["a"]["ref"]], direction="cw"))
+    assert _netConnections(call) == before
+    assert _wireEnds(call) == wires
+    assert qt_errors == []
+
+
 def test_delete_makes_the_ref_stale_until_undone(call : Call) -> None:
     port = _ok(call("add_port", name="a", direction="in", x=100, y=100))
     _ok(call("delete_items", items=[port["ref"]]))

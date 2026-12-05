@@ -135,6 +135,9 @@ class DiagramSceneApiEditMixin:
     ) -> None:
         """Rotate items a quarter turn: each in place, or as a group about pos.
 
+        Either way, wires that are not turned are left where they are,
+        detached from the pins that move.
+
         A group is turned as Move moves one. Its wires are removed and redrawn
         where the turn takes them, so they join whatever they land on. Wires
         that are not in the group are left where they are, detached from the
@@ -152,7 +155,18 @@ class DiagramSceneApiEditMixin:
         if pos is None:
             if segments:
                 raise ValueError("A wire can only be rotated about a point")
-            if others:
+            if not others:
+                return
+            # An item turns about its own origin. A wire on a pin that moves
+            # is left where it is, detached, as Move leaves it. A pin at the
+            # origin (a port's) stays put, and so does its wire.
+            moving = [
+                node for item in others for node in _fixedNodes(item)
+                if node.scenePos() != item.mapToScene(item.transformOriginPoint())
+            ]
+            with maybeUndoMacro(host.undo_stack, "editRotate", undoable):
+                for node in moving:
+                    host.detachFixedNode(node, undoable)
                 cmdExec(host, cmd_cls(host, others, pos), undoable)
             return
         if not segments and not others:
