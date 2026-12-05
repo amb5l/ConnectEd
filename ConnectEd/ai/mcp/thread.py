@@ -11,9 +11,10 @@ from PyQt6.QtCore import QObject, QThread
 
 from ...core.log import logger
 
-from .auth   import BearerTokenMiddleware
-from .bridge import GuiBridge
-from .server import buildServer
+from .auth    import BearerTokenMiddleware
+from .bridge  import GuiBridge
+from .changes import ResourceChanges
+from .server  import buildServer
 
 HOST = "127.0.0.1"
 
@@ -23,9 +24,10 @@ _STOP_TIMEOUT_MS = 5000
 class McpServerThread(QThread):
     """Create and start on the GUI thread. ``stop`` before the app exits."""
 
-    _socket : socket.socket
-    _mcp    : Any
-    _server : uvicorn.Server
+    _socket  : socket.socket
+    _changes : ResourceChanges
+    _mcp     : Any
+    _server  : uvicorn.Server
 
     def __init__(
         self   : Self,
@@ -43,7 +45,8 @@ class McpServerThread(QThread):
             self._socket.close()
             raise
         # The SDK checks Host and Origin for a loopback host (DNS rebinding).
-        self._mcp = buildServer(bridge)
+        self._changes = ResourceChanges()
+        self._mcp = buildServer(bridge, changes=self._changes)
         app = self._mcp.streamable_http_app(host=HOST)
         self._server = uvicorn.Server(uvicorn.Config(
             BearerTokenMiddleware(app, token),
@@ -60,6 +63,10 @@ class McpServerThread(QThread):
         # The SDK has no public count; its session table is the only source.
         sessions = getattr(self._mcp.session_manager, "_server_instances", {})
         return len(sessions)
+
+    def resourcesChanged(self : Self) -> None:
+        """Tell listening clients to list the resources again. Any thread."""
+        self._changes.announce()
 
     def run(self : Self) -> None:
         try:

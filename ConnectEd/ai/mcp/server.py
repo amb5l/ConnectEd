@@ -17,28 +17,21 @@ from mcp.server.lowlevel import Server
 
 from ...core.defs import APP_NAME
 
-from ..tools import allToolSpecs, destructiveToolNames, writeToolNames
+from ..tools import allToolSpecs, destructiveToolNames, readOnlyToolNames
 
-from .bridge    import GuiBridge
-from .resources import listResources, readResource
+from .bridge       import GuiBridge
+from .changes      import ResourceChanges
+from .instructions import INSTRUCTIONS
+from .names        import PROMPT_NAME
+from .resources    import listResources, readResource
 
 CALL_TIMEOUT    = 30.0   # seconds a tool call may take on the GUI thread
 CONFIRM_TIMEOUT = 300.0  # the same, for a tool that may wait for the user
 
-PROMPT_NAME = "connected_diagram_editing"
-
 _PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompt.md"
 
-_INSTRUCTIONS = (
-    f"Tools for editing diagrams in the running {APP_NAME} application. "
-    "Start with get_active_view or list_documents; most tools take a view "
-    "ref. Coordinates are scene coordinates on a 10-unit grid; get_sheet "
-    "gives the sheet's size. Every edit is one undo step."
-)
-
-
 def listTools() -> list[types.Tool]:
-    write_names       = writeToolNames()
+    read_only_names   = readOnlyToolNames()
     destructive_names = destructiveToolNames()
     return [
         types.Tool(
@@ -46,7 +39,7 @@ def listTools() -> list[types.Tool]:
             description  = spec.description,
             input_schema = spec.parameters,
             annotations  = types.ToolAnnotations(
-                read_only_hint   = spec.name not in write_names,
+                read_only_hint   = spec.name in read_only_names,
                 destructive_hint = spec.name in destructive_names,
                 open_world_hint  = False,
             ),
@@ -94,7 +87,13 @@ def promptText() -> str:
 def buildServer(
     bridge  : GuiBridge,
     timeout : float = CALL_TIMEOUT,
+    changes : ResourceChanges | None = None,
 ) -> Server[Any]:
+    """``changes`` is how the app tells listening clients that the list of
+    resources changed. Without it, nothing is announced."""
+    if changes is None:
+        changes = ResourceChanges()
+
     async def onGui(work : Any) -> Any:
         """Run ``work`` on the GUI thread and wait for its result."""
         return await asyncio.wait_for(
@@ -184,11 +183,12 @@ def buildServer(
 
     return Server(
         APP_NAME,
-        instructions      = _INSTRUCTIONS,
-        on_list_tools     = onListTools,
-        on_call_tool      = onCallTool,
-        on_list_resources = onListResources,
-        on_read_resource  = onReadResource,
-        on_list_prompts   = onListPrompts,
-        on_get_prompt     = onGetPrompt,
+        instructions            = INSTRUCTIONS,
+        on_list_tools           = onListTools,
+        on_call_tool            = onCallTool,
+        on_list_resources       = onListResources,
+        on_read_resource        = onReadResource,
+        on_list_prompts         = onListPrompts,
+        on_get_prompt           = onGetPrompt,
+        on_subscriptions_listen = changes.listen,
     )

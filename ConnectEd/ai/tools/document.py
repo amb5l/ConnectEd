@@ -292,6 +292,7 @@ def close_document(
         },
         "required"   : ["view"],
     },
+    ui = True,
 )
 @checked
 def activate_view(

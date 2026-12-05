@@ -99,3 +99,8 @@ def test_stale_instance_record_counts_as_not_running(data_dir) -> None:
             pass
     with pytest.raises(shim.AppNotRunning):
         asyncio.run(connect())
+
+
+def test_shim_gives_the_same_instructions_as_the_app() -> None:
+    from ConnectEd.ai.mcp.instructions import INSTRUCTIONS
+    assert shim.buildShim().instructions.startswith(INSTRUCTIONS)

@@ -55,7 +55,10 @@ _BLOCK_PIN_VIEW_ITEM = {
 ################################################################################
 
 @aitool(
-    description = "Add pin to specified block.",
+    description = (
+        "Add a pin to a block. To change a pin afterwards, call "
+        "set_properties on the pin's ref (Name, Dir, Edge, Offset)."
+    ),
     parameters  = {
         "type"       : "object",
         "properties" : {
@@ -89,42 +92,9 @@ def add_block_pin(
 ################################################################################
 
 @aitool(
-    description = "Edit properties of specified pin.",
-    parameters  = {
-        "type"       : "object",
-        "properties" : {
-            **_BLOCK_PIN_VIEW_ITEM,
-            **_PIN_SPEC_PROPS,
-        },
-        "required"   : ["view", "item"],
-    },
-    write = True,
-)
-@checked
-def edit_block_pin(
-    window    : Window,
-    registry  : RefRegistry,
-    arguments : dict[str, Any]
-):
-    spec, err = _parsePinSpec(arguments)
-    if err is not None or spec is None:
-        return err or toolError("Invalid pin")
-    block, err = _resolveBlock(registry, arguments["item"])
-    if err is not None or block is None:
-        return err or toolError("Invalid block")
-    scene, err = _drawingSceneFromViewRef(registry, arguments["view"])
-    if scene is None:
-        return toolError(err or "Invalid view")
-    pin, err = _placeBlockPin(scene, block, spec)
-    if err is not None:
-        return err
-    return toolOk(ref=registry.issue("item", pin))
-
-################################################################################
-
-@aitool(
     description = (
-        "Add multiple pins to a specified block."
+        "Add several pins to a block in one undo step. To change a pin "
+        "afterwards, call set_properties on the pin's ref."
     ),
     parameters  = {
         "type"       : "object",

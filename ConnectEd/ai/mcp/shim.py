@@ -30,7 +30,8 @@ from mcp.server.stdio           import stdio_server
 
 from ...core.defs import APP_NAME
 
-from .auth import dataDir, readInstance, tokenPath
+from .auth         import dataDir, readInstance, tokenPath
+from .instructions import INSTRUCTIONS
 
 TOOLS_CACHE_FILENAME = "mcp-tools.json"
 
@@ -162,9 +163,10 @@ def buildShim(port : int | None = None) -> Server[Any]:
 
     return Server(
         APP_NAME,
+        # The app's own instructions, since the client never hears those.
         instructions      = (
-            f"Tools for editing diagrams in the running {APP_NAME} "
-            f"application. {APP_NAME} must be running with its MCP server on."
+            f"{INSTRUCTIONS}\n\n{APP_NAME} must be running with its MCP "
+            "server on (AI > MCP Server)."
         ),
         on_list_tools     = onListTools,
         on_call_tool      = onCallTool,

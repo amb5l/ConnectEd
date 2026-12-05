@@ -61,17 +61,20 @@ The server and the full set of diagram editing tools are built and tested. The i
 **What works**
 
 - The server runs inside the app. Turn it on with `--mcp`, with the setting `mcp/enabled`, or with **AI > MCP Server**. **AI > Copy MCP Client Config** puts the client configuration on the clipboard. Client setup is in [MCP_CLIENTS.md](MCP_CLIENTS.md).
-- 40 tools for any client, and 7 more with `--dev`:
+- 39 tools for any client, and 7 more with `--dev`:
 
   | Group | Tools |
   |---|---|
   | Look | `get_active_view`, `get_sheet`, `get_items`, `get_item_details`, `get_wires`, `get_netlist`, `get_selection`, `list_documents` |
-  | Place | `add_block`, `add_block_pin`, `add_block_pins`, `edit_block_pin`, `add_port`, `add_gate`, `add_net_label`, `add_tap`, `add_text`, `add_line`, `add_rectangle`, `add_ellipse`, `add_polyline`, `add_wire`, `add_connection` |
+  | Place | `add_block`, `add_block_pin`, `add_block_pins`, `add_port`, `add_gate`, `add_net_label`, `add_tap`, `add_text`, `add_line`, `add_rectangle`, `add_ellipse`, `add_polyline`, `add_wire`, `add_connection` |
   | Edit | `set_properties`, `delete_properties`, `move_items`, `rotate_items`, `delete_items`, `duplicate_items`, `copy_items`, `cut_items`, `paste_items`, `select_items`, `undo`, `redo` |
   | Documents | `new_document`, `open_document`, `save_document`, `close_document`, `activate_view` |
   | Developer (`--dev`) | `screenshot`, `get_errors`, `quit`, `list_actions`, `invoke_action`, `get_dialog`, `cancel_dialog` |
 
 - Resources: `connected://doc/{n}/xml` and `connected://doc/{n}/netlist` for each open document. Prompt: `connected_diagram_editing`.
+- A client that listens (`subscriptions/listen`, protocol 2026-07-28 and later) is told when a document is opened, closed or renamed, so it can list the resources again.
+- The instructions sent at connect carry the main conventions (grid, port placement, bus suffixes, checking the netlist), because most clients never fetch the prompt. The app and `connected-mcp` send the same text ([instructions.py](../ConnectEd/ai/mcp/instructions.py)).
+- `readOnlyHint` is false for a tool that edits a document and for a tool that changes what the user sees (`select_items`, `activate_view`, `screenshot`).
 - The stdio shim `connected-mcp`, for clients that cannot use HTTP. It finds the app through `mcp-server.json` and connects for each request, so it survives an app restart. If the app is closed it still lists the tools (from a saved copy) and answers calls with a message that says how to start the app.
 - Every call is checked before the tool runs: unknown argument names, wrong types, values outside an enum, arrays over 1000 items and strings over 100,000 characters are errors.
 - Each write call is one undo step.
@@ -88,7 +91,9 @@ The server and the full set of diagram editing tools are built and tested. The i
 **Not done**
 
 - A preferences page for the server (the menu items and settings exist), and a way to regenerate the token.
-- The `connected://library/{name}/symbols` resource, and `notifications/resources/list_changed`.
+- The `connected://library/{name}/symbols` resource.
+- Resource change notices for a client on a protocol version before 2026-07-28, and for any client of `connected-mcp` (it connects to the app for each request, so it has no stream to pass notices along). Such a client must list the resources again itself.
+- There is no `edit_block_pin` tool. The one inherited from the chat added a second pin instead of editing. A pin is changed with `set_properties` (Name, Dir, Edge, Offset).
 - Confirmation through MCP elicitation. The Qt dialog is used for every client.
 - `idempotentHint` annotations. `readOnlyHint` and `destructiveHint` are set.
 - A pinned SDK version in `requirements.txt`.

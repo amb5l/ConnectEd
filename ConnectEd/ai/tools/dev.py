@@ -83,6 +83,7 @@ def describeErrors(errors : list[BaseException]) -> list[dict[str, str]]:
         },
     },
     dev = True,
+    ui  = True,  # fit and item zoom the view
 )
 @checked
 def screenshot(
@@ -223,8 +224,9 @@ def get_errors(
         "type"       : "object",
         "properties" : {},
     },
-    write = True,
-    dev   = True,
+    write       = True,
+    dev         = True,
+    destructive = True,
 )
 @checked
 def quit(

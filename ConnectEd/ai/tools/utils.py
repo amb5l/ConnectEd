@@ -114,7 +114,11 @@ def aitool(
     write       : bool = False,
     dev         : bool = False,
     destructive : bool = False,
+    ui          : bool = False,
 ) -> Callable:
+    """Register a tool. ``write`` says it edits a document; ``ui`` says it
+    changes only what the user sees (the selection, the zoom, the active
+    window). A tool with neither is read-only."""
     def decorate(fn : Callable) -> Callable:
         spec = ToolSpec(
             name        = fn.__name__,
@@ -142,6 +146,7 @@ def aitool(
             write       = write,
             dev         = dev,
             destructive = destructive,
+            ui          = ui,
         ))
         return wrapper
     return decorate

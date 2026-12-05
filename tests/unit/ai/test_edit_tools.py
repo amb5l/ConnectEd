@@ -281,3 +281,32 @@ def test_tap_takes_one_signal_out_of_a_bus(call : Call, qt_errors : list[BaseExc
     nets = _ok(call("get_netlist"))["nets"]
     assert [(net["name"], net["suffix"]) for net in nets] == [("data", "7:0")]
     assert [connection["kind"] for connection in nets[0]["connections"]] == ["Tap", "Tap"]
+
+
+def test_netlist_names_a_bus_pin_as_it_was_set(call : Call) -> None:
+    block = _ok(call("add_block", reference="U1", name="adder", left=300, top=300, width=120, height=80))
+    pin   = _ok(call("add_block_pin", item=block["ref"], name="y[3:0]", direction="out", edge="right", offset=20))
+    port  = _ok(call("add_port", name="y[3:0]", direction="out", x=600, y=320))
+    _ok(call("add_wire", points=[{"item" : pin["ref"]}, {"item" : port["ref"]}]))
+    nets = _ok(call("get_netlist"))["nets"]
+    assert [(net["name"], net["suffix"]) for net in nets] == [("y", "3:0")]
+    by_item = {connection["item"] : connection for connection in nets[0]["connections"]}
+    assert by_item[port["ref"]]["name"] == "y[3:0]"
+    assert "reference" not in by_item[port["ref"]]
+    assert by_item[pin["ref"]]["name"]      == "y[3:0]"
+    assert by_item[pin["ref"]]["reference"] == "U1"
+    assert by_item[pin["ref"]]["parent"]    == block["ref"]
+
+
+def test_a_pin_is_edited_with_set_properties(call : Call, scene : DiagramScene) -> None:
+    block = _ok(call("add_block", reference="U1", name="child", left=300, top=300, width=120, height=80))
+    pin   = _ok(call("add_block_pin", item=block["ref"], name="d", direction="in", edge="left", offset=20))
+    assert call("edit_block_pin", item=block["ref"])["error"].startswith("Unknown tool")
+    _ok(call("set_properties", items=[pin["ref"]], properties={
+        "Name" : "q[7:0]", "Dir" : "out", "Edge" : "right", "Offset" : 40,
+    }))
+    details = _ok(call("get_item_details", items=[block["ref"]]))["items"][0]
+    assert [row["name"] for row in details["pins"]] == ["q[7:0]"]  # edited, not added
+    props = _ok(call("get_item_details", items=[pin["ref"]]))["items"][0]["properties"]
+    assert (props["Dir"], props["Offset"]) == ("out", 40)
+    assert props["Edge"].lower() == "right"

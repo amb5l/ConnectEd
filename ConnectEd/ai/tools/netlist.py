@@ -26,9 +26,13 @@ _TOOLS : list[ToolEntry] = []
     description = (
         "Return the netlist of a diagram: its nets, and for each net the "
         "ports and pins it connects, the net labels that name it, and how "
-        "many wire junctions and loose wire ends it has. A net with no "
-        "name is unresolved: nothing names it yet. Use it to check that "
-        "wiring connected what was intended."
+        "many wire junctions and loose wire ends it has. A connection "
+        "gives the port's or pin's ref and its name as you set it, such as "
+        "y[3:0]; a pin also gives its block or gate as parent (a ref) and "
+        "reference (such as U1). A net's own name is split into name and "
+        "suffix (y and 3:0). A net with no name is unresolved: nothing "
+        "names it yet. Use it to check that wiring connected what was "
+        "intended."
     ),
     parameters  = _VIEW_PARAM,
 )
@@ -42,6 +46,22 @@ def get_netlist(
     if scene is None:
         return toolError(err or "Invalid view")
     return toolOk(nets = netlistNets(registry, scene))
+
+
+def _connection(registry : RefRegistry, owner : Any) -> dict[str, Any]:
+    """A port or pin on a net, named as its Name property names it."""
+    from ...widgets.graphics.items.port_pin import PortPinMixin
+    entry : dict[str, Any] = {
+        "item" : registry.issue("item", owner),
+        "kind" : _itemKind(owner),
+        "name" : owner.name() if isinstance(owner, PortPinMixin) else "",
+    }
+    # A pin belongs to a block, gate or symbol, which has a reference (U1).
+    parent = owner.parentItem()
+    if parent is not None and callable(getattr(parent, "reference", None)):
+        entry["parent"]    = registry.issue("item", parent)
+        entry["reference"] = parent.reference()
+    return entry
 
 
 def netlistNets(registry : RefRegistry, scene : DiagramScene) -> list[dict[str, Any]]:
@@ -64,17 +84,14 @@ def netlistNets(registry : RefRegistry, scene : DiagramScene) -> list[dict[str, 
                 if not isinstance(node, FixedNodeItem) or owner is None:
                     free_nodes += 1
                     continue
-                name, suffix, _type = netlist.nodeNameSuffixType(node)
-                connections.append({
-                    "item" : registry.issue("item", owner),
-                    "kind" : _itemKind(owner),
-                    "name" : f"{name}{suffix}",
-                })
+                connections.append(_connection(registry, owner))
             for label in netlist.labelsTouchingSubnet(subnet.nodes):
                 ref = registry.issue("item", label)
                 if ref not in labels:
                     labels.append(ref)
-        connections.sort(key=lambda connection : connection["name"])
+        connections.sort(key=lambda connection : (
+            connection.get("reference", ""), connection["name"],
+        ))
         nets_out.append({
             "name"        : net.name,
             "suffix"      : net.suffix or "",

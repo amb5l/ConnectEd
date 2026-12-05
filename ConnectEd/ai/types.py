@@ -16,7 +16,8 @@ class ToolSpec:
 class ToolEntry:
     spec        : ToolSpec
     fn          : Callable
-    write       : bool
+    write       : bool          # edits a document
     dev         : bool = False  # offered only in developer mode (--dev)
-    destructive : bool = False  # cannot be undone, so the user is asked first
+    destructive : bool = False  # cannot be undone
+    ui          : bool = False  # changes what the user sees, not a document
 

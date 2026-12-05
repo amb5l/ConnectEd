@@ -58,10 +58,20 @@ def writeToolNames() -> frozenset[str]:
     )
 
 
+def readOnlyToolNames() -> frozenset[str]:
+    """Tools that change nothing: no document, and nothing the user sees."""
+    return frozenset(
+        entry.spec.name
+        for entry in availableTools()
+        if not (entry.write or entry.ui or entry.destructive)
+    )
+
+
 __all__ = [
     "allToolSpecs",
     "availableTools",
     "callTool",
     "destructiveToolNames",
+    "readOnlyToolNames",
     "writeToolNames",
 ]

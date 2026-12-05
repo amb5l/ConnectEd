@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from enum   import Enum
 
 from ..refs import RefRegistry
 
@@ -131,7 +132,12 @@ def _propertyValue(kind : Any, value : Any) -> tuple[Any, str | None]:
             try:
                 return str2val(value, typ.__name__), None
             except (ValueError, KeyError, TypeError):
-                continue
+                pass
+            # The add tools take "right" where the property reads "Right".
+            if isinstance(typ, type) and issubclass(typ, Enum):
+                for member in typ:
+                    if str(member.value).lower() == value.strip().lower():
+                        return member, None
     return None, f"{value!r} is not a valid {kind.value}"
 
 

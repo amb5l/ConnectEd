@@ -569,6 +569,7 @@ def paste_items(
         },
         "required"   : ["view"],
     },
+    ui = True,
 )
 @checked
 def select_items(

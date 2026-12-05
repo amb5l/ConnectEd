@@ -20,9 +20,10 @@ from ...core.check import checked
 
 from ..driver import AiDriver
 
-from .auth   import loadOrCreateToken, removeInstance, tokenPath, writeInstance
-from .bridge import GuiBridge
-from .thread import HOST, McpServerThread
+from .auth      import loadOrCreateToken, removeInstance, tokenPath, writeInstance
+from .bridge    import GuiBridge
+from .resources import listResources
+from .thread    import HOST, McpServerThread
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -37,11 +38,12 @@ _MAX_LOGGED_ARGS    = 100  # characters of arguments in a Messages line
 class McpService(QObject):
     """The running server and the objects it needs. Owned by ``Window``."""
 
-    _window : Window
-    _token  : str
-    _bridge : GuiBridge
-    _thread : McpServerThread
-    _timer  : QTimer
+    _window    : Window
+    _token     : str
+    _bridge    : GuiBridge
+    _thread    : McpServerThread
+    _timer     : QTimer
+    _resources : list[tuple[str, str]]  # as last announced: URI and name
 
     @checked
     def __init__(self : Self, window : Window, port : int) -> None:
@@ -54,8 +56,10 @@ class McpService(QObject):
         self._thread = McpServerThread(self._bridge, port, self._token, self)
         self._thread.start()
         writeInstance(self._thread.port())
+        self._resources = self._resourceList()
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._showStatus)
+        self._timer.timeout.connect(self._watchResources)
         self._timer.start(_STATUS_INTERVAL_MS)
         self._showStatus()
 
@@ -90,6 +94,21 @@ class McpService(QObject):
             f"MCP: {count} {noun}",
             f"MCP server on {self.url()}",
         )
+
+    def _resourceList(self : Self) -> list[tuple[str, str]]:
+        registry = self._bridge.driver().registry()
+        return [(info.uri, info.name) for info in listResources(registry)]
+
+    def _watchResources(self : Self) -> None:
+        """Announce it when a document is opened, closed or renamed.
+
+        The list is compared on the status timer because documents open
+        and close in several places, with no one signal for all of them.
+        """
+        resources = self._resourceList()
+        if resources != self._resources:
+            self._resources = resources
+            self._thread.resourcesChanged()
 
     def _logCall(self : Self, name : str, arguments : dict[str, Any], result : str) -> None:
         """One line in the Messages dock per tool call, so the user sees edits."""

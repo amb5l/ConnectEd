@@ -107,3 +107,49 @@ def test_prompt_is_complete_text_for_an_outside_agent() -> None:
     text = promptText()
     assert "{" not in text, "an unfilled placeholder is served to the client"
     assert "edit lock" not in text and "this chat" not in text
+
+
+def test_tools_that_change_what_the_user_sees_are_not_read_only(monkeypatch) -> None:
+    from ConnectEd.core import args
+    monkeypatch.setattr(args, "_known_args", args.parser.parse_known_args(["--dev"])[0])
+    tools = {tool.name : tool.annotations for tool in listTools()}
+    for name in ("select_items", "activate_view", "screenshot"):
+        assert tools[name].read_only_hint is False, name
+    assert tools["get_selection"].read_only_hint is True
+    assert tools["quit"].destructive_hint is True
+    assert tools["quit"].read_only_hint is False
+
+
+def test_instructions_carry_the_conventions_and_fit() -> None:
+    from ConnectEd.ai.mcp.instructions import INSTRUCTIONS, MAX_INSTRUCTIONS_CHARS
+    server = buildServer(_Bridge())  # type: ignore[arg-type]
+    assert server.instructions == INSTRUCTIONS
+    assert len(INSTRUCTIONS) <= MAX_INSTRUCTIONS_CHARS
+    for needed in ("get_active_view", "10-unit grid", "[7:0]", "get_netlist", "undo"):
+        assert needed in INSTRUCTIONS, needed
+    # Every tool it names exists.
+    names = {spec.name for spec in allToolSpecs()}
+    for word in ("get_active_view", "list_documents", "get_sheet", "get_items",
+                 "get_item_details", "get_netlist", "undo"):
+        assert word in names, word
+
+
+def test_a_listening_client_hears_that_the_resources_changed() -> None:
+    from mcp.shared.subscriptions import ResourcesListChanged
+
+    from ConnectEd.ai.mcp.changes import ResourceChanges
+
+    changes = ResourceChanges()
+    changes.announce()  # nobody listening yet: nothing happens
+
+    async def run():
+        server = buildServer(_Bridge(), 5.0, changes)  # type: ignore[arg-type]
+        async with Client(server) as client:
+            assert client.server_capabilities.resources.list_changed is True
+            async with client.listen(resources_list_changed=True) as sub:
+                # As the app does it: from another thread.
+                await asyncio.to_thread(changes.announce)
+                async for event in sub:
+                    return event
+    event = asyncio.run(asyncio.wait_for(run(), 10))
+    assert isinstance(event, ResourcesListChanged)
