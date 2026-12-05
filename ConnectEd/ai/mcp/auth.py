@@ -8,6 +8,7 @@ the MCP SDK: the stdio shim will read the token too.
 from __future__ import annotations
 
 import hmac
+import json
 import os
 import secrets
 
@@ -20,7 +21,8 @@ from PyQt6.QtCore import QStandardPaths
 from ...core.defs     import APP_NAME
 from ...core.settings import SETTINGS_DIR_ENV
 
-TOKEN_FILENAME = "mcp-token"
+TOKEN_FILENAME    = "mcp-token"
+INSTANCE_FILENAME = "mcp-server.json"
 
 _Scope   = MutableMapping[str, Any]
 _Message = MutableMapping[str, Any]
@@ -54,6 +56,35 @@ def loadOrCreateToken() -> str:
     path.write_text(token, encoding="ascii")
     os.chmod(path, 0o600)  # on Windows the per-user directory is the protection
     return token
+
+
+def instancePath() -> Path:
+    return dataDir() / INSTANCE_FILENAME
+
+
+def writeInstance(port : int) -> None:
+    """Record where this process serves MCP, for the stdio shim to find."""
+    path = instancePath()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"port" : port, "pid" : os.getpid()}),
+        encoding="ascii",
+    )
+
+
+def removeInstance() -> None:
+    """Remove the record, unless a later instance has replaced it."""
+    if (instance := readInstance()) is not None and instance["pid"] == os.getpid():
+        instancePath().unlink(missing_ok=True)
+
+
+def readInstance() -> dict[str, int] | None:
+    """The port and pid of the instance last started, or None."""
+    try:
+        fields = json.loads(instancePath().read_text(encoding="ascii"))
+        return {"port" : int(fields["port"]), "pid" : int(fields["pid"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 class BearerTokenMiddleware:

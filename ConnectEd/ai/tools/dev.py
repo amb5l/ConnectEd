@@ -149,7 +149,6 @@ def screenshot(
     ),
     parameters  = _VIEW_PARAM,
     write       = True,
-    dev         = True,
 )
 @checked
 def undo(
@@ -175,7 +174,6 @@ def undo(
     ),
     parameters  = _VIEW_PARAM,
     write       = True,
-    dev         = True,
 )
 @checked
 def redo(
@@ -238,3 +236,159 @@ def quit(
     # which would otherwise leave the application open and waiting.
     QTimer.singleShot(_QUIT_DELAY_MS, window.close)
     return toolOk(closing = True)
+
+
+def _menuActions(window : Window) -> dict[str, Any]:
+    """The application's menu actions by their attribute name."""
+    from PyQt6.QtGui import QAction
+    holder = getattr(window.menuBar(), "_actions", None)
+    if holder is None:
+        return {}
+    return {
+        name : action
+        for name, action in sorted(vars(holder).items())
+        if isinstance(action, QAction)
+    }
+
+
+@aitool(
+    description = (
+        "List the application's menu actions: name, menu text, whether it "
+        "is enabled, and whether it is checked. Names are for invoke_action."
+    ),
+    parameters  = {
+        "type"       : "object",
+        "properties" : {},
+    },
+    dev = True,
+)
+@checked
+def list_actions(
+    window    : Window,
+    registry  : RefRegistry,
+    arguments : dict[str, Any],
+) -> str:
+    return toolOk(actions = [
+        {
+            "name"    : name,
+            "text"    : action.text(),
+            "enabled" : action.isEnabled(),
+            **({"checked" : action.isChecked()} if action.isCheckable() else {}),
+        }
+        for name, action in _menuActions(window).items()
+    ])
+
+
+@aitool(
+    description = (
+        "Trigger a menu action by name, as if the user chose it. Returns at "
+        "once; the action runs just after. If it opens a dialog, the "
+        "result of your next call carries modal_dialog: use get_dialog to "
+        "see it and cancel_dialog to dismiss it."
+    ),
+    parameters  = {
+        "type"       : "object",
+        "properties" : {
+            "name" : {
+                "type"        : "string",
+                "description" : "Action name from list_actions.",
+            },
+        },
+        "required"   : ["name"],
+    },
+    write = True,
+    dev   = True,
+)
+@checked
+def invoke_action(
+    window    : Window,
+    registry  : RefRegistry,
+    arguments : dict[str, Any],
+) -> str:
+    action = _menuActions(window).get(arguments["name"])
+    if action is None:
+        return toolError(f"No action named {arguments['name']!r}")
+    if not action.isEnabled():
+        return toolError(f"Action {arguments['name']!r} is disabled")
+    # Not triggered here: an action that opens a modal dialog would not
+    # return until the dialog closed, and this call would never answer.
+    QTimer.singleShot(0, action.trigger)
+    return toolOk(triggered = arguments["name"])
+
+
+def modalDialogTitle() -> str | None:
+    """The title of the modal dialog on screen, if there is one."""
+    from PyQt6.QtWidgets import QApplication
+    dialog = QApplication.activeModalWidget()
+    if dialog is None:
+        return None
+    return dialog.windowTitle() or type(dialog).__name__
+
+
+@aitool(
+    description = (
+        "Describe the modal dialog on screen: its title, class, the text "
+        "it shows, and its buttons. Tool calls keep working while a dialog "
+        "is open, but the user cannot use the application until it closes."
+    ),
+    parameters  = {
+        "type"       : "object",
+        "properties" : {},
+    },
+    dev = True,
+)
+@checked
+def get_dialog(
+    window    : Window,
+    registry  : RefRegistry,
+    arguments : dict[str, Any],
+) -> str:
+    from PyQt6.QtWidgets import QAbstractButton, QApplication, QLabel
+    dialog = QApplication.activeModalWidget()
+    if dialog is None:
+        return toolOk(open = False)
+    return toolOk(
+        open    = True,
+        title   = dialog.windowTitle(),
+        kind    = type(dialog).__name__,
+        text    = [
+            label.text() for label in dialog.findChildren(QLabel)
+            if label.text()
+        ],
+        buttons = [
+            button.text().replace("&", "")
+            for button in dialog.findChildren(QAbstractButton)
+            if button.text() and button.isVisible()
+        ],
+    )
+
+
+@aitool(
+    description = (
+        "Dismiss the modal dialog on screen by cancelling it, as Escape "
+        "does. A dialog's other buttons are choices for the user, so there "
+        "is no tool that presses them."
+    ),
+    parameters  = {
+        "type"       : "object",
+        "properties" : {},
+    },
+    write = True,
+    dev   = True,
+)
+@checked
+def cancel_dialog(
+    window    : Window,
+    registry  : RefRegistry,
+    arguments : dict[str, Any],
+) -> str:
+    from PyQt6.QtWidgets import QApplication, QDialog
+    dialog = QApplication.activeModalWidget()
+    if dialog is None:
+        return toolError("No dialog is open")
+    title = dialog.windowTitle()
+    if isinstance(dialog, QDialog):
+        dialog.reject()
+    else:
+        dialog.close()
+    return toolOk(cancelled = title)

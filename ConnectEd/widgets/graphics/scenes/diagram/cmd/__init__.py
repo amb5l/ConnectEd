@@ -128,6 +128,7 @@ class CmdAddRemoveMixin:
             if select:
                 e.setSelected(True)
         self._scene.blockSignals(False)
+        self._renameNets()
         self._scene.selectionChanged.emit()
 
     def _removeFromScene(self : Self) -> None:
@@ -136,7 +137,19 @@ class CmdAddRemoveMixin:
             if e.scene() == self._scene:
                 self._scene.removeItem(e)
         self._scene.blockSignals(False)
+        self._renameNets()
         self._scene.selectionChanged.emit()
+
+    def _renameNets(self : Self) -> None:
+        """Name again the nets that an added or removed net label touches.
+
+        A label tells the netlist when it moves or its text changes, but not
+        when it enters or leaves the scene.
+        """
+        from ....items.net_label import NetLabelItem
+        for e in self._items:
+            if isinstance(e, NetLabelItem):
+                self._scene.netlist.onNetLabelChanged(e)
 
 
 class CmdAdd(

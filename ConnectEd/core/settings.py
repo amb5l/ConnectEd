@@ -66,6 +66,8 @@ _APP_LEAF_KINDS : dict[str, str] = {
     "display/zoom/min"               : "float",
     "display/zoom/padding"           : "float",
     "display/zoom/step"              : "float",
+    "mcp/enabled"                    : "bool",
+    "mcp/port"                       : "int",
     "mru/1"                          : "str",
     "mru/2"                          : "str",
     "mru/3"                          : "str",

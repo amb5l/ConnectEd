@@ -153,8 +153,9 @@ class Window(QMainWindow):
         if messages:
             messages.appendPlainText("ConnectEd ready!")
         self._mcp_service = None
-        if knownArgs().mcp and not app().cli():
+        if not app().cli() and (knownArgs().mcp or settings().get("mcp/enabled")):
             self._startMcpService()
+            self._menu_bar.updateAiMenu()
         app().ready.window.emit()
 
     def closeEvent(self : Self, a0 : QCloseEvent | None) -> None:
@@ -193,22 +194,34 @@ class Window(QMainWindow):
         settings().set("startup/state", self.saveState().data())
         if (ai := self.aiManager()) is not None:
             ai.shutdown()
-        if self._mcp_service is not None:
-            self._mcp_service.stop()
-            self._mcp_service = None
+        self.setMcpEnabled(False)
         super().closeEvent(a0)
 
+    def mcpService(self : Self) -> "McpService | None":
+        """The running MCP server, or None."""
+        return getattr(self, "_mcp_service", None)
+
+    def setMcpEnabled(self : Self, enabled : bool) -> None:
+        """Start or stop the MCP server. Does not change the setting."""
+        service = self.mcpService()
+        if enabled and service is None:
+            self._startMcpService()
+        elif not enabled and service is not None:
+            service.stop()
+            self._mcp_service = None
+            self._reportMcp("MCP server stopped")
+
     def _startMcpService(self : Self) -> None:
-        """Start the MCP server (--mcp). A failure is reported, not raised."""
+        """Start the MCP server. A failure is reported, not raised."""
         # Imported here: the MCP SDK is an optional dependency.
         try:
-            from ...ai.mcp import McpService, DEFAULT_PORT
+            from ...ai.mcp import McpService
         except ImportError as e:
             self._reportMcp(f"MCP server not started: {e}. Install the 'mcp' extra.")
             return
         port = knownArgs().mcp_port
         if port is None:
-            port = DEFAULT_PORT
+            port = int(settings().get("mcp/port"))
         try:
             self._mcp_service = McpService(self, port)
         except OSError as e:

@@ -22,10 +22,11 @@ class ToolSpec:
 
 @dataclass
 class ToolEntry:
-    spec  : ToolSpec
-    fn    : Callable
-    write : bool
-    dev   : bool = False  # offered only in developer mode (--dev)
+    spec        : ToolSpec
+    fn          : Callable
+    write       : bool
+    dev         : bool = False  # offered only in developer mode (--dev)
+    destructive : bool = False  # cannot be undone, so the user is asked first
 
 
 @dataclass

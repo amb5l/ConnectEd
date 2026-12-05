@@ -122,6 +122,7 @@ def val2str(v : Any) -> str:
         case "PortHandleId"      : s = v.value
         case "BlockPinHandleId"  : s = v.value
         case "SymbolPinHandleId" : s = v.value
+        case "TapHandleId"       : s = v.value
         case "DataKind"          : s = v.value
         case _ :
             raise ValueError(f"Unsupported type: {t}")
@@ -134,7 +135,7 @@ def str2val(s : str, t : str) -> Any:
     from ..core.types import (
         AlignH, AlignV, Edge, Direction, DataKind,
         RectHandleId, LineHandleId, PortHandleId,
-        BlockPinHandleId, SymbolPinHandleId
+        BlockPinHandleId, SymbolPinHandleId, TapHandleId
     )
     def strValuesToFloats(s : str) -> list[float]:
         return [float(p) for p in s.strip("()").split(",")]
@@ -161,6 +162,7 @@ def str2val(s : str, t : str) -> Any:
         case "PortHandleId"      : return PortHandleId(s)
         case "BlockPinHandleId"  : return BlockPinHandleId(s)
         case "SymbolPinHandleId" : return SymbolPinHandleId(s)
+        case "TapHandleId"       : return TapHandleId(s)
         case "DataKind"          : return DataKind(s)
         case _:
             raise ValueError(f"Unsupported type: {t}")

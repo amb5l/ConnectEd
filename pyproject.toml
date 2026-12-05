@@ -38,6 +38,9 @@ classifiers = [
     "Private :: Do Not Upload",  # This prevents accidental upload to PyPI
 ]
 
+[project.scripts]
+connected-mcp = "ConnectEd.ai.mcp.shim:main"
+
 [project.optional-dependencies]
 mcp = [
     "mcp>=2.3",

@@ -5,7 +5,7 @@ from __future__ import annotations
 import socket
 import uvicorn
 
-from typing import Self
+from typing import Any, Self
 
 from PyQt6.QtCore import QObject, QThread
 
@@ -24,6 +24,7 @@ class McpServerThread(QThread):
     """Create and start on the GUI thread. ``stop`` before the app exits."""
 
     _socket : socket.socket
+    _mcp    : Any
     _server : uvicorn.Server
 
     def __init__(
@@ -42,7 +43,8 @@ class McpServerThread(QThread):
             self._socket.close()
             raise
         # The SDK checks Host and Origin for a loopback host (DNS rebinding).
-        app = buildServer(bridge).streamable_http_app(host=HOST)
+        self._mcp = buildServer(bridge)
+        app = self._mcp.streamable_http_app(host=HOST)
         self._server = uvicorn.Server(uvicorn.Config(
             BearerTokenMiddleware(app, token),
             log_config                = None,
@@ -52,6 +54,12 @@ class McpServerThread(QThread):
 
     def port(self : Self) -> int:
         return int(self._socket.getsockname()[1])
+
+    def clientCount(self : Self) -> int:
+        """How many client sessions are open. Safe to call from any thread."""
+        # The SDK has no public count; its session table is the only source.
+        sessions = getattr(self._mcp.session_manager, "_server_instances", {})
+        return len(sessions)
 
     def run(self : Self) -> None:
         try:

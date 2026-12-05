@@ -13,6 +13,8 @@ from .refs  import RefRegistry
 from .tools import allToolSpecs, callTool, writeToolNames
 from .types import ToolSpec
 
+from .tools.utils import confirmationPending
+
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..widgets.window import Window
@@ -29,6 +31,9 @@ class AiDriver:
     def __init__(self : Self, window : Window) -> None:
         self._window   = window
         self._registry = RefRegistry()
+
+    def registry(self : Self) -> RefRegistry:
+        return self._registry
 
     @checked
     def writeToolNames(self : Self) -> frozenset[str]:
@@ -58,6 +63,12 @@ class AiDriver:
         arguments : dict[str, Any],
         session   : AiChatSession | None = None,
     ) -> str:
+        # The user is answering a confirmation: no call may run meanwhile.
+        if confirmationPending():
+            return json.dumps({
+                "ok"    : False,
+                "error" : "Waiting for the user to answer a confirmation",
+            })
         if name in self.writeToolNames():
             edit_lock = self._editLock()
             if edit_lock is None or edit_lock.holder() is not session:

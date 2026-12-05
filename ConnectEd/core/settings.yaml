@@ -67,3 +67,6 @@ ai:
   confirm_destructive: true
   max_tool_rounds: 10
   chat_mru: '[]'
+mcp:
+  enabled: false
+  port: 8427

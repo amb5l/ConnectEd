@@ -39,6 +39,7 @@ from ...items.port_pin import PortPinMixin
 from ...items.segment   import SegmentItem, SegmentPastePreviewItem
 from ...items.node      import NodeItem, FreeNodeItem, FixedNodeItem
 from ...items.net_label import NetLabelItem
+from ...items.tap       import TapItem
 
 from ...items.mixin.xml import ItemXmlMixin
 
@@ -458,5 +459,6 @@ diagram_scene_xml_items : dict[str, type[XmlProtocol]] = {
     "Block"        : BlockItem,
     "Symbol"       : SymbolInstanceItem,
     "NetLabel"     : NetLabelItem,
+    "Tap"          : TapItem,
     "Segment"      : SegmentItem
 }

@@ -5,7 +5,7 @@ import functools
 from typing          import Self, TypeVar, cast
 from collections.abc import Callable
 
-from PyQt6.QtWidgets import QMdiSubWindow, QMessageBox, QWidget
+from PyQt6.QtWidgets import QApplication, QMdiSubWindow, QMessageBox, QWidget
 
 from ....app                            import logger, settings, window
 
@@ -379,6 +379,22 @@ class Slots:
             log_dock.raise_()
         else:
             logger().error("No log dock")
+
+    def aiMcpServer(self : Self, enabled : bool) -> None:
+        """Turn the MCP server on or off, now and for later sessions."""
+        settings().set("mcp/enabled", enabled)
+        window().setMcpEnabled(enabled)
+        if (menu_bar := window().menuBar()) is not None:
+            menu_bar.updateAiMenu()
+
+    def aiMcpCopyConfig(self : Self) -> None:
+        """Put what an MCP client needs to connect on the clipboard."""
+        if (service := window().mcpService()) is None:
+            return
+        if (clipboard := QApplication.clipboard()) is not None:
+            clipboard.setText(service.clientConfig())
+        if (messages := window().messages()) is not None:
+            messages.appendPlainText("MCP client configuration copied.")
 
     def aiSettings(self : Self) -> None:
         from ....widgets.dialogs.ai_profiles import AiProfilesDialog

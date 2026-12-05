@@ -16,6 +16,7 @@ class StatusBar(QStatusBar):
     xy     : QLabel
     zoom   : QLabel
     select : QLabel
+    mcp    : QLabel
 
     @checked
     def __init__(self : Self, parent : Window) -> None:
@@ -28,3 +29,14 @@ class StatusBar(QStatusBar):
         self.addPermanentWidget(self.xy)
         self.addPermanentWidget(self.zoom)
         self.addPermanentWidget(self.select)
+        # Shown while the MCP server runs, so the user knows that an outside
+        # agent may be editing.
+        self.mcp = QLabel("")
+        self.mcp.hide()
+        self.addPermanentWidget(self.mcp)
+
+    def setMcp(self : Self, text : str, tip : str = "") -> None:
+        """Show the MCP server's state; an empty text hides it."""
+        self.mcp.setText(text)
+        self.mcp.setToolTip(tip)
+        self.mcp.setVisible(bool(text))

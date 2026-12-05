@@ -9,7 +9,7 @@ from ConnectEd.core.themes   import BUILTIN_THEMES, THEME_NAMES, resolveColor
 def test_load_factory_settings_top_level_keys() -> None:
     settings = loadFactorySettings()
     assert set(settings.keys()) == {
-        "startup", "mru", "ui", "display", "defaults", "prefs", "ai", "themes",
+        "startup", "mru", "ui", "display", "defaults", "prefs", "ai", "mcp", "themes",
     }
 
 

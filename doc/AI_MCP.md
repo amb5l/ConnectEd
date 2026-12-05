@@ -54,6 +54,55 @@ The slot calls `AiDriver.call` and sets the future's result or exception. Tool c
 
 **Package location.** The server is the package `ConnectEd/ai/mcp/`, so that everything AI-related lives under `ConnectEd/ai/`. Inside it, `import mcp` still means the SDK, because imports are absolute. A directory named `mcp` would shadow the SDK only for a script run from inside `ConnectEd/ai/`, and no script is run from there. It must not sit directly in `ConnectEd/`, where `main.py` is.
 
+## Status (2026-12-05)
+
+The server and the full set of diagram editing tools are built and tested. The in-app chat is untouched: Phase 5 has not started.
+
+**What works**
+
+- The server runs inside the app. Turn it on with `--mcp`, with the setting `mcp/enabled`, or with **AI > MCP Server**. **AI > Copy MCP Client Config** puts the client configuration on the clipboard. Client setup is in [MCP_CLIENTS.md](MCP_CLIENTS.md).
+- 40 tools for any client, and 7 more with `--dev`:
+
+  | Group | Tools |
+  |---|---|
+  | Look | `get_active_view`, `get_sheet`, `get_items`, `get_item_details`, `get_wires`, `get_netlist`, `get_selection`, `list_documents` |
+  | Place | `add_block`, `add_block_pin`, `add_block_pins`, `edit_block_pin`, `add_port`, `add_gate`, `add_net_label`, `add_tap`, `add_text`, `add_line`, `add_rectangle`, `add_ellipse`, `add_polyline`, `add_wire`, `add_connection` |
+  | Edit | `set_properties`, `delete_properties`, `move_items`, `rotate_items`, `delete_items`, `duplicate_items`, `copy_items`, `cut_items`, `paste_items`, `select_items`, `undo`, `redo` |
+  | Documents | `new_document`, `open_document`, `save_document`, `close_document`, `activate_view` |
+  | Developer (`--dev`) | `screenshot`, `get_errors`, `quit`, `list_actions`, `invoke_action`, `get_dialog`, `cancel_dialog` |
+
+- Resources: `connected://doc/{n}/xml` and `connected://doc/{n}/netlist` for each open document. Prompt: `connected_diagram_editing`.
+- The stdio shim `connected-mcp`, for clients that cannot use HTTP. It finds the app through `mcp-server.json` and connects for each request, so it survives an app restart. If the app is closed it still lists the tools (from a saved copy) and answers calls with a message that says how to start the app.
+- Every call is checked before the tool runs: unknown argument names, wrong types, values outside an enum, arrays over 1000 items and strings over 100,000 characters are errors.
+- Each write call is one undo step.
+- Refs are stable: an object keeps the same `kind:N` ref for as long as it lives.
+- Each call is logged in the Messages dock, and the status bar shows `MCP: n clients`.
+- Every result reports exceptions the call left behind (`uncaught_errors`) and the title of any modal dialog that is open (`modal_dialog`).
+
+**Rules that protect the user**
+
+- `save_document` over a different existing file, and `close_document` with `discard`, ask the user in a dialog first. Developer mode and `ai/confirm_destructive = false` skip the question.
+- While that question is open, every tool call is refused. The answer must be the user's.
+- An agent can read a dialog (`get_dialog`) and cancel it (`cancel_dialog`). It cannot press any other button.
+
+**Not done**
+
+- A preferences page for the server (the menu items and settings exist), and a way to regenerate the token.
+- The `connected://library/{name}/symbols` resource, and `notifications/resources/list_changed`.
+- Confirmation through MCP elicitation. The Qt dialog is used for every client.
+- `idempotentHint` annotations. `readOnlyHint` and `destructiveHint` are set.
+- A pinned SDK version in `requirements.txt`.
+- [prompt.md](../ConnectEd/ai/prompt.md) is still worded for the in-app chat.
+- The shim imports the `ConnectEd.ai` package, which is heavier than it needs to be.
+
+**App bugs this work found and fixed**
+
+Driving the app through the tools showed three faults that have nothing to do with MCP:
+
+1. A net label did not name its net when it was added, deleted, or restored by undo. It did so only when moved or edited. Fixed in `CmdAddRemoveMixin` ([cmd/__init__.py](../ConnectEd/widgets/graphics/scenes/diagram/cmd/__init__.py)).
+2. A diagram that held a tap could not be saved (`val2str` did not know `TapHandleId`) or loaded (`Tap` was missing from the element table). Fixed in [core/utils.py](../ConnectEd/core/utils.py) and [scenes/diagram/xml.py](../ConnectEd/widgets/graphics/scenes/diagram/xml.py).
+3. A wire to the bus side of a tap raised "Bad tap minor node": the netlist tested for the wrong node class. Fixed in [netlist.py](../ConnectEd/widgets/graphics/scenes/diagram/netlist.py). The tapped wire now joins the bus's net, but its own suffix (such as `[3]`) is not shown on the subnet; that may need more work.
+
 ## Phases
 
 Each phase can be merged on its own. The phase numbers are kept because REVIEW.md refers to them, but they are not the order of work.
@@ -78,9 +127,9 @@ State on 2026-12-05:
 
 - [x] `callTool` returns `toolError(...)` for an unknown name instead of raising ([tools/utils.py:158](../ConnectEd/ai/tools/utils.py#L158)).
 - [x] `AiDriver.call` catches every exception. It logs the exception with a traceback and returns `{"ok": false, "error": ...}`. A malformed call can no longer abort the app.
-- [ ] Check argument types before use in `block_pin.py` (`_edgeFromTool` and `_directionFromTool` call `.strip()` on unchecked values). The same applies to any other tool that trusts `parseToolArgs` too much. `parseToolArgs` currently skips (`continue`) some wrong types instead of rejecting them.
-- [ ] Each write-tool call becomes one undo step. Wrap it in `undoMacro(stack, f"AI: {name}")`, which rolls back on failure, so a failed `add_block_pins` leaves nothing behind.
-- [ ] Make sure the new tests set `CONNECTED_SETTINGS_DIR`, so they do not overwrite real preferences.
+- [x] Check argument types before use in `block_pin.py` (`_edgeFromTool` and `_directionFromTool` call `.strip()` on unchecked values). The same applies to any other tool that trusts `parseToolArgs` too much. `parseToolArgs` currently skips (`continue`) some wrong types instead of rejecting them. Done: `parseToolArgs` now rejects wrong types and unknown names, and the pin fields inside `add_block_pins` are checked.
+- [x] Each write-tool call becomes one undo step. Wrap it in `undoMacro(stack, f"AI: {name}")`, which rolls back on failure, so a failed `add_block_pins` leaves nothing behind. Done inside each tool that makes more than one change, rather than in one wrapper.
+- [x] Make sure the new tests set `CONNECTED_SETTINGS_DIR`, so they do not overwrite real preferences. `tests/conftest.py` does this for every test.
 
 ### Phase 1a: Claude Code drives a development instance
 
@@ -94,7 +143,7 @@ This is the smallest slice that meets the first milestone. It has no preferences
   - `--mcp` starts the server for this launch. There is no `mcp/enabled` setting yet.
   - `--mcp-port N` sets the port. The default is 8427, which is provisional. A test instance uses the flag to avoid the port of an instance the user has open.
 - [x] **Security:** loopback only, the persistent bearer token, and the `Origin` and `Host` checks. The SDK does those checks itself when the host is `127.0.0.1`. The token is in the file `mcp-token`, in `CONNECTED_SETTINGS_DIR` if that is set and otherwise in the user's application data directory.
-- [ ] **Developer tools.** These are registered only when the app runs with `--dev`. They never appear in the preferences UI.
+- [x] **Developer tools.** These are registered only when the app runs with `--dev`. They never appear in the preferences UI.
 
   | Tool | Purpose | Done |
   |---|---|---|
@@ -103,12 +152,12 @@ This is the smallest slice that meets the first milestone. It has no preferences
   | `get_errors` | Exceptions caught by the except hook since they were last reported (`takeUncaughtErrors`) | yes |
   | `new_document` | Create and open an empty document (brought forward from Phase 3) | yes |
   | `quit` | Close the app, so the agent can restart it after a code change. It is a developer tool because developer mode discards unsaved changes without asking; otherwise the "save changes?" dialog would leave the app open and the agent waiting. | yes |
-  | `get_netlist` | Nets with their connected pins, as JSON | no |
-  | `invoke_action` | Trigger a menu action by name | no |
+  | `get_netlist` | Nets with their connected pins, as JSON. Now a normal tool. | yes |
+  | `invoke_action` | Trigger a menu action by name. `list_actions` lists the names. | yes |
 
 - [x] **Report errors with every result.** If a tool call leaves uncaught exceptions behind, the bridge adds them to that call's result as `uncaught_errors`. An agent testing a change then sees a failure at the call that caused it.
 - [x] **Timeout.** A call that takes longer than 30 s on the GUI thread returns an error to the client.
-- [ ] **Modal dialogs.** An action that opens a modal dialog blocks the GUI-thread slot, so the call would never return. In this phase `invoke_action` returns an error if a modal dialog is open when the action finishes or the bridge timeout expires, and names the dialog. Tools to inspect and answer a dialog can follow if they are needed.
+- [x] **Modal dialogs.** An action that opens a modal dialog blocks the GUI-thread slot, so the call would never return. In this phase `invoke_action` returns an error if a modal dialog is open when the action finishes or the bridge timeout expires, and names the dialog. Tools to inspect and answer a dialog can follow if they are needed. Done differently: `invoke_action` returns at once and triggers the action afterwards, every result names an open dialog in `modal_dialog`, and `get_dialog` and `cancel_dialog` inspect and cancel it.
 
 **How the agent runs it.** The agent starts the app itself from the shell, so that it controls the code, the flags and the settings:
 
@@ -130,24 +179,24 @@ After an app restart, Claude Code may need a manual reconnect. If that becomes a
 
 ### Phase 1b: finish the server for end users
 
-- [ ] Add an optional dependency group `[project.optional-dependencies] mcp = ["mcp>=<tested version>"]`, using the official Python SDK, which brings starlette, uvicorn, anyio and pydantic. Pin the exact version in `requirements.txt` after testing. The app must start without it installed.
-- [ ] Add `ConnectEd/ai/mcp/`:
+- [ ] Add an optional dependency group `[project.optional-dependencies] mcp = ["mcp>=<tested version>"]`, using the official Python SDK, which brings starlette, uvicorn, anyio and pydantic. Pin the exact version in `requirements.txt` after testing. The app must start without it installed. Done except for the pin in `requirements.txt`.
+- [x] Add `ConnectEd/ai/mcp/`:
   - `bridge.py`: `GuiBridge(QObject)`, created on the GUI thread and owned by `Window`. It has a `requested(str, dict, object)` signal and a slot that runs `AiDriver.call`.
   - `server.py`: a low-level `mcp.server.Server`, not FastMCP decorators, because the tool list comes from `allToolSpecs()` at runtime:
     - `list_tools` maps each `ToolSpec` to an MCP `Tool` (name, description, `inputSchema = spec.parameters`).
     - `call_tool` goes through the bridge. It returns the JSON text as `TextContent` and sets `isError=True` when the result has `"ok": false`.
     - `ping` is dropped, because MCP has its own ping.
   - `thread.py`: a `QThread` that runs uvicorn with the Streamable HTTP app, plus clean shutdown from `Window.closeEvent`. That code already calls `ai.shutdown()`.
-- [ ] **Security:**
+- [x] **Security:** (done, except that the token cannot be regenerated from the UI, and there is one instance file, `mcp-server.json`, not one per instance)
   - Bind only to `127.0.0.1`.
   - Generate a random bearer token once, store it in a file under `QStandardPaths.AppDataLocation` that only the user can read, and reject requests without it. The preferences UI can regenerate it.
   - Validate the `Origin` header to block DNS-rebinding attacks. The MCP spec requires this for local HTTP servers.
   - Write `{port, pid}` to one file per running instance in the same directory, and remove it on exit. The shim uses these files to find the app, and checks the pid to ignore a file left by a crash.
-- [ ] **Settings:** `mcp/enabled` (default `false`) and `mcp/port` (a fixed default, to be chosen). Both appear in the preferences UI, which also shows the address and a "Copy client config" button.
-- [ ] **Clients:** several clients may connect at once. Calls are serialised on the GUI thread, so no further locking is needed between them.
-- [ ] **Edit lock:** nothing to do. `AiEditLock` only keeps chat sessions apart, and Phase 5 removes it together with the chat.
-- [ ] **RefRegistry:** keep one registry per server, shared by all sessions. References are `kind:N` handles that are dropped when their QObject is destroyed. That is enough for one local user.
-- [ ] **Show activity in the app:**
+- [ ] **Settings:** `mcp/enabled` (default `false`) and `mcp/port` (a fixed default, to be chosen). Both appear in the preferences UI, which also shows the address and a "Copy client config" button. Done as settings and two items in the AI menu. There is no preferences page yet.
+- [x] **Clients:** several clients may connect at once. Calls are serialised on the GUI thread, so no further locking is needed between them.
+- [x] **Edit lock:** nothing to do. `AiEditLock` only keeps chat sessions apart, and Phase 5 removes it together with the chat.
+- [x] **RefRegistry:** keep one registry per server, shared by all sessions. References are `kind:N` handles that are dropped when their QObject is destroyed. That is enough for one local user. An object also keeps the same ref from call to call.
+- [x] **Show activity in the app:**
   - A status-bar indicator shows `MCP: n clients`.
   - Each tool call writes one line to the Messages dock (tool name, short arguments, ok or error).
   - The user should see that an outside agent is editing.
@@ -158,19 +207,19 @@ After an app restart, Claude Code may need a manual reconnect. If that becomes a
 
 Build this when a stdio-only client such as Claude Desktop is wanted, or earlier if reconnecting after each restart gets in the way of Phase 1a.
 
-- [ ] Add the `connected-mcp` console script under `[project.scripts]`. It reads the port file and relays stdio to Streamable HTTP. If the app is not running, it returns a clear JSON-RPC error.
-- [ ] Add `doc/MCP_CLIENTS.md` with copy-paste config for Claude Desktop, Claude Code, VS Code and Cursor.
-- [ ] Add a "Copy client config" menu item that generates the JSON for the selected client.
+- [x] Add the `connected-mcp` console script under `[project.scripts]`. It reads the port file and relays stdio to Streamable HTTP. If the app is not running, it returns a clear JSON-RPC error. It connects for each request, so it needs no pid check: a stale file just fails to connect.
+- [x] Add `doc/MCP_CLIENTS.md` with copy-paste config for Claude Desktop, Claude Code, VS Code and Cursor.
+- [x] Add a "Copy client config" menu item that generates the JSON for the selected client. It copies the HTTP form, which most clients accept.
 
 ### Phase 3: more tools, and what the user is looking at
 
-**Editing tools come first.** Today there are eight tools: `add_block`, `add_block_pin`, `add_block_pins`, `edit_block_pin`, `add_connection`, `get_active_view`, `get_sheet` and `get_items`. An agent cannot delete, move or select anything, or create, open or save a document. Until it can, it cannot reproduce most editing bugs. Add these straight after Phase 1a, in this order:
+**Editing tools come first.** (All of the tools below are now built; see Status.) When this plan was written there were eight tools: `add_block`, `add_block_pin`, `add_block_pins`, `edit_block_pin`, `add_connection`, `get_active_view`, `get_sheet` and `get_items`. An agent cannot delete, move or select anything, or create, open or save a document. Until it can, it cannot reproduce most editing bugs. Add these straight after Phase 1a, in this order:
 
 `add_text` is already there: it places a line of text, with a choice of which point of the text sits at the given position. `new_document` exists as a developer tool.
 
 1. `delete_items` and `move_items`
 2. `select_items` and `get_selection`. `select_items` also zooms to the items, so the agent can show the user something.
-3. `new_document`, `open_document` and `save_document`. Until Phase 4 adds confirmation, register these only with `--dev`.
+3. `new_document`, `open_document` and `save_document`. These are normal tools, because confirmation is in place.
 4. `cut`, `copy` and `paste`
 
 **Then the tools for working alongside a user.** The in-app chat knows which window is active. An external agent must ask, so add these tools:
@@ -191,12 +240,12 @@ Add **prompts**: publish `ai/prompt.md` as the prompt `connected_diagram_editing
 
 ### Phase 4: confirmation and safety
 
-- [ ] **Make `ai/confirm_destructive` work** (today it is never read):
+- [ ] **Make `ai/confirm_destructive` work** (today it is never read): Done with the Qt dialog only; elicitation is not used.
   - Mark tools that delete, overwrite or save to disk as `destructive=True` in `@aitool`.
   - Before running one, ask the user through MCP **elicitation** if the client supports it.
   - Otherwise, show a modal Qt confirmation dialog in ConnectEd.
-- [ ] **Tool annotations:** set `readOnlyHint`, `destructiveHint` and `idempotentHint` so clients can choose their own approval behaviour.
-- [ ] **Rate and size limits:** cap the arguments and the number of items per call (for example `add_block_pins`) so a runaway agent cannot freeze the GUI thread.
+- [ ] **Tool annotations:** set `readOnlyHint`, `destructiveHint` and `idempotentHint` so clients can choose their own approval behaviour. `readOnlyHint` and `destructiveHint` are set; `idempotentHint` is not.
+- [x] **Rate and size limits:** cap the arguments and the number of items per call (for example `add_block_pins`) so a runaway agent cannot freeze the GUI thread.
 
 ### Phase 5: retire the in-app chat
 
@@ -255,5 +304,5 @@ These are recommendations from the 2026-12-05 review. They are not yet agreed.
 ## Still open
 
 1. Which fixed port is the default for `mcp/port`? The code uses 8427 for now.
-2. How should a tool call deal with a modal dialog in the long run? Phase 1a only reports the dialog. The alternative is a pair of tools that describe the open dialog and answer it.
+2. Should an agent ever be able to answer a dialog, not just cancel it? Today it can read and cancel one. Answering is deliberately left out, so that an agent cannot approve its own destructive action.
 3. Should `invoke_action` stay a developer tool for good, or become a normal tool once Phase 4 can confirm destructive actions?

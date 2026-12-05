@@ -41,24 +41,38 @@ class NavigatorApiMixin:
             return
         self.docNew(doc_type)
 
-    def docLoad(self : Self, path : str) -> None:
-        """Load a file."""
+    def docLoad(self : Self, path : str, report : bool = True) -> Doc | None:
+        """Load a file and open it. Returns the document, or None on failure.
+
+        A failure is shown to the user in a message box unless ``report`` is
+        False; a caller that cannot wait for the user passes False.
+        """
         from . import Navigator
         if not isinstance(self, Navigator): raise TypeError("Bad host")
         path = cleanPath(path)
         for known in session().docTypes():
             if known.unsupported is not None and path.endswith(known.fileExt):
-                QMessageBox.information(window(), "Not supported", known.unsupported)
-                return
+                if report:
+                    QMessageBox.information(window(), "Not supported", known.unsupported)
+                return None
+        already_open = session().openDocForPath(path)
         if (doc := session().load(path)) is None:
-            self._warn("Open failed", f"Could not open {path}.")
-            return
+            if report:
+                self._warn("Open failed", f"Could not open {path}.")
+            else:
+                logger().error(f"Could not open {path}.")
+            return None
+        if doc is already_open:
+            # Already in the tree: bring its window forward, or reopen it.
+            doc.showWindow(doc._object)
+            return doc
         settings().addMRU(path)
         if (doc_type := session().docTypeForDoc(doc)) is None:
-            return
+            return doc
         group_item = self._group_items.get(doc_type.group, None)
         parent = self._model if group_item is None else group_item
         self._addDoc(parent, doc, path)
+        return doc
 
     def docSave(self : Self, doc : Doc) -> None:
         """Save a document."""
@@ -86,14 +100,14 @@ class NavigatorApiMixin:
         path = dialog.selectedFiles()[0]
         self.docSaveAs(doc, path)
 
-    def docClose(self : Self, doc : Doc) -> bool:
+    def docClose(self : Self, doc : Doc, discard : bool = False) -> bool:
         """Close a document and its editors.
 
         Editors close first, so a symbol editor can commit its changes into
         the document. Then, if the document has unsaved changes, the user
-        chooses Save, Discard or Cancel (in developer mode, ``--dev``, the
-        changes are discarded without asking). Returns False if the close was
-        cancelled; the document then stays open.
+        chooses Save, Discard or Cancel. With ``discard``, and in developer
+        mode (``--dev``), the changes are discarded without asking. Returns
+        False if the close was cancelled; the document then stays open.
         """
         from . import Navigator
         if not isinstance(self, Navigator): raise TypeError("Bad host")
@@ -101,7 +115,9 @@ class NavigatorApiMixin:
         if self._subwindowsForDoc(doc):
             return False  # an editor vetoed its close
         if doc.isModified():
-            if knownArgs().dev:
+            if discard:
+                logger().warning(f"Discarding changes to '{doc.name()}'")
+            elif knownArgs().dev:
                 logger().warning(f"Developer mode: discarding changes to '{doc.name()}'")
             elif not self._offerSave(doc):
                 return False

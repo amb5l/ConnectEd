@@ -97,9 +97,9 @@ _GET_ITEMS_PARAM = {
 
 @aitool(
     description = (
-        "Return top-level diagram items in a view. By default each item is a ref "
-        "only; pass properties to include named item property values. "
-        "Optionally filter by item kind."
+        "Return top-level diagram items in a view, each with its ref and "
+        "kind; pass properties to include named item property values. "
+        "Optionally filter by item kind. Wires are listed by get_wires."
     ),
     parameters  = _GET_ITEMS_PARAM,
 )
@@ -141,7 +141,8 @@ def get_items(
         if kinds_filter is not None and kind not in kinds_filter:
             continue
         row : dict[str, Any] = {
-            "ref" : registry.issue("item", item),
+            "ref"  : registry.issue("item", item),
+            "kind" : kind,
         }
         if properties_filter and isinstance(item, PropertiesMixin):
             prop_values = _itemPropertyValues(item, properties_filter)

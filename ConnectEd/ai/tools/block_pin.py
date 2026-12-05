@@ -4,6 +4,7 @@ from typing import Any
 
 from ...core.check import checked
 from ...core.types import Direction, Edge
+from ...core.undo  import undoMacro
 
 from ..refs  import RefRegistry
 from ..types import ToolEntry
@@ -165,24 +166,29 @@ def add_block_pins(
     if scene is None:
         return toolError(err or "Invalid view")
     placed : list[dict[str, str]] = []
-    for spec in parsed:
-        pin, place_err = _placeBlockPin(scene, block, spec)
-        if place_err is not None:
-            return place_err
-        placed.append({
-            "ref"  : registry.issue("item", pin),
-            "name" : spec["name"],
-        })
+    # One undo step for the call. If a pin fails, the macro rolls back the
+    # pins before it, so a failed call leaves nothing behind.
+    with undoMacro(scene.undo_stack, "AI: add block pins"):
+        for spec in parsed:
+            pin, _err = _placeBlockPin(scene, block, spec)
+            placed.append({
+                "ref"  : registry.issue("item", pin),
+                "name" : spec["name"],
+            })
     return toolOk(pins=placed)
 
 ################################################################################
 
-def _edgeFromTool(edge : str) -> Edge | None:
+def _edgeFromTool(edge : Any) -> Edge | None:
+    if not isinstance(edge, str):
+        return None
     key = edge.strip().upper()
     return Edge[key] if key in Edge.__members__ else None
 
 
-def _directionFromTool(direction : str) -> Direction | None:
+def _directionFromTool(direction : Any) -> Direction | None:
+    if not isinstance(direction, str):
+        return None
     try:
         return Direction(direction.strip().lower())
     except ValueError:
@@ -202,7 +208,7 @@ def _parsePinSpec(spec : Any) -> tuple[dict[str, Any] | None, str | None]:
     if edge is None:
         return None, toolError(f"Invalid pin edge: {spec.get('edge')!r}")
     offset = spec.get("offset")
-    if not isinstance(offset, (int, float)):
+    if not isinstance(offset, (int, float)) or isinstance(offset, bool):
         return None, toolError("Pin offset is required")
     return {
         "name"      : name,

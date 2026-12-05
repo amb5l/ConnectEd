@@ -285,6 +285,12 @@ class MenuBar(QMenuBar):
                     )
                     self.ai_menu.addAction(action)
         self.ai_menu.addSeparator()
+        running = window().mcpService() is not None
+        a.aiMcpServer.setChecked(running)
+        a.aiMcpCopyConfig.setEnabled(running)
+        self.ai_menu.addAction(a.aiMcpServer)
+        self.ai_menu.addAction(a.aiMcpCopyConfig)
+        self.ai_menu.addSeparator()
         self.ai_menu.addAction(a.aiSettings)
 
     def updateWindowMenu(self : Self) -> None:

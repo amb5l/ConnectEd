@@ -93,7 +93,7 @@ def test_get_items_returns_ref_only(monkeypatch) -> None:
         {"view": "view:1"},
     ))
     assert result["ok"] is True
-    assert result["items"] == [{"ref": "item:1"}]
+    assert result["items"] == [{"ref": "item:1", "kind": "Block"}]
 
 
 def _mock_top_level_item(kind : str) -> MagicMock:
@@ -188,6 +188,7 @@ def test_get_items_returns_requested_properties(monkeypatch) -> None:
     assert result["ok"] is True
     assert result["items"] == [{
         "ref"        : "item:1",
+        "kind"       : "Block",
         "properties" : {"X": 10.0, "Width": 50.0},
     }]
 

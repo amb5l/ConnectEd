@@ -516,7 +516,7 @@ class Netlist:
                 if not isinstance(tap, TapItem):
                     raise ValueError("Bad tap")
                 tap_minor_node = tap.minorNode()
-                if not isinstance(tap_minor_node, FreeNodeItem):
+                if not isinstance(tap_minor_node, TapMinorNodeItem):
                     raise ValueError("Bad tap minor node")
                 if tap_minor_node not in self._node2subnet:
                     continue

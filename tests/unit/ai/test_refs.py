@@ -44,3 +44,11 @@ def test_issue_rejects_invalid_kind() -> None:
         registry.issue("", object())
     with pytest.raises(ValueError):
         registry.issue("bad:kind", object())
+
+
+def test_same_object_keeps_its_ref() -> None:
+    registry = RefRegistry()
+    first, second = object(), object()
+    ref = registry.issue("item", first)
+    assert registry.issue("item", second) != ref
+    assert registry.issue("item", first) == ref

@@ -21,14 +21,23 @@ def refKind(ref : str) -> str | None:
 class RefRegistry:
     _next_id : int = 0
     _by_ref  : dict[str, Any] = field(default_factory=dict)
+    _by_id   : dict[tuple[str, int], str] = field(default_factory=dict)
 
     @checked
     def issue(self : Self, kind : str, obj : Any) -> str:
+        """A ref for ``obj``. The same object always gets the same ref."""
         if not kind or ":" in kind:
             raise ValueError(f"Invalid ref kind: {kind!r}")
+        # The registry keeps ``obj`` alive, so its id cannot be reused while
+        # the ref exists; the identity check covers a ref that was dropped.
+        key = (kind, id(obj))
+        known = self._by_id.get(key)
+        if known is not None and self._by_ref.get(known) is obj:
+            return known
         self._next_id += 1
         ref = f"{kind}:{self._next_id}"
         self._by_ref[ref] = obj
+        self._by_id[key] = ref
         if isinstance(obj, QObject):
             obj.destroyed.connect(lambda *, r=ref : self._drop(r))
         return ref
@@ -51,4 +60,8 @@ class RefRegistry:
         self._drop(ref)
 
     def _drop(self : Self, ref : str) -> None:
-        self._by_ref.pop(ref, None)
+        obj = self._by_ref.pop(ref, None)
+        if obj is not None:
+            kind = refKind(ref) or ""
+            if self._by_id.get((kind, id(obj))) == ref:
+                del self._by_id[(kind, id(obj))]

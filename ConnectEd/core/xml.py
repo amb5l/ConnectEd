@@ -2,7 +2,7 @@ from typing          import Self, Protocol, Any, cast, runtime_checkable
 from collections.abc import Callable, Mapping
 
 from PyQt6.QtCore    import QXmlStreamWriter, QXmlStreamReader, \
-                            QFile, QIODevice, QByteArray, QMimeData, QSaveFile
+                            QBuffer, QFile, QIODevice, QByteArray, QMimeData, QSaveFile
 from PyQt6.QtWidgets import QApplication
 
 from ..app  import logger
@@ -84,6 +84,22 @@ def fromXmlWrapper(
     attributes = {str(a.name()): str(a.value()) for a in xr.attributes()}
     xr.readNext()
     return fromXml(xr, xref, ptag=tag), attributes
+
+
+def xmlText(instance : FileXmlProtocol) -> str:
+    """The XML that ``saveXml`` would write for ``instance``, as text."""
+    buffer = QBuffer()
+    # Not Text mode: the caller wants plain line feeds on every platform.
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    xw = QXmlStreamWriter(buffer)
+    xw.setAutoFormatting(True)
+    xw.setAutoFormattingIndent(2)
+    xw.writeStartDocument()
+    toXmlStartElement(xw, APP_NAME)
+    instance.toXml(xw)
+    toXmlEndElement(xw)
+    xw.writeEndDocument()
+    return bytes(buffer.data().data()).decode("utf-8")
 
 
 def saveXml(
