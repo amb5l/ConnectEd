@@ -25,6 +25,7 @@ from ....items.block      import BlockItem
 from ....items.symbol     import SymbolInstanceItem
 from ....items.label      import LabelItem
 from ....items.segment    import SegmentItem
+from ....items.node       import FixedNodeItem
 from ....items.mixin      import ItemMixin
 
 from ....items.mixin.move      import ItemMoveMixin
@@ -42,6 +43,14 @@ from ..cmd.edit.origin     import CmdEditOrigin
 from ..cmd.edit.polyline   import CmdEditPolylineClosed, CmdEditPolySeg
 from ..cmd.edit.text       import CmdEditText
 from ..cmd.edit.appearance import CmdEditAppearance
+
+
+def _fixedNodes(item : QGraphicsItem) -> list[FixedNodeItem]:
+    """The item's connection nodes: itself, or any of its descendants."""
+    nodes : list[FixedNodeItem] = [item] if isinstance(item, FixedNodeItem) else []
+    for child in item.childItems():
+        nodes.extend(_fixedNodes(child))
+    return nodes
 
 
 class DiagramSceneApiEditMixin:
@@ -125,8 +134,8 @@ class DiagramSceneApiEditMixin:
         items = host._selectedTopItems()
         if items:
             host.copy(items, pos)
-            cmd = CmdDelete(host, cast(list[QGraphicsItem], items))
-            cmdExec(host, cmd, undoable)
+            # delete as Delete does, so the netlist follows the diagram
+            host.editDelete(cast(list[QGraphicsItem], items), undoable)
         else:
             logger().warning("No items selected to cut")
 
@@ -232,6 +241,10 @@ class DiagramSceneApiEditMixin:
                 if isinstance(item, SegmentItem):
                     host.removeSegment(item, undoable)
                     items.remove(item)
+            # A wire that stays behind ends on a free node where the pin was.
+            for item in items:
+                for node in _fixedNodes(item):
+                    host.detachFixedNode(node, undoable)
             # delete remaining items
             if items:
                 cmd = CmdDelete(host, items)
