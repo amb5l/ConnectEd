@@ -235,6 +235,42 @@ def test_rotating_a_wired_port_in_place_keeps_it_wired(
     assert qt_errors == []
 
 
+@pytest.mark.parametrize(("properties", "connections"), [
+    # every pin moves
+    ({"X" : 340},                    {"a" : 1, "b" : 1, "y" : 1}),
+    ({"Y" : 160},                    {"a" : 1, "b" : 1, "y" : 1}),
+    # the output pin is at the gate's origin and stays put
+    ({"Rotation" : 90},              {"a" : 1, "b" : 1, "y" : 2}),
+    ({"MirrorV" : True},             {"a" : 1, "b" : 1, "y" : 2}),
+    ({"X" : 340, "Rotation" : 90},   {"a" : 1, "b" : 1, "y" : 1}),
+    # no pin moves
+    ({"Reference" : "U7"},           {"a" : 2, "b" : 2, "y" : 2}),
+])
+def test_moving_a_wired_gate_by_property_detaches_the_pins_that_move(
+    call        : Call,
+    qt_errors   : list[BaseException],
+    properties  : dict[str, Any],
+    connections : dict[str, int],
+) -> None:
+    """Review §3 #24: the wires stayed attached to pins that had moved."""
+    items  = _nand(call)
+    before = _netConnections(call)
+    wires  = _wireEnds(call)
+
+    _ok(call("set_properties", items=[items["gate"]["ref"]], properties=properties))
+    assert _wireEnds(call) == wires, "the wires stay where they were drawn"
+    after = _netConnections(call)
+    assert {name : after[name] for name in "aby"} == connections
+
+    _ok(call("undo"))
+    assert _netConnections(call) == before, "one undo step reconnects the gate"
+    assert _wireEnds(call) == wires
+    _ok(call("redo"))
+    after = _netConnections(call)
+    assert {name : after[name] for name in "aby"} == connections
+    assert qt_errors == []
+
+
 def test_delete_makes_the_ref_stale_until_undone(call : Call) -> None:
     port = _ok(call("add_port", name="a", direction="in", x=100, y=100))
     _ok(call("delete_items", items=[port["ref"]]))

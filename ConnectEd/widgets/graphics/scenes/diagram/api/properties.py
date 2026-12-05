@@ -3,7 +3,9 @@ from __future__ import annotations
 from typing      import Self, Any
 from dataclasses import fields
 
-from PyQt6.QtGui import QColor
+from PyQt6.QtCore    import QPointF
+from PyQt6.QtWidgets import QGraphicsItem
+from PyQt6.QtGui     import QColor
 
 from ......app import logger
 
@@ -26,10 +28,13 @@ from ..cmd.edit.properties import (
     CmdAddLabel, CmdEditLabel, CmdDelLabel
 )
 
+from .edit import _fixedNodes
+
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ....properties  import PropertiesMixin, Property
     from ....items.label import LabelItem
+    from ....items.node  import FixedNodeItem
 
 
 def _labelKwargs(
@@ -40,6 +45,33 @@ def _labelKwargs(
         for state_field in fields(source)
         if state_field.name != "item"
     }
+
+
+def _wiredNodesMovedBy(
+    owner : PropertiesMixin,
+    cmd   : CmdEditProperty
+) -> list[FixedNodeItem]:
+    """The owner's wired connection nodes that the edit would move.
+
+    Which nodes move depends on the property and the item (a position moves
+    them all, a rotation all but one at the origin, a name none), so the edit
+    is tried and taken back to find out. An item with no wires is not tried.
+    """
+    if not isinstance(owner, QGraphicsItem) or cmd.isObsolete():
+        return []
+    wired = [node for node in _fixedNodes(owner) if node.segments()]
+    if not wired:
+        return []
+    before : dict[FixedNodeItem, QPointF] = {
+        node : node.scenePos() for node in wired
+    }
+    cmd.redo()
+    moved = [
+        node for node in wired
+        if node.scene() is not None and node.scenePos() != before[node]
+    ]
+    cmd.undo()
+    return moved
 
 
 class DiagramSceneApiPropertiesMixin:
@@ -82,7 +114,16 @@ class DiagramSceneApiPropertiesMixin:
             value = value,
             kind  = kind
         ))
-        cmdExec(host, cmd, undoable)
+        # A wire on a pin that the edit moves (X, Y, Rotation, a mirror) is
+        # left where it is, detached, as Move and Rotate leave it.
+        moving = _wiredNodesMovedBy(owner, cmd)
+        if not moving:
+            cmdExec(host, cmd, undoable)
+            return
+        with maybeUndoMacro(host.undo_stack, "editProperty", undoable):
+            for node in moving:
+                host.detachFixedNode(node, undoable)
+            cmdExec(host, cmd, undoable)
 
     @checked
     def delProperty(
