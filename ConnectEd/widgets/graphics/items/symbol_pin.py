@@ -14,7 +14,7 @@ from ....core.check import checked
 from .label    import LabelSpec
 from .handle   import HandleItem
 from .grip     import GripItem, MoveGripItem
-from .port_pin import PortPinArrowItem, PortPinPathItem
+from .port_pin import PortPinArrowItem, PortPinMixin, PortPinPathItem
 
 from .mixin.edge_loc import ItemEdgeLocChildMixin
 
@@ -33,7 +33,12 @@ class SymbolPinItem(ItemEdgeLocChildMixin, PortPinPathItem):
     _NODE_POS   = -PITCH
     _ARROW_CLS  = SymbolPinArrowItem
     _ARROW_POS  = 0
-    _PROPERTIES = PortPinPathItem._PROPERTIES | ItemEdgeLocChildMixin._PROPERTIES
+    # Placed by edge and offset, like a block pin: none of the free-position
+    # properties (X, Y, Rotation, MirrorH, MirrorV) that a gate pin has.
+    _PROPERTIES = \
+        PortPinMixin._PROPERTIES | \
+        PortPinPathItem._PROPERTIES_DOT_CLK | \
+        ItemEdgeLocChildMixin._PROPERTIES
     _LABELS = {
         "Name" : LabelSpec(
             cleat=SymbolPinHandleId.NAME, origin=RectHandleId.MIDDLE_LEFT

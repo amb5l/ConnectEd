@@ -1,16 +1,19 @@
 from __future__ import annotations
 
-from typing import Self
+from typing            import Self
+from typing_extensions import override
 
 from PyQt6.QtCore    import QRectF
-from PyQt6.QtWidgets import QGraphicsView, QGraphicsScene, QWidget, QVBoxLayout, QLabel
-from PyQt6.QtGui     import QPainter
+from PyQt6.QtWidgets import QGraphicsView, QWidget, QVBoxLayout, QLabel
+from PyQt6.QtGui     import QPainter, QResizeEvent
 
 from ...app                           import settings
 
 from ...core.check                    import checked
 
 from ...domains.hdl.schematic.library import HdlSchematicLibrary
+
+from ..graphics.scenes.symbol         import SymbolScene
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -21,32 +24,48 @@ if TYPE_CHECKING:
 _MARGIN = 5
 
 
-class LibraryPreviewScene(QGraphicsScene):
-    _symbol : SymbolDefinitionItem | None = None
+class LibraryPreviewScene(SymbolScene):
+    """Shows a copy of one symbol definition.
 
-    def symbol(self : Self) -> SymbolDefinitionItem | None:
-        return self._symbol
+    The scene owns the copy and deletes it when another symbol is shown. The
+    library's own definition is never added to a scene: a scene deletes its
+    items when cleared, and the library and its editors still need them.
+    ``symbol()`` is the copy on show.
 
-    def setSymbol(self : Self, symbol : SymbolDefinitionItem | None) -> None:
-        self.clear()
-        self._symbol = symbol
+    A symbol scene, because symbol items draw with a diagram scene's resources.
+    """
+
+    @override
+    @checked
+    def setSymbol(self : Self, definition : SymbolDefinitionItem | None) -> None:
+        copy = None if definition is None else definition.clone()
+        super().setSymbol(copy)
+        self.setSceneRect(self.symbolRect())
+
+    def symbolRect(self : Self) -> QRectF:
+        """The area the symbol covers, with its pins and visible labels."""
+        symbol = self.symbol()
         if symbol is None:
-            return
-        self.addItem(symbol)
+            return QRectF()
+        rect = symbol.sceneBoundingRect()
+        for child in symbol.childItems():
+            if child.isVisible():
+                rect |= child.sceneBoundingRect()
+                rect |= child.mapRectToScene(child.childrenBoundingRect())
+        return rect
 
 
 class LibraryPreviewView(QGraphicsView):
     def __init__(self : Self, parent : QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setInteractive(False)  # a picture of the symbol, not an editor
 
-    def update(self : Self) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    def fitSymbol(self : Self) -> None:
+        """Scale and centre the view so the symbol fills it, less a margin."""
         scene = self.scene()
         if not isinstance(scene, LibraryPreviewScene):
             raise RuntimeError("Bad scene")
-        symbol = scene.symbol()
-        if symbol is None:
-            return
-        rect = symbol.sceneBoundingRect()
+        rect = scene.symbolRect()
         if rect.isEmpty():
             return
         viewport = self.viewport()
@@ -72,13 +91,18 @@ class LibraryPreviewView(QGraphicsView):
             return
         painter.fillRect(rect, settings().get("theme/background"))
 
+    def resizeEvent(self : Self, event : QResizeEvent | None) -> None:
+        super().resizeEvent(event)
+        if isinstance(self.scene(), LibraryPreviewScene):
+            self.fitSymbol()
+
     @checked
     def setSymbol(self : Self, symbol : SymbolDefinitionItem | None) -> None:
         scene = self.scene()
         if not isinstance(scene, LibraryPreviewScene):
             raise RuntimeError("Bad scene")
         scene.setSymbol(symbol)
-        self.update()
+        self.fitSymbol()
 
 
 class LibraryPreviewPane(QWidget):
@@ -86,7 +110,7 @@ class LibraryPreviewPane(QWidget):
     _layout  : QVBoxLayout
     _title   : QLabel
     _view    : LibraryPreviewView
-    _scene   : QGraphicsScene
+    _scene   : LibraryPreviewScene
 
     @checked
     def __init__(
@@ -100,7 +124,7 @@ class LibraryPreviewPane(QWidget):
         self._title = QLabel("Preview")
         self._layout.addWidget(self._title)
         self._view = LibraryPreviewView(self)
-        self._scene = QGraphicsScene(self)
+        self._scene = LibraryPreviewScene()
         self._view.setScene(self._scene)
         self._layout.addWidget(self._view)
         self.setLayout(self._layout)

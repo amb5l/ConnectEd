@@ -122,6 +122,14 @@ class SymbolBaseItem(
     def handleRect(self : Self) -> QRectF:
         return self.rect()
 
+    @override
+    def _cloneAfter(self : Self, clone : ItemCloneMixin) -> None:
+        """The outline is not a property, so copy it here. The pins are
+        already on the clone, and setRect puts them back on its edges."""
+        if not isinstance(clone, SymbolBaseItem):
+            raise TypeError("Bad clone")
+        clone.setRect(self.rect())
+
     @checked
     def setRect(self : Self, rect : QRectF) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
         super().setRect(rect)
