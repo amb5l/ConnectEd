@@ -56,7 +56,7 @@ The slot calls `AiDriver.call` and sets the future's result or exception. Tool c
 
 ## Status (2026-12-05)
 
-The server and the full set of diagram editing tools are built and tested. The in-app chat has been removed (Phase 5). Still to do there: delete the retired `ai/*` settings keys with a migration, reword `prompt.md`, and write the release note.
+The server and the full set of diagram editing tools are built and tested. The in-app chat has been removed (Phase 5 is complete). The release note is in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 **What works**
 
@@ -81,7 +81,7 @@ The server and the full set of diagram editing tools are built and tested. The i
 
 **Rules that protect the user**
 
-- `save_document` over a different existing file, and `close_document` with `discard`, ask the user in a dialog first. Developer mode and `ai/confirm_destructive = false` skip the question.
+- `save_document` over a different existing file, and `close_document` with `discard`, ask the user in a dialog first. Developer mode and `mcp/confirm_destructive = false` skip the question.
 - While that question is open, every tool call is refused. The answer must be the user's.
 - An agent can read a dialog (`get_dialog`) and cancel it (`cancel_dialog`). It cannot press any other button.
 
@@ -92,7 +92,6 @@ The server and the full set of diagram editing tools are built and tested. The i
 - Confirmation through MCP elicitation. The Qt dialog is used for every client.
 - `idempotentHint` annotations. `readOnlyHint` and `destructiveHint` are set.
 - A pinned SDK version in `requirements.txt`.
-- [prompt.md](../ConnectEd/ai/prompt.md) is still worded for the in-app chat.
 - The shim imports the `ConnectEd.ai` package, which is heavier than it needs to be.
 
 **App bugs this work found and fixed**
@@ -255,12 +254,12 @@ This is decided: the chat is retired as part of this work. Do it as soon as Phas
   - from `ConnectEd/ai/`: `providers/`, `chat_worker.py`, `session.py`, `profiles.py`, `profile_models.py`, `profile_refresh.py`, `welcome.py`, `chat_mru.py`, `html.py`
   - `widgets/window/ai/chat/`
   - `widgets/dialogs/ai_profiles.py`
-- [ ] Remove the matching `ai/*` settings keys, with a migration that deletes them from QSettings, and the profile-related menu entries.
+- [x] Remove the matching `ai/*` settings keys, with a migration that deletes them from QSettings, and the profile-related menu entries. `Settings.load` deletes the stored `ai` group, and `ai/confirm_destructive` became `mcp/confirm_destructive`.
 - [x] Remove `openai` and `anthropic` from the dependencies.
 - [x] Remove `lock.py`. Calls are serialised on the GUI thread, so nothing needs the lock once the chat is gone. `AiDriver.call` loses its `session` argument and its lock check.
 - [x] Leave the survivors (`tools/`, `refs.py`, `driver.py`, `types.py`, `prompt.md`) in `ConnectEd/ai/` as the tool package. Nothing in them depends on MCP.
 - [x] Remove the `import ConnectEd.ai.providers` step from start-up in `main.py`.
-- [ ] Write a release note: AI features now need an MCP client.
+- [x] Write a release note: AI features now need an MCP client. See [RELEASE_NOTES.md](RELEASE_NOTES.md).
 - [x] Remove the related tests: about 15 of the 23 files in `tests/unit/ai/` cover the chat, profiles and providers. Keep the tool, ref and driver tests.
 
 An in-app prompt box can come back later if users ask for one. It would be a **thin MCP client** of the app's own server. It would talk to a single provider, or embed the Claude Agent SDK. That keeps one tool surface, but it is a separate project.

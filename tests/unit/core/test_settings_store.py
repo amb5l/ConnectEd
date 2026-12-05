@@ -71,3 +71,42 @@ def test_value_reset_to_default_is_removed(store : QSettings) -> None:
 
 def test_store_is_isolated_from_user_settings(store : QSettings) -> None:
     assert Path(store.fileName()).parent == Path(os.environ[SETTINGS_DIR_ENV])
+
+
+def test_retired_chat_settings_are_deleted_on_load(store : QSettings) -> None:
+    # What a version with the in-app AI chat left behind, API key included.
+    store.setValue("ai/profiles_data", '[{"api_key_value": "sk-secret"}]')
+    store.setValue("ai/chat_mru", "[1, 2]")
+    store.setValue("ai/confirm_destructive", "False")
+    store.setValue("display/zoom/step", "0.5")
+    store.sync()
+
+    settings = Settings()
+    settings.load()
+
+    assert _storedKeys(store) == {"mcp/confirm_destructive", "display/zoom/step"}
+    assert "sk-secret" not in (Path(store.fileName()).read_text(encoding="utf-8"))
+    # The user's choice about confirmation carries over to its new name.
+    assert settings.get("mcp/confirm_destructive") is False
+    assert settings.get("display/zoom/step") == 0.5
+
+
+def test_newer_confirmation_setting_is_not_overwritten(store : QSettings) -> None:
+    store.setValue("ai/confirm_destructive", "False")
+    store.setValue("mcp/confirm_destructive", "True")
+    store.sync()
+
+    settings = Settings()
+    settings.load()
+
+    assert _storedKeys(store) == {"mcp/confirm_destructive"}
+    assert settings.get("mcp/confirm_destructive") is True
+
+
+def test_store_without_chat_settings_is_left_alone(store : QSettings) -> None:
+    store.setValue("display/zoom/step", "0.5")
+    store.sync()
+
+    Settings().load()
+
+    assert _storedKeys(store) == {"display/zoom/step"}

@@ -100,3 +100,10 @@ def test_call_that_never_finishes_times_out() -> None:
     result = _callTool(_Bridge(), "get_sheet", {}, timeout=0.05)
     assert result.is_error is True
     assert "did not finish" in json.loads(result.content[0].text)["error"]
+
+
+def test_prompt_is_complete_text_for_an_outside_agent() -> None:
+    from ConnectEd.ai.mcp.server import promptText
+    text = promptText()
+    assert "{" not in text, "an unfilled placeholder is served to the client"
+    assert "edit lock" not in text and "this chat" not in text

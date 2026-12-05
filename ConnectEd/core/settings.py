@@ -41,12 +41,6 @@ def _qsettings() -> QSettings:
 
 # Leaf path -> type name for app settings (from export of FACTORY_SETTINGS).
 _APP_LEAF_KINDS : dict[str, str] = {
-    "ai/chat_mru"                    : "str",
-    "ai/confirm_destructive"         : "bool",
-    "ai/default_profile"             : "str",
-    "ai/max_tool_rounds"             : "int",
-    "ai/profiles_data"               : "str",
-    "ai/system_prompt_extra"         : "str",
     "defaults/border"                : "float",
     "defaults/grid/alpha"            : "int",
     "defaults/grid/display"          : "bool",
@@ -66,6 +60,7 @@ _APP_LEAF_KINDS : dict[str, str] = {
     "display/zoom/min"               : "float",
     "display/zoom/padding"           : "float",
     "display/zoom/step"              : "float",
+    "mcp/confirm_destructive"        : "bool",
     "mcp/enabled"                    : "bool",
     "mcp/port"                       : "int",
     "mru/1"                          : "str",
@@ -163,6 +158,23 @@ def loadFactorySettings() -> dict[str, Any]:
 FACTORY_SETTINGS = loadFactorySettings()
 
 
+def _dropRetiredSettings(qsettings : QSettings) -> None:
+    """Delete what the retired in-app AI chat stored (the ``ai`` group).
+
+    Its provider profiles can hold API keys, which must not stay in the
+    store of a feature that no longer exists. The one setting that lives
+    on, whether to ask before a destructive action, moves to ``mcp``.
+    """
+    if not any(key.startswith("ai/") for key in qsettings.allKeys()):
+        return
+    confirm = qsettings.value("ai/confirm_destructive")
+    if confirm is not None and not qsettings.contains("mcp/confirm_destructive"):
+        qsettings.setValue("mcp/confirm_destructive", confirm)
+    qsettings.remove("ai")
+    qsettings.sync()
+    logger().info("Removed the stored settings of the retired AI chat")
+
+
 class Settings(QObject):
     # instance attributes
     _settings : dict[str, Any]
@@ -233,6 +245,7 @@ class Settings(QObject):
         """Load settings from QSettings into the settings store."""
         logger().debug("Loading settings")
         qsettings = _qsettings()
+        _dropRetiredSettings(qsettings)
         for group in FACTORY_SETTINGS.keys():
             qsettings.beginGroup(group)
             self._load(self._settings[group], qsettings, group)
@@ -350,7 +363,7 @@ class Settings(QObject):
             if text == default:
                 qsettings.remove(key)
             else:
-                # Path only: values can be secrets (AI profile API keys).
+                # Path only: a value may be private (a file path, say).
                 logger().debug(f"Saving setting: {full_path}")
                 qsettings.setValue(key, text)
 

@@ -64,7 +64,7 @@ def test_developer_mode_does_not_ask(user_mode, monkeypatch) -> None:
 
 def test_setting_off_does_not_ask(user_mode, monkeypatch) -> None:
     from ConnectEd.app import settings
-    settings().set("ai/confirm_destructive", False)
+    settings().set("mcp/confirm_destructive", False)
     monkeypatch.setattr(QMessageBox, "question", MagicMock(side_effect=AssertionError))
     assert confirmDestructive(None, "Close it?") is True  # type: ignore[arg-type]
 

@@ -1,0 +1,34 @@
+# Release notes
+
+## Unreleased
+
+### AI features now work through an MCP client
+
+The AI chat panel inside ConnectEd has been removed. In its place, ConnectEd can let an AI client that you already use, such as Claude Code, Claude Desktop, VS Code or Cursor, read and edit your diagrams. It does this through MCP (the Model Context Protocol).
+
+**What you need to do**
+
+- To keep using AI with ConnectEd, set up a client. [MCP_CLIENTS.md](MCP_CLIENTS.md) shows how, step by step.
+- If you do not use AI features, you need do nothing. The MCP server is off unless you turn it on.
+
+**What changed**
+
+- The **AI > New Chat** and **AI > Settings** menu items are gone. The AI menu now has **MCP Server**, which turns the server on and off, and **Copy MCP Client Config**.
+- ConnectEd no longer talks to an AI provider itself, so it no longer stores provider profiles or API keys. The first time you start this version, it deletes the profiles and keys that earlier versions stored. Your AI client now holds its own account details.
+- If you used a local model through Ollama or another OpenAI-compatible server, you now need an MCP client that can use that model.
+- The setting `ai/confirm_destructive` is now `mcp/confirm_destructive`. Your choice is carried over.
+- The `openai` and `anthropic` packages are no longer needed. The MCP support is optional: install it with `pip install -e ".[mcp]"`.
+
+**What an AI client can do that the chat could not**
+
+- Edit much more: ports, gates, net labels, taps, wires, shapes and text; move, rotate, copy and delete; change any property; and open, save and close documents.
+- Check its work by reading the netlist.
+- Every edit is one step in the undo history, and ConnectEd asks you before a client saves over another file or discards unsaved changes.
+
+**For script authors:** `AiChatDock`, `AiChatManager` and `AiManager` are no longer available from `ConnectEd.scripting`.
+
+### Fixes
+
+- A net label now names its net as soon as it is added, and the name is removed when the label is deleted. Undo and redo keep the name in step.
+- A diagram that contains a tap can now be saved and opened.
+- Wiring to the bus side of a tap no longer raises an error.

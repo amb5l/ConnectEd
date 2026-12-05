@@ -194,14 +194,14 @@ def confirmDestructive(window : Window, text : str) -> bool:
 
     Returns True to go ahead. Nothing is asked in developer mode (``--dev``),
     where the caller is an agent testing the app, or when the user has
-    turned ``ai/confirm_destructive`` off.
+    turned ``mcp/confirm_destructive`` off.
     """
     global _confirming
     from PyQt6.QtWidgets import QMessageBox
 
     from ...app       import settings
     from ...core.args import knownArgs
-    if knownArgs().dev or not settings().get("ai/confirm_destructive"):
+    if knownArgs().dev or not settings().get("mcp/confirm_destructive"):
         return True
     _confirming += 1
     try:

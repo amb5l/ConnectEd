@@ -173,7 +173,7 @@ I confirmed each of these in the source or by running it.
 
 [AI_MCP.md](AI_MCP.md) proposes exposing the diagram tools through an MCP server and later retiring the in-app chat and its provider layer. That splits these findings in two:
 - **§5.1, the tool layer**, survives the move and becomes more exposed, because any local MCP client can call it. Fix these first.
-- **§5.2, the provider and chat layer**, goes away in Phase 5. Fix these only as far as the chat must keep working until then.
+- **§5.2, the provider and chat layer**, has been removed.
 
 The tool design is sound and carries over unchanged:
 - The tools can only edit the diagram. There is no file, shell or eval access.
@@ -193,20 +193,11 @@ The tool design is sound and carries over unchanged:
    **Status: the abort is fixed app-wide.** [core/excepthook.py](../ConnectEd/core/excepthook.py) installs a `sys.excepthook` from `main()`. An exception in any slot or virtual method is logged, shown once in a non-modal message box, and any diagram interaction in progress is cancelled. With `--dev` nothing is shown, and a script that leaves such an error behind fails at exit. Still open: `AiDriver.call` should catch tool errors and return `{"ok": false, ...}` so the model can recover, and argument validation should be strict.
 2. **Write tools are not atomic.** `block_pin` leaves pins it already placed when it fails partway, and nothing undoes them. No tool call is grouped into one undo step either. **Fix:** wrap each write call in an undo macro inside `try/finally`, and roll it back on failure. This also gives the user one Ctrl+Z per agent action, which matters more once edits come from an external client.
 3. **The `ai/confirm_destructive` setting does nothing.** It is defined in `settings.yaml` and `settings.py` and never read. No current tool is destructive, but none can ask for confirmation either. AI_MCP.md Phase 4 implements it through MCP elicitation, with a Qt dialog as the fallback.
-4. **`AiEditLock` is typed to `AiChatSession`.** An MCP session cannot hold it. No fix is needed: AI_MCP.md Phase 5 removes the lock with the chat.
+4. **`AiEditLock` is typed to `AiChatSession`.** **Status: gone.** The lock was removed with the chat; calls are serialised on the GUI thread.
 
-### 5.2 Provider and chat layer: retire (AI_MCP.md Phase 5)
+### 5.2 Provider and chat layer: retired
 
-The MCP client takes over all of this. Each item is graded by whether it needs fixing while the chat still exists.
-
-5. **Anthropic tool use does not work** ([providers/anthropic.py](../ConnectEd/ai/providers/anthropic.py)). *Interim: fix it or disable tools for this provider. Do not add tests for it.* There are two causes:
-   - The `ToolCall` is emitted at `content_block_start`. In a streamed response `input` is still `{}` at that point; the real arguments arrive later as `input_json_delta` events, which the code ignores. Every call gets empty arguments.
-   - The assistant history is sent as text only. The `tool_use` blocks are dropped, so the following `tool_result` refers to a `tool_use_id` that is not in the history, and the API should reject the request.
-6. **Secrets are logged.** *Interim: fix now.* `Settings._save` logs every value at DEBUG, including literal `api_key_value` entries in `ai/profiles_data`. Those go to the unrotated `ConnectEd.log` (§2) and are printed by `--dump`. The profiles dialog shows the full value of environment-variable secrets. Phase 5 should also delete the stored profiles from QSettings, not just stop reading them. Otherwise the keys stay in the registry.
-7. **The edit lock leaks.** *Interim: a one-line fix.* [ai/session.py:133-142](../ConnectEd/ai/session.py#L133) takes the lock and then returns early on "not connected" without releasing it. Every other chat stays locked out. While the chat and an MCP client both exist, this would also block the MCP client.
-8. **Smaller problems.** *Interim: skip.*
-   - When `max_tool_rounds` is used up, the run ends with no message to the user.
-   - `chat_worker.runTurn` reads GUI-thread `Settings` from the worker thread.
+> **Done.** The in-app chat, its providers and its profiles were removed (AI_MCP.md Phase 5), and items 5 to 8 of this section went with them: Anthropic tool use, the edit-lock leak, the silent end of a run at `max_tool_rounds`, and the worker thread reading `Settings`. The secret-logging fault (item 6) was fixed earlier in `Settings._save`. On first start, the new version deletes the stored profiles, including any API keys.
 
 ---
 

@@ -139,7 +139,7 @@ ConnectEd asks you before a client does something that cannot be undone:
 - saving over a different file that already exists
 - closing a document and discarding its unsaved changes
 
-While that question is on screen, the client can do nothing else. To turn the question off, set `ai/confirm_destructive` to false.
+While that question is on screen, the client can do nothing else. To turn the question off, set `mcp/confirm_destructive` to false.
 
 ## If it does not work
 
