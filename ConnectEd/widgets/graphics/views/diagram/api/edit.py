@@ -153,6 +153,35 @@ class DiagramViewApiEditMixin:
             host.stateEditMovePins
         )
 
+    def _rotateTargets(
+        self  : Self,
+        scene : DiagramScene,
+        items : QGraphicsItem | list[QGraphicsItem] | None,
+        pos   : QPoint        | QPointF             | None,
+    ) -> tuple[list[QGraphicsItem], QPointF | None]:
+        """The items to rotate and the point to rotate them about.
+
+        ``items`` defaults to the selection, less the parts of selected items,
+        which turn with their item. One item turns in place. Several turn as a
+        group about ``pos``, which defaults to their centre. Either way the
+        pivot is snapped to the grid if snap is on, so that items on the grid
+        stay on it. The parts of other items (labels, pins) only ever turn in
+        place.
+        """
+        host = asDiagramView(self)
+        if items is None:
+            selected = scene._selectedItems()
+            items = [item for item in selected if item.parentItem() not in selected]
+        elif not isinstance(items, list):
+            items = [items]
+        if len(items) < 2 or any(item.parentItem() is not None for item in items):
+            return items, None
+        if pos is None:
+            pos = host._itemsCenter(items)
+        elif isinstance(pos, QPoint):
+            pos = host.mapToScene(pos)
+        return items, host._snap(pos)
+
     @withScene
     @checked
     def editRotateCW(
@@ -165,12 +194,9 @@ class DiagramViewApiEditMixin:
         if host.interaction:  # interaction in progress
             if isinstance(host.interaction, RotateItemMixin):
                 host.interaction.rotateCW()
-        else:
-            if items is None:
-                items = scene.selectedItems()
-            elif not isinstance(items, list):
-                items = [items]
-            pos = host.mapToScene(pos) if isinstance(pos, QPoint) else pos
+            return
+        items, pos = self._rotateTargets(scene, items, pos)
+        if items:
             scene.editRotateCW(items, pos, undoable=True)
 
     @withScene
@@ -185,12 +211,9 @@ class DiagramViewApiEditMixin:
         if host.interaction:  # interaction in progress
             if isinstance(host.interaction, RotateItemMixin):
                 host.interaction.rotateCCW()
-        else:
-            if items is None:
-                items = scene.selectedItems()
-            elif not isinstance(items, list):
-                items = [items]
-            pos = host.mapToScene(pos) if isinstance(pos, QPoint) else pos
+            return
+        items, pos = self._rotateTargets(scene, items, pos)
+        if items:
             scene.editRotateCCW(items, pos, undoable=True)
 
     @withScene

@@ -27,6 +27,10 @@ The AI chat panel inside ConnectEd has been removed. In its place, ConnectEd can
 
 **For script authors:** `AiChatDock`, `AiChatManager` and `AiManager` are no longer available from `ConnectEd.scripting`.
 
+### Rotating several items
+
+**Rotate CW** and **Rotate CCW** (the `]` and `[` keys and the Edit menu) now turn a selection of several items as a group, about the centre of the selection. Before, they turned each item in place. The context menu still turns the group about the point where you opened the menu. In both cases the pivot is now snapped to the grid when snap is on, so items on the grid stay on it. One item still turns in place. To turn several items in place, set their Rotation in the Properties dialog.
+
 ### Fixes
 
 - A net label now names its net as soon as it is added, and the name is removed when the label is deleted. Undo and redo keep the name in step.

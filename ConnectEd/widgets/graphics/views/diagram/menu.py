@@ -84,15 +84,16 @@ class DiagramViewMenuMixin:
                     # common actions: slide/move/rotate
                     menu.addAction(f"Slide{f}", lambda: host.editSlide(top_items, spos))
                     menu.addAction(f"Move{f}", lambda: host.editMove(top_items, spos))
-                    rpos = None if len(top_items) == 1 else spos
+                    # Several items turn about the point the menu was opened
+                    # at (snapped if snap is on); [ and ] use their centre.
                     # keywords: @withScene takes the first positional as scene
                     menu.addAction(
                         f"Rotate CW{f}",
-                        lambda: host.editRotateCW(items=top_items, pos=rpos)
+                        lambda: host.editRotateCW(items=top_items, pos=spos)
                     )
                     menu.addAction(
                         f"Rotate CCW{f}",
-                        lambda: host.editRotateCCW(items=top_items, pos=rpos)
+                        lambda: host.editRotateCCW(items=top_items, pos=spos)
                     )
                     menu.addSeparator()
                     # common actions: clipboard/delete/duplicate

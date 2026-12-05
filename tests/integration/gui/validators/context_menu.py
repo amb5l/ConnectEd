@@ -77,7 +77,8 @@ def validateContextRotate(window : Window) -> None:
     _contextMenuAction(view, _onBody(rect), "Rotate CCW")
     assert rect.rotation() == 0.0, f"Rotate CCW left rotation {rect.rotation()}"
 
-    # a selection of two: they rotate together about the cursor
+    # a selection of two: they rotate together about the menu's position
+    # (validateGroupRotate checks where they end up)
     other = RectangleItem(QPointF(300, 100), QSizeF(120, 80))
     scene.addItems([other], undoable=True)
     rect.setSelected(True)
