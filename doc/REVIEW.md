@@ -111,7 +111,7 @@ I confirmed each of these in the source or by running it.
 
 | # | Location | Problem |
 |---|---|---|
-| 11 | [items/base_text.py:307](../ConnectEd/widgets/graphics/items/base_text.py#L307) | `setBlock` detaches the old renderer with `setParentItem(None)` without removing it. It stays in the scene as an orphaned top-level item. |
+| 11 | [items/base_text.py:307](../ConnectEd/widgets/graphics/items/base_text.py#L307) | `setBlock` detaches the old renderer with `setParentItem(None)` without removing it. It stays in the scene as an orphaned top-level item. **Fixed:** `setBlock` removes the old renderer from the scene after unparenting it. In practice the orphan only lasted while something still referred to the old renderer: once unparented it belongs to Python, and is deleted with its last reference. So it was seen only when a reference was held or collection was delayed. |
 | 12 | [items/base_text.py:496-514, 690-701](../ConnectEd/widgets/graphics/items/base_text.py#L496) | Resize and **Auto Width/Height** take the size from `_brect`, which includes padding, but `_width`/`_height` exclude it. With padding set, the box jumps when it switches from auto to fixed size. Auto Width/Height also skip the undo path. `net_label.py:217-228` has the same issue. |
 
 ### Spreadsheet

@@ -304,7 +304,12 @@ class BaseTextItem(
             new_child.setText(self._child.text())
             new_child.setColor(self._child.color())
             new_child.setFont(self._child.font())
-            self._child.setParentItem(None)  # remove old child
+            # Remove the old child. Unparenting alone leaves it in the scene,
+            # as a top-level item of its own.
+            old_child = self._child
+            old_child.setParentItem(None)
+            if (scene := old_child.scene()) is not None:
+                scene.removeItem(old_child)
             self._child = new_child
             self._child.setParentItem(self)
             self.onGeometryChanged()
