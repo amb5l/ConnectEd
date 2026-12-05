@@ -11,7 +11,7 @@ from ..types import ToolEntry
 
 from .params  import _VIEW_PARAM
 from .utils   import aitool, toolOk, toolError
-from .private import _drawingSceneFromViewRef
+from .private import _activeDiagramView, _drawingSceneFromViewRef, _viewFields
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -38,29 +38,10 @@ def get_active_view(
     registry  : RefRegistry,
     arguments : dict[str, Any]
 ) -> str:
-    mdi_area = window.mdiArea()
-    if mdi_area is None:
-        return toolError("No MDI area")
-    active_subwindow = mdi_area.activeSubWindow()
-    if active_subwindow is None:
-        return toolError("No active subwindow")
-    view = active_subwindow.widget()
+    view, err = _activeDiagramView(window)
     if view is None:
-        return toolError("No view in subwindow")
-    from ...widgets.graphics.views.diagram import DiagramView
-    if not isinstance(view, DiagramView):
-        return toolError("Not a diagram view")
-    scene = view.scene()
-    if scene is None:
-        return toolError("No scene in view")
-    from ...widgets.graphics.scenes.diagram import DiagramScene
-    if not isinstance(scene, DiagramScene):
-        return toolError("Not a diagram scene")
-    return toolOk(
-        ref  = registry.issue("view", view),
-        kind = view.__class__.__name__.replace("View", ""),
-        name = scene.name()
-    )
+        return toolError(err or "No active view")
+    return toolOk(**_viewFields(registry, view))
 
 
 @aitool(

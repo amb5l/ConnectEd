@@ -193,7 +193,7 @@ The tool design is sound and carries over unchanged:
    **Status: the abort is fixed app-wide.** [core/excepthook.py](../ConnectEd/core/excepthook.py) installs a `sys.excepthook` from `main()`. An exception in any slot or virtual method is logged, shown once in a non-modal message box, and any diagram interaction in progress is cancelled. With `--dev` nothing is shown, and a script that leaves such an error behind fails at exit. Still open: `AiDriver.call` should catch tool errors and return `{"ok": false, ...}` so the model can recover, and argument validation should be strict.
 2. **Write tools are not atomic.** `block_pin` leaves pins it already placed when it fails partway, and nothing undoes them. No tool call is grouped into one undo step either. **Fix:** wrap each write call in an undo macro inside `try/finally`, and roll it back on failure. This also gives the user one Ctrl+Z per agent action, which matters more once edits come from an external client.
 3. **The `ai/confirm_destructive` setting does nothing.** It is defined in `settings.yaml` and `settings.py` and never read. No current tool is destructive, but none can ask for confirmation either. AI_MCP.md Phase 4 implements it through MCP elicitation, with a Qt dialog as the fallback.
-4. **`AiEditLock` is typed to `AiChatSession`.** An MCP session cannot hold it. Widen it in Phase 1.
+4. **`AiEditLock` is typed to `AiChatSession`.** An MCP session cannot hold it. No fix is needed: AI_MCP.md Phase 5 removes the lock with the chat.
 
 ### 5.2 Provider and chat layer: retire (AI_MCP.md Phase 5)
 

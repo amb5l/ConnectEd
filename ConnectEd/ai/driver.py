@@ -7,6 +7,7 @@ import json
 from typing import Any, Self
 
 from ..core.check import checked
+from ..core.log   import logger
 
 from .refs  import RefRegistry
 from .tools import allToolSpecs, callTool, writeToolNames
@@ -67,7 +68,15 @@ class AiDriver:
 
         if name == "ping":
             return self.ping()
-        return callTool(name, self._window, self._registry, arguments)
+        # The caller is a model: no call may raise, whatever its arguments.
+        try:
+            return callTool(name, self._window, self._registry, arguments)
+        except Exception as e:
+            logger.exception(f"AI tool {name!r} failed")
+            return json.dumps({
+                "ok"    : False,
+                "error" : f"{type(e).__name__}: {e}",
+            })
 
     @checked
     def ping(self : Self) -> str:

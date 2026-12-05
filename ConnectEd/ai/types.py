@@ -25,6 +25,7 @@ class ToolEntry:
     spec  : ToolSpec
     fn    : Callable
     write : bool
+    dev   : bool = False  # offered only in developer mode (--dev)
 
 
 @dataclass

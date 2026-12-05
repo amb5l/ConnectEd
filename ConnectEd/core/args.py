@@ -19,6 +19,8 @@ parser.add_argument("--dump", action="store_true", help="dump settings")
 parser.add_argument("-x", "--exec", metavar="SCRIPT", help="execute script file")
 parser.add_argument("--noexit", action="store_true", help="do not exit after script execution")
 parser.add_argument("--dev", action="store_true", help="developer mode: discard unsaved changes on close without asking")
+parser.add_argument("--mcp", action="store_true", help="serve the diagram tools to MCP clients on 127.0.0.1")
+parser.add_argument("--mcp-port", type=int, metavar="PORT", help="port for --mcp (default: 8427)")
 parser.add_argument("-v", "--version", action="store_true", help="print version")
 
 _known_args : argparse.Namespace = parser.parse_known_args([])[0]

@@ -34,6 +34,10 @@ from .transcript_view import TranscriptViewDock
 from .log_view        import LogViewDock
 from .ai              import AiChatDock as AiChatDock, AiChatManager, AiManager
 
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from ...ai.mcp import McpService
+
 
 def _savedChatIds(state : bytes) -> list[int]:
     """Object names ``AiChat<id>`` stored as UTF-16 in a QMainWindow state blob."""
@@ -66,6 +70,7 @@ class Window(QMainWindow):
     _log_dock        : LogViewDock
     _ai_manager      : AiManager
     _mdi_area        : MdiArea
+    _mcp_service     : "McpService | None"
 
     # signals
     ready = pyqtSignal()
@@ -147,6 +152,9 @@ class Window(QMainWindow):
         messages = self.messages()
         if messages:
             messages.appendPlainText("ConnectEd ready!")
+        self._mcp_service = None
+        if knownArgs().mcp and not app().cli():
+            self._startMcpService()
         app().ready.window.emit()
 
     def closeEvent(self : Self, a0 : QCloseEvent | None) -> None:
@@ -185,7 +193,36 @@ class Window(QMainWindow):
         settings().set("startup/state", self.saveState().data())
         if (ai := self.aiManager()) is not None:
             ai.shutdown()
+        if self._mcp_service is not None:
+            self._mcp_service.stop()
+            self._mcp_service = None
         super().closeEvent(a0)
+
+    def _startMcpService(self : Self) -> None:
+        """Start the MCP server (--mcp). A failure is reported, not raised."""
+        # Imported here: the MCP SDK is an optional dependency.
+        try:
+            from ...ai.mcp import McpService, DEFAULT_PORT
+        except ImportError as e:
+            self._reportMcp(f"MCP server not started: {e}. Install the 'mcp' extra.")
+            return
+        port = knownArgs().mcp_port
+        if port is None:
+            port = DEFAULT_PORT
+        try:
+            self._mcp_service = McpService(self, port)
+        except OSError as e:
+            self._reportMcp(f"MCP server not started on port {port}: {e}")
+            return
+        self._reportMcp(
+            f"MCP server listening on {self._mcp_service.url()} "
+            f"(token in {self._mcp_service.tokenPath()})"
+        )
+
+    def _reportMcp(self : Self, text : str) -> None:
+        logger().info(text)
+        if (messages := self.messages()) is not None:
+            messages.appendPlainText(text)
 
     def _restoreDockState(self : Self) -> None:
         state = settings().get("startup/state")

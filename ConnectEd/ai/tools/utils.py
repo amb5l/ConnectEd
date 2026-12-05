@@ -105,6 +105,7 @@ def aitool(
     parameters  : dict,
     *,
     write       : bool = False,
+    dev         : bool = False,
 ) -> Callable:
     def decorate(fn : Callable) -> Callable:
         spec = ToolSpec(
@@ -127,7 +128,7 @@ def aitool(
         module = sys.modules.get(fn.__module__)
         if module is None:
             raise RuntimeError(f"Cannot resolve module for {fn.__name__!r}")
-        _toolsForModule(module).append(ToolEntry(spec, wrapper, write=write))
+        _toolsForModule(module).append(ToolEntry(spec, wrapper, write=write, dev=dev))
         return wrapper
     return decorate
 
@@ -153,8 +154,8 @@ def callTool(
     registry  : RefRegistry,
     arguments : dict[str, Any],
 ) -> str:
-    from . import _TOOLS
-    for entry in _TOOLS:
+    from . import availableTools
+    for entry in availableTools():
         if entry.spec.name == name:
             return entry.fn(window, registry, arguments)
-    raise ValueError(f"Unknown AI tool: {name!r}")
+    return toolError(f"Unknown tool: {name!r}")
