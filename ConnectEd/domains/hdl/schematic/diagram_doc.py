@@ -332,10 +332,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         elif isinstance(subject, SymbolDefinitionItem):
             scene = self._scenes[subject]
             if isinstance(scene, SymbolScene):
-                item = scene.symbol()
-                if item is None:
-                    raise RuntimeError("Scene has no item")
-                subject.syncFromDefinition(item)
+                self._object.commitSymbol(subject, scene)
             else:
                 raise RuntimeError("Bad scene")
             scene.undo_stack.setClean()
@@ -415,7 +412,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
             subwindow = DiagramSubWindow(mdi_area, binding)
         elif isinstance(subject, SymbolDefinitionItem):
             if subject not in self._scenes:
-                scene = SymbolScene(subject.clone())
+                scene = SymbolScene.forEditing(subject)
                 scene.undo_stack.setClean()
                 scene.undo_stack.cleanChanged.connect(
                     lambda clean, s=subject: self._onCleanChanged(s, clean)

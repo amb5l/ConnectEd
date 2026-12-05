@@ -113,10 +113,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         for symbol, scene in self._scenes.items():
             if scene.undo_stack.isClean():
                 continue
-            item = scene.symbol()
-            if item is None:
-                raise RuntimeError("Scene has no item")
-            symbol.syncFromDefinition(item)
+            self._object.commitSymbol(symbol, scene)
             scene.undo_stack.setClean()
             self._modified.add(symbol)
         # attempt to save
@@ -343,10 +340,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         if isinstance(subject, SymbolDefinitionItem):
             if not isinstance(scene, SymbolScene):
                 raise RuntimeError("Bad scene")
-            item = scene.symbol()
-            if item is None:
-                raise RuntimeError("Scene has no item")
-            subject.syncFromDefinition(item)
+            self._object.commitSymbol(subject, scene)
         else:
             raise RuntimeError("Bad subject")
         scene.undo_stack.setClean()
@@ -392,7 +386,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
             if subject in self._scenes:
                 scene = self._scenes[subject]
             else:
-                scene = SymbolScene(subject.clone())
+                scene = SymbolScene.forEditing(subject)
                 scene.undo_stack.setClean()
                 scene.undo_stack.cleanChanged.connect(
                     lambda clean, s=subject: self._onCleanChanged(s, clean)

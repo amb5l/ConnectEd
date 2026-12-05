@@ -5,7 +5,7 @@ import weakref
 from typing            import Self
 from typing_extensions import override
 
-from PyQt6.QtCore import QRectF
+from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui  import QPainter
 
 from ....app                           import settings
@@ -13,7 +13,9 @@ from ....app                           import settings
 from ....core.check                    import checked
 
 from ....widgets.graphics.items.symbol import \
-    SymbolDefinitionItem, SymbolInstanceItem
+    SymbolDefinitionItem, SymbolInstanceItem, isDecoration
+
+from ..items.mixin.clone               import ItemCloneMixin
 
 from .diagram                          import DiagramScene
 
@@ -37,9 +39,46 @@ class SymbolScene(DiagramScene):
         self.setSymbol(definition)
         self.setInstance(instance)
 
+    @classmethod
+    def forEditing(cls : type[Self], definition : SymbolDefinitionItem) -> Self:
+        """A scene on a copy of the definition, for the symbol editor.
+
+        The graphics inside the symbol (its decorations) are lifted out of
+        the copy and put beside it, where they can be selected, moved and
+        deleted like anything else that is drawn there. ``editedSymbol``
+        gathers them back in.
+        """
+        copy   = definition.clone()
+        lifted = copy.decorations()
+        for item in lifted:
+            item.setParentItem(None)
+        scene = cls(copy)
+        for item in lifted:
+            scene.addItem(item)
+        return scene
+
     @checked
     def symbol(self : Self) -> SymbolDefinitionItem | None:
         return self._definition
+
+    @checked
+    def editedSymbol(self : Self) -> SymbolDefinitionItem:
+        """A copy of the symbol as edited, with the graphics drawn beside it
+        gathered inside it, placed relative to it."""
+        definition = self._definition
+        if definition is None:
+            raise RuntimeError("Scene has no symbol")
+        copy   = definition.clone()
+        origin = definition.scenePos()
+        # in the order they were added, so that they are drawn in that order
+        for item in self.items(Qt.SortOrder.AscendingOrder):
+            if item is definition or item.parentItem() is not None \
+            or not isDecoration(item) or not isinstance(item, ItemCloneMixin):
+                continue
+            inside = item.clone()
+            inside.setParentItem(copy)
+            inside.moveBy(-origin.x(), -origin.y())
+        return copy
 
     @checked
     def setSymbol(

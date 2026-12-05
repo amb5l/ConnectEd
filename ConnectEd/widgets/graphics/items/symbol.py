@@ -32,6 +32,12 @@ from .mixin.menu         import ItemMenuMixin
 _DECORATION_TAGS = frozenset({"Line", "Rectangle", "Ellipse", "Polyline", "Text"})
 
 
+def isDecoration(item : QGraphicsItem) -> bool:
+    """Whether an item is a graphic of a kind that can be drawn in a symbol."""
+    return isinstance(item, ItemXmlMixin) \
+        and type(item).xmlTag() in _DECORATION_TAGS
+
+
 class SymbolBaseItem(
     FunctionalItem,
     ItemEdgeLocParentMixin,
@@ -129,11 +135,28 @@ class SymbolBaseItem(
     def decorations(self : Self) -> list[QGraphicsItem]:
         """The graphics drawn inside the symbol: its lines, rectangles,
         ellipses, polylines and text. Not its pins or its property labels."""
-        return [
-            child for child in self.childItems()
-            if isinstance(child, ItemXmlMixin)
-            and type(child).xmlTag() in _DECORATION_TAGS
-        ]
+        return [child for child in self.childItems() if isDecoration(child)]
+
+    def propertySyncCustomFrom(
+        self       : Self,
+        definition : SymbolBaseItem,
+    ) -> None:
+        """Replace the custom properties, and their labels, with the
+        definition's."""
+        for name, prop in list(self.properties.items()):
+            if prop.isCustom():
+                self.propertyDelete(name)
+        for name, source in definition.properties.items():
+            if not source.isCustom():
+                continue
+            added = self.propertyAdd(
+                name, source.kind(), source.value(raw = True)
+            )
+            if added is None:
+                continue
+            for source_label in definition.labelItems(source):
+                dest_label = self.labelAdd(added)
+                _copyPropertyDisplay(source_label, dest_label)
 
     def _copyContentFrom(self : Self, source : SymbolBaseItem) -> None:
         """Replace the outline, pins and decorations with copies of the
@@ -293,8 +316,31 @@ class SymbolDefinitionItem(SymbolBaseItem):
 
     @checked
     def syncFromDefinition(self : Self, item : SymbolDefinitionItem) -> None:
-        """Take the outline, pins and decorations of an edited copy."""
+        """Take everything but the name from an edited copy: its outline,
+        pins and decorations, its properties and their labels.
+
+        The name is the key the symbol is kept under, so it is for whoever
+        keeps the symbol to change (``SymbolsMixin.commitSymbol``).
+        """
         self._copyContentFrom(item)
+        prev_live = self.propertiesLive()
+        self.setPropertiesLive(False)
+        try:
+            for name, source in item.properties.items():
+                if not source.isInherent():
+                    continue
+                dest = self.properties[name]
+                # the outline is copied above, with the pins in step
+                if name not in ("Name", "Width", "Height"):
+                    dest.setValue(source.value())
+                for label in list(self.labelItems(dest)):
+                    self.labelRemove(label)
+                for source_label in item.labelItems(source):
+                    _copyPropertyDisplay(source_label, self.labelAdd(dest))
+            self.propertySyncCustomFrom(item)
+            ItemXmlMixin.fromXmlRefresh(self)
+        finally:
+            self.setPropertiesLive(prev_live)
 
 
 class SymbolInstanceItem(ItemTransformMixin, SymbolBaseItem):
@@ -334,26 +380,6 @@ class SymbolInstanceItem(ItemTransformMixin, SymbolBaseItem):
             if dest is None or not dest.isInherent():
                 continue
             dest.setValue(source.value())
-
-    def propertySyncCustomFrom(
-        self       : Self,
-        definition : SymbolDefinitionItem,
-    ) -> None:
-        """Replace instance custom properties with the definition's."""
-        for name, prop in list(self.properties.items()):
-            if prop.isCustom():
-                self.propertyDelete(name)
-        for name, source in definition.properties.items():
-            if not source.isCustom():
-                continue
-            added = self.propertyAdd(
-                name, source.kind(), source.value(raw = True)
-            )
-            if added is None:
-                continue
-            for source_label in definition.labelItems(source):
-                dest_label = self.labelAdd(added)
-                _copyPropertyDisplay(source_label, dest_label)
 
     def addMissingLabelsFrom(
         self       : Self,

@@ -35,6 +35,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- Lines, rectangles, ellipses, polylines and text drawn in the symbol editor are now saved with the symbol, and so are changes to its properties, its labels and its name. Before, only the outline and pins were saved.
 - A symbol's outline size is now saved with it, and the lines, rectangles, ellipses, polylines and text inside a symbol are saved and are shown in the symbol editor and the library preview. Before, a saved symbol lost its size and its graphics.
 - Undoing a resize of a polyline from a grip now puts its points back exactly. Before, a drag past the opposite side came back at a different size.
 - Deleting a block pin no longer deletes the wires attached to it. As when a port or gate is deleted, the wires stay and end in free space where the pin was.
