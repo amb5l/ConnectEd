@@ -33,10 +33,11 @@ def releaseUndoStacks(doc : Doc) -> None:
 @dataclass
 class DocType:
     """A document type."""
-    name  : str        # friendly document type name
-    group : str        # friendly document group name
-    ext   : str        # kind.domain, e.g. ``sch.hdl`` → ``.sch.hdl.ce``
-    cls   : type[Doc]  # class to instantiate
+    name        : str               # friendly document type name
+    group       : str               # friendly document group name
+    ext         : str               # kind.domain, e.g. ``sch.hdl`` → ``.sch.hdl.ce``
+    cls         : type[Doc]         # class to instantiate
+    unsupported : str | None = None  # why it cannot be created or opened yet
 
     @property
     def tag(self : Self) -> str:
@@ -68,6 +69,8 @@ class Session(QObject):
     @checked
     def new(self : Self, doc_type : DocType) -> Doc:
         """Create a new document."""
+        if doc_type.unsupported is not None:
+            raise NotImplementedError(doc_type.unsupported)
         # generate a unique "Untitled<number>" name
         peer_docs = [
             open_doc for open_doc in self._open_docs

@@ -8,6 +8,7 @@ from .errors       import validateErrorRecovery
 from .main_window  import validateMainWindow
 from .main_widgets import validateMainWidgets
 from .menus        import validateMenus
+from .unsupported  import validateUnsupportedDocs
 
 __all__ = [
     "validateContextRotate",
@@ -19,4 +20,5 @@ __all__ = [
     "validateMainWidgets",
     "validateMenus",
     "validateUnsavedClose",
+    "validateUnsupportedDocs",
 ]

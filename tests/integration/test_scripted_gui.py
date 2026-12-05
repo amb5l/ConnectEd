@@ -16,6 +16,7 @@ from integration.gui.validators import (
     validateMainWidgets,
     validateMenus,
     validateUnsavedClose,
+    validateUnsupportedDocs,
 )
 
 
@@ -33,6 +34,7 @@ def test(app : cs.App) -> None:
     validateContextRotate(window)
     validateGripMenus(window)
     validateErrorRecovery(window)
+    validateUnsupportedDocs(window)
     validateUnsavedClose(window)
 
     print("test finished")

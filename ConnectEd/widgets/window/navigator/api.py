@@ -22,6 +22,9 @@ class NavigatorApiMixin:
         """Create a new document."""
         from . import Navigator
         if not isinstance(self, Navigator): raise TypeError("Bad host")
+        if doc_type.unsupported is not None:
+            QMessageBox.information(window(), "Not supported", doc_type.unsupported)
+            return
         doc = session().new(doc_type)
         group_item = self._group_items.get(doc_type.group, None)
         parent = self._model if group_item is None else group_item
@@ -43,6 +46,10 @@ class NavigatorApiMixin:
         from . import Navigator
         if not isinstance(self, Navigator): raise TypeError("Bad host")
         path = cleanPath(path)
+        for known in session().docTypes():
+            if known.unsupported is not None and path.endswith(known.fileExt):
+                QMessageBox.information(window(), "Not supported", known.unsupported)
+                return
         if (doc := session().load(path)) is None:
             self._warn("Open failed", f"Could not open {path}.")
             return
