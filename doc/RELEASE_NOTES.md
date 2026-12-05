@@ -35,6 +35,9 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- Text, labels and net labels with padding: turning off **Auto Width** or **Auto Height**, or resizing from a grip, no longer makes the box jump by the size of the padding.
+- **Auto Width** and **Auto Height** can now be undone.
+- Undoing a resize of text from a grip now restores the size it had, including an automatic size. Before, it left a fixed size.
 - Switching a text item between a single line and a block no longer leaves a stray copy of the old text on the diagram.
 - Changing a gate's **Inputs** property now takes effect: the gate gains or loses input pins and each is inverted as the letters say (`H` or `L`, one per input). Before, the change was ignored. A wire on a pin that moves or is removed stays where it is, detached.
 - Changing a wired item's position, rotation or mirroring in the Properties dialog no longer leaves its wires attached to pins that have moved away. As with Move, the wires stay where they are and are detached from those pins.

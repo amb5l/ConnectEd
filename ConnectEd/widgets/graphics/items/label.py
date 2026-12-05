@@ -368,20 +368,7 @@ class LabelItem(TextItem):
         items : list[QAction | QMenu] = [
             view.action("Edit...", lambda: view.editLabelDialog(self)),
             view.separator(),
-            view.action(
-                "Auto Width",
-                lambda: self.setWidth(
-                    self.boundingRect().width() if self._width < 0.0 else -1.0
-                ),
-                self._width < 0.0
-            ),
-            view.action(
-                "Auto Height",
-                lambda: self.setHeight(
-                    self.boundingRect().height() if self._height < 0.0 else -1.0
-                ),
-                self._height < 0.0
-            ),
+            *self.autoSizeActions(view),
             view.separator(),
             view.action("Appearance...", lambda: view.editAppearance(self)),
             view.action("Properties...", lambda: view.editItemProperties(self))

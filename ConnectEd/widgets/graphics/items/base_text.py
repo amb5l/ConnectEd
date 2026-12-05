@@ -37,7 +37,7 @@ from ....core.required   import required
 from ..properties import PropertySpec
 from ..quill      import Quill
 
-from .grip               import ResizeGripItem
+from .grip               import GripItem, ResizeGripItem
 
 from .mixin.transform import ItemTransformMixin
 from .mixin.handle    import ItemRectHandlesMixin
@@ -80,10 +80,16 @@ class TextResizeGripItem(ResizeGripItem):
     @override
     @checked
     def moveSave(self : Self) -> tuple[QPointF, float, float]:  # pyright: ignore[reportIncompatibleMethodOverride]
+        """The item's position and size constraints, which may be automatic.
+
+        Moving the grip back does not undo a resize: it leaves a fixed size
+        where there was an automatic one, and a size that was clamped at zero
+        does not come back to what it was.
+        """
         item = self.item()
         if not isinstance(item, BaseTextItem):
             raise TypeError("Bad item")
-        return self.scenePos(), item.width(), item.height()
+        return item.pos(), item.width(), item.height()
 
     @override
     @checked
@@ -92,9 +98,7 @@ class TextResizeGripItem(ResizeGripItem):
         item = self.item()
         if not isinstance(item, BaseTextItem):
             raise TypeError("Bad item")
-        self.moveBy(
-            pos.x() - self.scenePos().x(), pos.y() - self.scenePos().y()
-        )
+        item.setPos(pos)
         item.setWidth(width)
         item.setHeight(height)
 
@@ -113,6 +117,12 @@ class BaseTextItem(
     # class attributes
     _ORIGIN = RectHandleId.TOP_LEFT
     _RESIZE_GRIP_CLS = TextResizeGripItem
+
+    @override
+    @classmethod
+    def handleGripType(cls, id : HandleId) -> type[GripItem]:
+        grip_cls = super().handleGripType(id)
+        return cls._RESIZE_GRIP_CLS if grip_cls is ResizeGripItem else grip_cls
     _PROPERTIES_BASE_TEXT = {
         "Text" : PropertySpec["BaseTextItem"](
             kind   = DataKind.STR,
@@ -498,25 +508,52 @@ class BaseTextItem(
     def moveByY(self : Self, dy : float) -> None:
         self.setY(self.pos().y() + dy)
 
+    def contentWidth(self : Self) -> float:
+        """The width as drawn, less padding: what Width is, or would be if
+        it were not automatic."""
+        return max(self._brect.width() - self._pad_left - self._pad_right, 0.0)
+
+    def contentHeight(self : Self) -> float:
+        """The height as drawn, less padding: what Height is, or would be if
+        it were not automatic."""
+        return max(self._brect.height() - self._pad_top - self._pad_bottom, 0.0)
+
     def resizeX(self : Self, dx : float) -> None:
-        rect = self._brect
-        width = self._width if self._width >= 0.0 else rect.width()
-        self._width = max(width + dx, 0.0)
-        self.onGeometryChanged()
+        self.setWidth(max(self.contentWidth() + dx, 0.0))
 
     def resizeY(self : Self, dy : float) -> None:
-        rect = self._brect
-        height = self._height if self._height >= 0.0 else rect.height()
-        self._height = max(height + dy, 0.0)
-        self.onGeometryChanged()
+        self.setHeight(max(self.contentHeight() + dy, 0.0))
 
     def resize(self : Self, dx : float, dy : float) -> None:
-        rect = self._brect
-        width = self._width if self._width >= 0.0 else rect.width()
-        height = self._height if self._height >= 0.0 else rect.height()
-        self._width  = max(width  + dx, 0.0)
-        self._height = max(height + dy, 0.0)
-        self.onGeometryChanged()
+        self.resizeX(dx)
+        self.resizeY(dy)
+
+    def autoSizeActions(self : Self, view : DiagramView) -> list[QAction | QMenu]:
+        """Auto Width and Auto Height, for a context menu."""
+        return [
+            view.action(
+                "Auto Width",
+                lambda: self._toggleAutoSize("Width", self.contentWidth()),
+                self._width < 0.0
+            ),
+            view.action(
+                "Auto Height",
+                lambda: self._toggleAutoSize("Height", self.contentHeight()),
+                self._height < 0.0
+            ),
+        ]
+
+    def _toggleAutoSize(self : Self, name : str, size : float) -> None:
+        """Switch Width or Height between automatic and the size as drawn,
+        as one undo step."""
+        from ..scenes.diagram import DiagramScene  # circular: scenes import items
+        prop  = self.properties[name]
+        value = size if prop.value() < 0.0 else -1.0
+        scene = self.scene()
+        if isinstance(scene, DiagramScene):
+            scene.editProperty(self, prop, value=value, undoable=True)
+        else:
+            prop.setValue(value)
 
     def boundingRect(self : Self) -> QRectF:
         return self._brect
@@ -696,18 +733,7 @@ class BaseTextItem(
                 checked = self.mirrorV()
             ),
             view.separator(),
-            view.action(
-                "Auto Width", lambda: self.setWidth(
-                    self.boundingRect().width() if self._width < 0.0 else -1.0
-                ),
-                self._width < 0.0
-            ),
-            view.action(
-                "Auto Height", lambda: self.setHeight(
-                    self.boundingRect().height() if self._height < 0.0 else -1.0
-                ),
-                self._height < 0.0
-            ),
+            *self.autoSizeActions(view),
             view.separator(),
             view.action("Properties...", lambda: view.editItemProperties(self))
         ]
