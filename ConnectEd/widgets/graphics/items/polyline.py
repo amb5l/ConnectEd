@@ -175,9 +175,15 @@ class PolylineResizeGripItem(ResizeGripItem):
     @override
     @checked
     def moveSave(self : Self) -> tuple[QPointF, list[QPointF]]:  # pyright: ignore[reportIncompatibleMethodOverride]
+        """The item's position and its vertices.
+
+        Moving the grip back does not undo a resize: a drag past the opposite
+        side cannot be scaled back, and scaling there and back need not land
+        the vertices exactly where they were.
+        """
         if not isinstance(item := self.item(), PolylineItem):
             raise TypeError("Bad item")
-        return self.scenePos(), [v.pos() for v in item.vertices()]
+        return item.pos(), [v.pos() for v in item.vertices()]
 
     @override
     @checked
@@ -185,11 +191,10 @@ class PolylineResizeGripItem(ResizeGripItem):
         if not isinstance(item := self.item(), PolylineItem):
             raise TypeError("Bad item")
         pos, vertices = state
-        self.moveBy(
-            pos.x() - self.scenePos().x(), pos.y() - self.scenePos().y()
-        )
+        item.setPos(pos)
         for i, v in enumerate(item.vertices()):
             v.setPos(vertices[i])
+        item.updatePath()
 
 
 class PolylineItem(

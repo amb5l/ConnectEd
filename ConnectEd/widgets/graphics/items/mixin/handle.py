@@ -64,6 +64,9 @@ class ItemHandlesMixin:
 
 
 class ItemRectHandlesMixin(ItemHandlesMixin):
+    # class attributes
+    _RESIZE_GRIP_CLS : type[GripItem] | None = None  # None => ResizeGripItem
+
     @classmethod
     def handleIdType(cls) -> type[RectHandleId]:
         return RectHandleId
@@ -74,9 +77,13 @@ class ItemRectHandlesMixin(ItemHandlesMixin):
 
     @classmethod
     def handleGripType(cls, id : HandleId) -> type[GripItem]:
+        """A move grip in the middle and resize grips round the edge. An item
+        whose resize needs more than the grip's position to undo names its
+        own resize grip class as ``_RESIZE_GRIP_CLS``."""
         from ..grip import MoveGripItem, ResizeGripItem
-        return MoveGripItem if id == RectHandleId.MIDDLE_CENTER \
-            else ResizeGripItem
+        if id == RectHandleId.MIDDLE_CENTER:
+            return MoveGripItem
+        return cls._RESIZE_GRIP_CLS or ResizeGripItem
 
     @required
     def handleRect(self : Self) -> QRectF:

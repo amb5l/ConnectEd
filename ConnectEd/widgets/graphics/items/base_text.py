@@ -37,7 +37,7 @@ from ....core.required   import required
 from ..properties import PropertySpec
 from ..quill      import Quill
 
-from .grip               import GripItem, ResizeGripItem
+from .grip               import ResizeGripItem
 
 from .mixin.transform import ItemTransformMixin
 from .mixin.handle    import ItemRectHandlesMixin
@@ -117,12 +117,6 @@ class BaseTextItem(
     # class attributes
     _ORIGIN = RectHandleId.TOP_LEFT
     _RESIZE_GRIP_CLS = TextResizeGripItem
-
-    @override
-    @classmethod
-    def handleGripType(cls, id : HandleId) -> type[GripItem]:
-        grip_cls = super().handleGripType(id)
-        return cls._RESIZE_GRIP_CLS if grip_cls is ResizeGripItem else grip_cls
     _PROPERTIES_BASE_TEXT = {
         "Text" : PropertySpec["BaseTextItem"](
             kind   = DataKind.STR,
