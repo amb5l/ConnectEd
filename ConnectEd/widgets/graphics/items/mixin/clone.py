@@ -62,6 +62,34 @@ class ItemCloneMixin:
         pass
 
 
+def copyPropertiesAndLabels(
+    source : PropertiesMixin,
+    dest   : PropertiesMixin,
+) -> None:
+    """Make an item's properties and their labels those of another item of
+    the same kind, in place: the item and its children stay what they are."""
+    for name, old in list(dest.properties.items()):
+        if old.isCustom():
+            dest.propertyDelete(name)
+    for name, source_property in source.properties.items():
+        if source_property.isInherent():
+            dest_property = dest.properties.get(name)
+            if dest_property is None or not dest_property.isInherent():
+                continue
+            dest_property.setValue(source_property.value())
+            for label in list(dest.labelItems(dest_property)):
+                dest.labelRemove(label)
+        else:
+            added = dest.propertyAdd(
+                name, source_property.kind(), source_property.value(raw = True)
+            )
+            if added is None:
+                continue
+            dest_property = added
+        for source_label in source.labelItems(source_property):
+            _copyPropertyDisplay(source_label, dest.labelAdd(dest_property))
+
+
 def _copyPropertyDisplay(
     source : LabelItem,
     dest   : LabelItem,

@@ -80,19 +80,42 @@ class SymbolsMixin:
         """
         edited = scene.editedSymbol()
         symbol.syncFromDefinition(edited)
-        name = edited.name()
-        if name == symbol.name():
-            return None
-        if name in self._symbols:
-            logger().warning(
-                f"Symbol {symbol.name()} not renamed: there is already a "
-                f"symbol {name}"
-            )
-            if (shown := scene.symbol()) is not None:
-                shown.setName(symbol.name())  # show the name it still has
-            return name
-        self.renSymbol(symbol, name)
-        return None
+        name    = edited.name()
+        refused = None
+        if name != symbol.name():
+            if name in self._symbols:
+                logger().warning(
+                    f"Symbol {symbol.name()} not renamed: there is already a "
+                    f"symbol {name}"
+                )
+                if (shown := scene.symbol()) is not None:
+                    shown.setName(symbol.name())  # show the name it still has
+                refused = name
+            else:
+                self.renSymbol(symbol, name)
+        self.refreshInstances(symbol)
+        return refused
+
+    def refreshInstances(self : Self, symbol : SymbolDefinitionItem) -> None:
+        """In a diagram, bring the placed instances of a symbol up to date
+        with it: outline, pins and graphics.
+
+        A wire stays on its pin if the symbol still has a pin of that name,
+        and follows it if it has moved. A wire on a pin that the symbol no
+        longer has is left where it is, ending in free space where the pin
+        was. This is not an undo step, like the commit it follows.
+        """
+        if not isinstance(self, QGraphicsScene):
+            return
+        detach = getattr(self, "detachFixedNode", None)
+        for item in self.items():
+            if not isinstance(item, SymbolInstanceItem) \
+            or not (item.definition() is symbol or item.name() == symbol.name()):
+                continue
+            if detach is not None:
+                for pin in item.pinsNotIn(symbol):
+                    detach(pin.node(), False)
+            item.syncFromDefinition(symbol)
 
     def commitSymbolAndTell(
         self   : Self,

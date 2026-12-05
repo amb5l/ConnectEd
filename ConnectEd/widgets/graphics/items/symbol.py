@@ -23,7 +23,8 @@ from .mixin.handle       import ItemRectHandlesMixin
 from .mixin.edge_loc     import ItemEdgeLocParentMixin
 from .mixin.transform    import ItemTransformMixin
 from .mixin.change       import ItemChangeMixin
-from .mixin.clone        import ItemCloneMixin, _copyPropertyDisplay
+from .mixin.clone        import ItemCloneMixin, _copyPropertyDisplay, \
+                                copyPropertiesAndLabels
 from .mixin.xml          import ItemXmlMixin
 from .mixin.menu         import ItemMenuMixin
 
@@ -357,6 +358,54 @@ class SymbolInstanceItem(ItemTransformMixin, SymbolBaseItem):
     def definition(self : Self) -> SymbolDefinitionItem | None:
         return self._definition
 
+    def _matchPins(
+        self       : Self,
+        definition : SymbolDefinitionItem,
+    ) -> tuple[
+        list[tuple[SymbolPinItem, SymbolPinItem]],
+        list[SymbolPinItem],
+        list[SymbolPinItem]
+    ]:
+        """Pair this instance's pins with the definition's, by name.
+
+        Returns the pairs (mine, the definition's), the definition's pins that
+        this instance has no pin for, and this instance's pins that the
+        definition no longer has. Pins of the same name pair up in order.
+        """
+        mine = [c for c in self.childItems() if isinstance(c, SymbolPinItem)]
+        pairs : list[tuple[SymbolPinItem, SymbolPinItem]] = []
+        added : list[SymbolPinItem] = []
+        for source in definition.childItems():
+            if not isinstance(source, SymbolPinItem):
+                continue
+            match = next((p for p in mine if p.name() == source.name()), None)
+            if match is None:
+                added.append(source)
+            else:
+                mine.remove(match)
+                pairs.append((match, source))
+        return pairs, added, mine
+
+    def pinsNotIn(self : Self, definition : SymbolDefinitionItem) -> list[SymbolPinItem]:
+        """This instance's pins that the definition no longer has, which
+        synchronising with it will remove."""
+        return self._matchPins(definition)[2]
+
+    def _syncPinsFrom(self : Self, definition : SymbolDefinitionItem) -> None:
+        """Make the pins those of the definition, keeping each pin that the
+        definition still has by name, so that what is wired to it stays
+        wired. Only a pin the definition no longer has is removed."""
+        pairs, added, removed = self._matchPins(definition)
+        for pin in removed:
+            pin.setParentItem(None)
+            if (scene := pin.scene()) is not None:
+                scene.removeItem(pin)
+        for pin, source in pairs:
+            copyPropertiesAndLabels(source, pin)
+            pin.setLoc(source.loc())
+        for source in added:
+            source.clone().setParentItem(self)
+
     @override
     @checked
     def toXml(self : Self, xw : QXmlStreamWriter) -> None:
@@ -446,7 +495,9 @@ class SymbolInstanceItem(ItemTransformMixin, SymbolBaseItem):
         label_add    — add definition labels missing from instance
         label_remove — remove instance labels not in definition
         label_reset  — reset instance label positions to match definition
-        content      — reset rectangle, pins and decorations from definition
+        content      — reset rectangle, pins and decorations from definition.
+                       A pin the definition still has by name is updated in
+                       place, so that a wire on it stays on it.
         """
         def _clearChildren(cls : type) -> None:
             for child in self.childItems():
@@ -478,8 +529,7 @@ class SymbolInstanceItem(ItemTransformMixin, SymbolBaseItem):
                 self.syncLabelsFrom(definition)
             if content:
                 self.setRect(definition.rect())
-                _clearChildren(SymbolPinItem)
-                _cloneChildren(SymbolPinItem)
+                self._syncPinsFrom(definition)
                 _clearChildren(DecorativeItem)
                 _cloneChildren(DecorativeItem)
             ItemXmlMixin.fromXmlRefresh(self)
