@@ -378,6 +378,47 @@ def test_bad_gate_inputs_are_refused(call : Call, levels : str) -> None:
     assert _gate(call, gate) == before
 
 
+def test_deleting_a_wired_block_pin_leaves_its_wire_dangling(
+    call      : Call,
+    qt_errors : list[BaseException],
+) -> None:
+    """The wire stays, ending in free space where the pin was."""
+    block = _ok(call(
+        "add_block", reference="U1", name="core",
+        left=300, top=100, width=100, height=80,
+    ))["ref"]
+    pin   = _ok(call(
+        "add_block_pin", item=block, name="d", direction="in", edge="left", offset=20,
+    ))["ref"]
+    other = _ok(call(
+        "add_block_pin", item=block, name="q", direction="out", edge="right", offset=20,
+    ))["ref"]
+    port  = _ok(call("add_port", name="a", direction="in", x=100, y=120))
+    _ok(call("add_wire", points=[{"item" : port["ref"]}, {"item" : pin}]))
+    assert _netConnections(call)["a"] == 2
+    wires = _wireEnds(call)
+    assert len(wires) == 1
+
+    def pins() -> list[str]:
+        details = _ok(call("get_item_details", items=[block]))["items"][0]
+        return sorted(row["ref"] for row in details["pins"])
+
+    assert pins() == sorted([pin, other])
+    _ok(call("delete_items", items=[pin]))
+    assert pins() == [other], "only that pin goes"
+    assert _wireEnds(call) == wires, "its wire stays where it was drawn"
+    assert _netConnections(call)["a"] == 1, "connected to the port alone"
+
+    _ok(call("undo"))
+    assert pins() == sorted([pin, other]), "one undo step"
+    assert _wireEnds(call) == wires
+    assert _netConnections(call)["a"] == 2, "and the pin is wired again"
+    _ok(call("redo"))
+    assert _wireEnds(call) == wires
+    assert _netConnections(call)["a"] == 1
+    assert qt_errors == []
+
+
 def test_delete_makes_the_ref_stale_until_undone(call : Call) -> None:
     port = _ok(call("add_port", name="a", direction="in", x=100, y=100))
     _ok(call("delete_items", items=[port["ref"]]))

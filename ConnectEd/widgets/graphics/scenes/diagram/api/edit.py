@@ -308,8 +308,8 @@ class DiagramSceneApiEditMixin:
                 block = pin.parentItem()
                 if not isinstance(block, BlockItem):
                     continue
-                for seg in list(pin.node().segments()):
-                    host.removeSegment(seg, undoable)
+                # Its wires stay, ending on a free node where the pin was.
+                host.detachFixedNode(pin.node(), undoable)
                 cmdExec(host, CmdDeleteBlockPin(block, pin), undoable)
             # remove segments (netlist aware)
             for item in items[:]:

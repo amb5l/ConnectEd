@@ -35,6 +35,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- Deleting a block pin no longer deletes the wires attached to it. As when a port or gate is deleted, the wires stay and end in free space where the pin was.
 - Text, labels and net labels with padding: turning off **Auto Width** or **Auto Height**, or resizing from a grip, no longer makes the box jump by the size of the padding.
 - **Auto Width** and **Auto Height** can now be undone.
 - Undoing a resize of text from a grip now restores the size it had, including an automatic size. Before, it left a fixed size.
