@@ -35,6 +35,8 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- The status bar now names what you are editing, for example "And Gate Properties" or "Symbol Properties". Before, it showed `{Item}` and `{Diagram}`.
+- **Cancel** in the right-click menu, while you are placing or moving something, now returns the view to idle.
 - The log file no longer grows without limit, and is no longer written to whatever folder ConnectEd was started from. It is now kept with your other ConnectEd data (on Windows, `%LOCALAPPDATA%\ConnectEd\ConnectEd.log`), is capped at 1 MB, and keeps the three files before it. A `ConnectEd.log` left in another folder by an earlier version can be deleted.
 - Committing a change to a symbol in a diagram now updates the instances already placed there. A wire stays connected if the symbol still has a pin of that name, and follows the pin if it moved. A wire on a pin that was removed or renamed stays where it is, ending in free space where the pin was. Before, instances kept the old outline and pins until the diagram was reopened.
 - A saved symbol library now opens with its name and its symbols. Before, it opened empty and untitled.

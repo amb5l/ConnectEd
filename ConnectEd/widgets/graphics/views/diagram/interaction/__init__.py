@@ -100,8 +100,15 @@ class DiagramInteraction:
 
     def ctxMenuItems(self : Self, pos : QPointF) -> list[QAction | QMenu]:
         return [
-            self._view.action("Cancel", self.cancel)
+            self._view.action("Cancel", self._cancelToIdle)
         ]
+
+    def _cancelToIdle(self : Self) -> None:
+        """Cancel, as the user does from the menu: the view goes back to
+        idle, which cancels its interaction (this one). ``cancel`` alone
+        would leave the view in a state with a finished interaction."""
+        self._view.state.go(self._view.stateIdle)
+        self.cancel()  # in case this was no longer the view's interaction
 
 
 TItem = TypeVar("TItem", bound=QGraphicsItem)

@@ -69,11 +69,22 @@ class MdiArea(QMdiArea):
                     )
                     actions.setdefault(doc, {})
                     actions[doc].setdefault(subject, []).append(action)
+        stale = [
+            action
+            for subjects_ in self._actions.values()
+            for actions_ in subjects_.values()
+            for action in actions_
+        ]
         self._actions = actions
         # propagate changes to menu bar
         if (menu_bar := window().menuBar()) is None:
             raise RuntimeError("No menu bar")
         menu_bar.updateWindowMenu()
+        # The menu now has the new actions. Delete the ones they replace:
+        # they belong to the window, so they would otherwise live as long as
+        # it does, each holding on to a subwindow that may be long gone.
+        for action in stale:
+            action.deleteLater()
 
     def mruSubWindows(self : Self) -> list[DocSubWindow]:
         return list(self._mru)

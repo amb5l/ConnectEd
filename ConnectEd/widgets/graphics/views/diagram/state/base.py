@@ -23,6 +23,29 @@ if TYPE_CHECKING:
 qkm = Qt.KeyboardModifier
 
 
+def _description(subject : object) -> str:
+    """What the user calls an item or a scene: "Logic Gate", "Diagram"."""
+    if callable(description := getattr(subject, "description", None)):
+        return str(description())
+    name = type(subject).__name__
+    for suffix in ("Item", "Scene"):
+        if name.endswith(suffix) and name != suffix:
+            return name[:-len(suffix)]
+    return name
+
+
+def statusText(
+    template : str,
+    items    : Sequence[QGraphicsItem],
+    scene    : object
+) -> str:
+    """A state's status bar text: its ``STATUS`` with ``{Item}`` replaced by
+    what the one item is called ("Item" if there is not exactly one), and
+    ``{Diagram}`` by what the scene is called."""
+    item = _description(items[0]) if len(items) == 1 else "Item"
+    return template.replace("{Item}", item).replace("{Diagram}", _description(scene))
+
+
 class DiagramViewState:
     """Base class for all diagram view states."""
 
@@ -62,15 +85,9 @@ class DiagramViewState:
             items = [items]
         self._setInteraction(interaction)
         self.view.state = state
-        status = state.STATUS
-        if items is not None and len(items) == 1:
-            status = status.replace("{Item}", items[0].__class__.__name__)
-        else:
-            status = status.replace("{Item}", "Item")
-        status.replace(
-            "{Diagram}", self.scene.__class__.__name__.replace("Scene", "")
+        window().statusBar().status.setText(
+            statusText(state.STATUS, items, self.scene)
         )
-        window().statusBar().status.setText(state.STATUS)
         state.entry(items, self.view._mouse_spos)
 
     @checked

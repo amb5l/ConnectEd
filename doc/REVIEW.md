@@ -19,7 +19,7 @@ ConnectEd is a PyQt6 schematic editor for HDL designers. It has about 45k lines 
 > 2. ~~Cap the log file (§2).~~ Done.
 > 3. The open items in §3: #2, #16 and the rest of #29. Placing a symbol instance from the UI also appears to be missing.
 > 4. Packaging (§8): the wheel has no icons, fonts or primitives, and the app has no entry point.
-> 5. The small faults in §7: the status text, Cancel, the MDI actions, the dead code.
+> 5. The dead code in §7. (The status text, Cancel and the MDI actions are fixed.)
 > 6. The mypy backlog (§1).
 
 **Strengths:**
@@ -299,7 +299,7 @@ Items are built from about 18 mixins. `ItemMixin.initItem` calls each mixin's in
 - `grip.py:66`, `mixin/settings.py:15` and `segment.py:262` connect plain `QGraphicsItem`s to the global `settings().changed` and never disconnect. Every grip adds one connection.
 - `properties.value(slot=...)` adds `{var}` subscriptions and never removes stale ones.
 
-> **Status (2026-12-06): unchanged.** `onSubWindowsChanged` still creates an `Action(window())` per subwindow on every change. The three `settings().changed` connections are still there, with no disconnect (`segment.py` is now line 263). The `{var}` subscriptions were not rechecked.
+> **Status (2026-12-06): first item fixed.** `onSubWindowsChanged` now deletes the actions it replaces, once the Window menu has the new ones. The three `settings().changed` connections are still there, with no disconnect (`segment.py` is now line 263). The `{var}` subscriptions were not rechecked.
 
 ### View state machine
 
@@ -308,9 +308,9 @@ Items are built from about 18 mixins. `ItemMixin.initItem` calls each mixin's in
 - States capture `view.scene()` when they are built, so swapping the scene would leave them pointing at the old scene.
 - `MoveInteraction.__init__` changes the live netlist before it calls `super().__init__`.
 
-> **Status (2026-12-06): unchanged.** The first two are now at different lines:
-> - **Cancel:** `Interaction.cancel` ([interaction/__init__.py:73](../ConnectEd/widgets/graphics/views/diagram/interaction/__init__.py#L73)) calls `_cancel()` and marks the interaction done. It does not return the view to idle.
-> - **Status text:** [state/base.py:70](../ConnectEd/widgets/graphics/views/diagram/state/base.py#L70) still throws away the result of `status.replace("{Diagram}", ...)`. The next line then shows `state.STATUS`, the raw template, so the `{Item}` replacement above it is lost too. The status bar shows the placeholders.
+> **Status (2026-12-06): first two fixed.** The other two are unchanged.
+> - **Cancel:** the interaction menu's Cancel now sends the view back to idle, which cancels the interaction. Before, it only cancelled, and left the view in a state whose interaction was finished.
+> - **Status text:** the fault was worse than described: the `{Diagram}` replacement was thrown away, and then the raw template was shown, so the `{Item}` replacement was lost too and the status bar showed the placeholders. `statusText` in [state/base.py](../ConnectEd/widgets/graphics/views/diagram/state/base.py) now does both, and names the item as the user knows it ("And Gate", not `AndGateItem`).
 
 ### Oversized modules and duplication
 
