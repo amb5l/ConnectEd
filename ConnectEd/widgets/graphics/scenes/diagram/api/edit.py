@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing          import Self, cast
 from collections.abc import Sequence
 
-from PyQt6.QtCore    import Qt, QPointF, QXmlStreamReader
+from PyQt6.QtCore    import Qt, QPointF
 from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui     import QColor
 
@@ -13,7 +13,6 @@ from ......core.check import checked
 from ......core.types import NoChange, NO_CHANGE, AlignH, AlignV, \
                              EdgeLoc, Direction, HandleId, RectHandleId
 from ......core.undo  import maybeUndoMacro
-from ......core.xml   import XmlProtocol
 
 from ....items.grip       import GripItem
 from ....items.polyline   import PolylineItem, PolySegItem
@@ -22,7 +21,6 @@ from ....items.port_pin   import PortPinMixin, PortPinPathItem
 from ....items.block_pin  import BlockPinItem
 from ....items.symbol_pin import SymbolPinItem
 from ....items.block      import BlockItem
-from ....items.symbol     import SymbolInstanceItem
 from ....items.label      import LabelItem
 from ....items.segment    import SegmentItem
 from ....items.node       import FixedNodeItem, FreeNodeItem
@@ -33,7 +31,6 @@ from ....items.mixin.transform import ItemTransformMixin
 
 from ..cmd  import cmdExec, CmdMove, CmdMoveGrip, CmdRotateCW, CmdRotateCCW, \
                    CmdDelete
-from ..xml  import diagram_scene_xml_items
 from ..host import asDiagramScene
 
 from ..cmd.block_pin import CmdDeleteBlockPin, CmdMoveBlockPins
@@ -226,49 +223,6 @@ class DiagramSceneApiEditMixin:
             host.copy(items, pos)
         else:
             logger().warning("No items selected to copy")
-
-    @checked
-    def editPaste(
-        self     : Self,
-        pos      : QPointF | None = None,
-        undoable : bool = False
-    ) -> None:
-        host = asDiagramScene(self)
-        pos = pos or QPointF(0, 0)
-
-        def fromXmlItem(
-            xr       : QXmlStreamReader,
-            undoable : bool,
-            item_cls : type[XmlProtocol]
-        ) -> None:
-            if item_cls == SegmentItem:
-                attrs = xr.attributes()
-                x1 = attrs.value("X1")
-                if x1:
-                    p1 = QPointF(float(x1), float(attrs.value("Y1")))
-                    p2 = QPointF(float(attrs.value("X2")), float(attrs.value("Y2")))
-                    host.addSegment(p1, p2, undoable=undoable)
-                else:
-                    logger().warning("Segment missing X1/Y1/X2/Y2 attributes")
-            else:
-                if not isinstance(item := item_cls.fromXml(xr), QGraphicsItem):
-                    raise TypeError("Bad item")
-                host.addItems(item, undoable)
-                if isinstance(item, SymbolInstanceItem):
-                    name = item.name()
-                    symbol = host.getSymbol(name)
-                    if symbol:
-                        item.syncFromDefinition(symbol)
-                    else:
-                        logger().warning(f"Symbol {name} not found")
-
-        xref = {}
-        for item_name, item_cls in diagram_scene_xml_items.items():
-            xref[item_name] = \
-                lambda xr, undoable, cls=item_cls: \
-                    (fromXmlItem(xr, undoable, cls), None)[1]
-        items, src_pos = host.paste()
-        src_pos = src_pos or QPointF(0, 0)
 
     @checked
     def editDelete(

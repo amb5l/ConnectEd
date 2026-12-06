@@ -12,7 +12,6 @@ from ....items.node    import NodeItem, FreeNodeItem
 from ....items.segment import SegmentItem
 
 from ..cmd     import CmdSceneBase
-from ..netlist import Net
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -406,31 +405,3 @@ class CmdUnsplitSegment(CmdDiagramSceneBase):
         self._far1.onConnectionChanged()
         self._far2.onConnectionChanged()
         self._node.onConnectionChanged()
-
-
-class CmdSplitNet(CmdDiagramSceneBase):
-    """
-    Split a net at the specified node pair.
-    Assumption: the nodes are part of the same net.
-    """
-
-    # instance attributes
-    _node1 : NodeItem
-    _node2 : NodeItem
-    _net1  : Net | None  # post-split net on node 1 (or None if no net)
-    _net2  : Net | None  # post-split net on node 2 (or None if no net)
-
-    @checked
-    def __init__(
-        self  : Self,
-        scene : DiagramScene,
-        node1 : NodeItem,
-        node2 : NodeItem
-    ) -> None:
-        super().__init__(scene)
-        self._node1 = node1
-        self._node2 = node2
-
-    @checked
-    def redo(self : Self) -> None:
-        self._scene.netlist.removeSegment(self._node1, self._node2)

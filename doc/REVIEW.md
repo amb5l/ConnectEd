@@ -19,7 +19,7 @@ ConnectEd is a PyQt6 schematic editor for HDL designers. It has about 45k lines 
 > 2. ~~Cap the log file (§2).~~ Done.
 > 3. The open items in §3: #2, #16 and the rest of #29. Placing a symbol instance from the UI also appears to be missing.
 > 4. Packaging (§8): the wheel has no icons, fonts or primitives, and the app has no entry point.
-> 5. The dead code in §7. (The status text, Cancel and the MDI actions are fixed.)
+> 5. ~~The small faults and the dead code in §7.~~ Done. `tools/cruft.py` lists 25 more unused names to go through.
 > 6. The mypy backlog (§1).
 
 **Strengths:**
@@ -332,14 +332,19 @@ Duplication:
 
 - `CmdSplitNet`: no `undo`, and unused.
 - The `id()`/`mergeWith` overrides in `CmdBase` do nothing useful.
-- `scene.editPaste`. Probable: the view's Paste calls the view's own `editPaste`, and I found no caller of the scene's.
+- `scene.editPaste`.
 - `SpreadsheetSubWindow`. **Deleted** (§3 #13).
 - `hdl_model.py`.
 - CLI flags `--exec` and `--version` are defined but never acted on. As a side effect, `-x` breaks pytest (§1).
 
 `tools/cruft.py` already exists. Running it in CI would keep this list short.
 
-> **Status (2026-12-06): one of six done.** The spreadsheet window is deleted. The other five are still there: `CmdSplitNet` (`cmd/conn.py:411`), the `CmdBase` overrides (`cmd/__init__.py:29`, `:34`), `scene.editPaste` (`api/edit.py:231`), `hdl_model.py`, and the two flags. The flags no longer break pytest, because arguments are now parsed in `main()`. `tools/cruft.py` is not in CI.
+> **Status (2026-12-06): done.** All six are dealt with:
+> - `CmdSplitNet`, the `CmdBase` overrides and `scene.editPaste` are deleted. `scene.editPaste` was confirmed dead: Paste goes through the view's paste interaction, and the scene's method built a table and then did nothing with it. With it went one of the two copies of the `fromXmlItem` segment handling.
+> - `--exec` is removed. `--version` now prints the version and exits.
+> - `hdl_model.py` is kept on purpose: nothing uses it today, but it may have a use later.
+>
+> `tools/cruft.py` still reports 25 names that nothing uses. Most are whole classes: dialogs, combo boxes, protocols, the design document. It is not in CI, and cannot be until that list is worked through, since some are unfinished features and not cruft.
 
 ---
 

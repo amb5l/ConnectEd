@@ -35,6 +35,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- `ConnectEd --version` now prints the version. The `--exec` option, which did nothing, is gone.
 - The status bar now names what you are editing, for example "And Gate Properties" or "Symbol Properties". Before, it showed `{Item}` and `{Diagram}`.
 - **Cancel** in the right-click menu, while you are placing or moving something, now returns the view to idle.
 - The log file no longer grows without limit, and is no longer written to whatever folder ConnectEd was started from. It is now kept with your other ConnectEd data (on Windows, `%LOCALAPPDATA%\ConnectEd\ConnectEd.log`), is capped at 1 MB, and keeps the three files before it. A `ConnectEd.log` left in another folder by an earlier version can be deleted.

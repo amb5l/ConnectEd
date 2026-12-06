@@ -26,15 +26,6 @@ if TYPE_CHECKING:
 class CmdBase(QUndoCommand):
     """Base class for all commands."""
 
-    def id(self : Self) -> int:
-        """Return a unique ID for merging commands."""
-        class_id = hash(self.__class__.__name__) & 0x7FFFFFFF
-        return class_id
-
-    def mergeWith(self : Self, other : QUndoCommand | None) -> bool:
-        """Merge this command with another identical command."""
-        return False  # never merge (for now)
-
     @required
     def redo(self : Self) -> None:
         ...
