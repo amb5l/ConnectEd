@@ -16,10 +16,7 @@ from typing          import Any, Self
 from collections.abc import Awaitable, Callable, MutableMapping
 from pathlib         import Path
 
-from PyQt6.QtCore import QStandardPaths
-
-from ...core.defs     import APP_NAME
-from ...core.settings import SETTINGS_DIR_ENV
+from ...core.data_dir import dataDir
 
 TOKEN_FILENAME    = "mcp-token"
 INSTANCE_FILENAME = "mcp-server.json"
@@ -29,16 +26,6 @@ _Message = MutableMapping[str, Any]
 _Receive = Callable[[], Awaitable[_Message]]
 _Send    = Callable[[_Message], Awaitable[None]]
 _AsgiApp = Callable[[_Scope, _Receive, _Send], Awaitable[None]]
-
-
-def dataDir() -> Path:
-    """Where the token lives: beside the settings when those are redirected."""
-    if settings_dir := os.environ.get(SETTINGS_DIR_ENV):
-        return Path(settings_dir)
-    base = QStandardPaths.writableLocation(
-        QStandardPaths.StandardLocation.GenericDataLocation
-    )
-    return Path(base) / APP_NAME
 
 
 def tokenPath() -> Path:

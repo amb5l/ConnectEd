@@ -9,7 +9,7 @@ from PyQt6.QtGui  import QIcon
 from .app       import ConnectEdApp
 from .resources import getIconPath, initResources
 
-from .core.log        import logger
+from .core.log        import logger, startFileLog
 from .core.args       import parseArgs
 from .core.excepthook import installExceptHook, uninstallExceptHook, takeUncaughtErrors
 from .core.settings   import Settings
@@ -19,6 +19,7 @@ from .widgets.splash  import Splash, progress
 
 def main(func : Callable | None = None) -> int:
     known_args = parseArgs()
+    startFileLog(debug = known_args.dev)
     # An exception escaping a Qt slot aborts the process with no traceback,
     # so the script's exception is held here and re-raised after shutdown.
     failure : list[BaseException] = []

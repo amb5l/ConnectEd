@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import QWidget
 from ...app        import logger
 
 from ...core.check import checked
-from ...core.log   import LOG_FILENAME, addLogViewerHandler, LogViewerHandler
+from ...core.log   import addLogViewerHandler, logPath, LogViewerHandler
 
 from .text_view    import TextView, TextViewDockWidget
 
@@ -38,6 +38,9 @@ class LogViewDock(TextViewDockWidget):
     def __init__(
         self     : Self,
         parent   : QWidget | None = None,
-        filename : str = LOG_FILENAME
+        filename : str     | None = None
     ) -> None:
+        # by default the log file, if there is one: it shows the earlier runs
+        if filename is None and (path := logPath()).is_file():
+            filename = str(path)
         super().__init__(parent, filename)

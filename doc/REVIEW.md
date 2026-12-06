@@ -16,7 +16,7 @@ ConnectEd is a PyQt6 schematic editor for HDL designers. It has about 45k lines 
 >
 > What is left, roughly in order of value:
 > 1. Reword the README, or build the HDL features it promises (§6).
-> 2. Cap the log file (§2). It is 162 MB and still growing.
+> 2. ~~Cap the log file (§2).~~ Done.
 > 3. The open items in §3: #2, #16 and the rest of #29. Placing a symbol instance from the UI also appears to be missing.
 > 4. Packaging (§8): the wheel has no icons, fonts or primitives, and the app has no entry point.
 > 5. The small faults in §7: the status text, Cancel, the MDI actions, the dead code.
@@ -108,8 +108,8 @@ The table and the pytest findings below are as found on 2026-12-01.
 
 ## 2. Repository hygiene
 
-> **Status (2026-12-06): mostly open.**
-> - **Log file: open.** `ConnectEd.log` is now 162 MB. [core/log.py:52](../ConnectEd/core/log.py#L52) is unchanged: a `FileHandler` at DEBUG, in the current directory, never rotated.
+> **Status (2026-12-06): partly done.**
+> - **Log file: done.** The log is now in the per-user data directory (on Windows `%LOCALAPPDATA%\ConnectEd\ConnectEd.log`), capped at 1 MB with three older files kept. It records INFO and above, or DEBUG with `--dev`. `main()` starts it, so importing the app writes no file. The old 162 MB file in the repo root is no longer written to and can be deleted.
 > - **Scratch files: done.** `tests/scratch_xor_move.py` is no longer tracked. The ignored `scratch_*.log` files are still there.
 > - **`hdl/export/`: open.** Still empty and untracked.
 > - **Python versions: partly done.** CI now runs 3.11 and 3.14. The `pyproject` classifiers still list only 3.11 and 3.12.

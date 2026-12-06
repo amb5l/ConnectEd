@@ -33,7 +33,7 @@ class TextView(QPlainTextEdit):
         font.setPointSizeF(settings().get("display/font_size"))
         self.setFont(font)
         if filename:
-            with open(filename) as f:
+            with open(filename, encoding="utf-8", errors="replace") as f:
                 content = f.read()
                 if content.endswith("\n"):
                     content = content[:-1]

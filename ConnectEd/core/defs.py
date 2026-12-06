@@ -8,6 +8,9 @@ MIME_TYPE = f"application/x-{APP_NAME.lower()}-xml"
 
 LOG_FILENAME = f"{APP_NAME}.log"
 
+# Tests set this so they never touch the user's real settings store.
+SETTINGS_DIR_ENV = "CONNECTED_SETTINGS_DIR"
+
 Z_TEMPLATE      = -100
 Z_DRAWING       = 0    # drawing layer
 Z_SEGMENT       = Z_DRAWING - 1

@@ -22,13 +22,9 @@ from PyQt6.QtCore import QObject, pyqtSignal, QSettings, QPointF
 from ..app   import logger
 
 from .check  import checked
-from .defs   import ORG_NAME, APP_NAME, DEFS
+from .defs   import ORG_NAME, APP_NAME, DEFS, SETTINGS_DIR_ENV
 from .themes import BUILTIN_THEMES, loadTheme
 from .utils  import getDefaultPath, val2str, str2val
-
-
-# Tests set this so they never touch the user's real settings store.
-SETTINGS_DIR_ENV = "CONNECTED_SETTINGS_DIR"
 
 
 def _qsettings() -> QSettings:
