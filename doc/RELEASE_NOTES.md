@@ -35,6 +35,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Fixes
 
+- An installed copy of ConnectEd now has its icons, fonts and primitives library, and starts with the `connected` command.
 - `ConnectEd --version` now prints the version. The `--exec` option, which did nothing, is gone.
 - The status bar now names what you are editing, for example "And Gate Properties" or "Symbol Properties". Before, it showed `{Item}` and `{Diagram}`.
 - **Cancel** in the right-click menu, while you are placing or moving something, now returns the view to idle.

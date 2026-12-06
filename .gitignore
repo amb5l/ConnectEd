@@ -6,3 +6,5 @@ ConnectEd.egg-info/
 **/*.tokens
 **/*.interp
 .claude/settings.local.json
+build/
+dist/

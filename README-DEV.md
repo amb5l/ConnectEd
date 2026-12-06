@@ -26,8 +26,10 @@ The interpreter is `.venv/Scripts/python.exe` (Windows) or `.venv/bin/python`
 Run the app:
 
 ```powershell
-.venv\Scripts\python.exe ConnectEd/main.py
+.venv\Scripts\connected.exe
 ```
+
+The editable install puts `connected` there. `python -m ConnectEd.main` does the same.
 
 ## Cursor / VS Code
 

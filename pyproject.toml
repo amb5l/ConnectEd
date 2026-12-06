@@ -27,6 +27,8 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
     "Topic :: Software Development :: User Interfaces",
@@ -37,6 +39,7 @@ classifiers = [
 ]
 
 [project.scripts]
+connected     = "ConnectEd.main:main"
 connected-mcp = "ConnectEd.ai.mcp.shim:main"
 
 [project.optional-dependencies]
@@ -80,8 +83,22 @@ module = [
 ]
 ignore_errors = true
 
+# Only the application is packaged, not tests, tools, scripts or examples.
+# Some of its folders have no __init__.py, so namespaces are included.
+[tool.setuptools.packages.find]
+include    = ["ConnectEd*"]
+namespaces = true
+
+# Everything the app reads at run time that is not Python.
+# tests/unit/test_packaging.py checks that nothing is left out.
 [tool.setuptools.package-data]
 "ConnectEd.core" = ["settings.yaml", "themes/*.yaml"]
+"ConnectEd.ai"   = ["prompt.md"]
+"ConnectEd"      = [
+    "resources/icons/*",
+    "resources/fonts/liberation/*",  # the fonts and their licence
+    "lib/primitives/*.lib",
+]
 
 [tool.ruff]
 # Target Python 3.11+

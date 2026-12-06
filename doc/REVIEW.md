@@ -18,7 +18,7 @@ ConnectEd is a PyQt6 schematic editor for HDL designers. It has about 45k lines 
 > 1. Reword the README, or build the HDL features it promises (§6).
 > 2. ~~Cap the log file (§2).~~ Done.
 > 3. The open items in §3: #2, #16 and the rest of #29. Placing a symbol instance from the UI also appears to be missing.
-> 4. Packaging (§8): the wheel has no icons, fonts or primitives, and the app has no entry point.
+> 4. ~~Packaging (§8).~~ Done.
 > 5. ~~The small faults and the dead code in §7.~~ Done. `tools/cruft.py` lists 25 more unused names to go through.
 > 6. The mypy backlog (§1).
 
@@ -112,7 +112,7 @@ The table and the pytest findings below are as found on 2026-12-01.
 > - **Log file: done.** The log is now in the per-user data directory (on Windows `%LOCALAPPDATA%\ConnectEd\ConnectEd.log`), capped at 1 MB with three older files kept. It records INFO and above, or DEBUG with `--dev`. `main()` starts it, so importing the app writes no file. The old 162 MB file in the repo root is no longer written to and can be deleted.
 > - **Scratch files: done.** `tests/scratch_xor_move.py` is no longer tracked. The ignored `scratch_*.log` files are still there.
 > - **`hdl/export/`: open.** Still empty and untracked.
-> - **Python versions: partly done.** CI now runs 3.11 and 3.14. The `pyproject` classifiers still list only 3.11 and 3.12.
+> - **Python versions: done.** CI runs 3.11 and 3.14, and the `pyproject` classifiers list 3.11 to 3.14.
 > - **`TODO.md`: open.** It is still a handful of lines, some marked DONE. The source has 37 TODO/FIXME comments.
 
 - **`ConnectEd.log` is 160 MB** in the repo root. [core/log.py:52](../ConnectEd/core/log.py#L52) creates an append-mode `FileHandler` at DEBUG level when the module is imported. The path is relative to the current directory and the file is never rotated or capped. Use a `RotatingFileHandler` in a per-user location (`QStandardPaths.AppDataLocation`), and default to INFO. This also matters for security: see §5, item 4.
@@ -350,10 +350,10 @@ Duplication:
 
 ## 8. Packaging
 
-> **Status (2026-12-06): half done.**
-> - **Wheel: open.** `package-data` is unchanged and there is still no `MANIFEST.in`. `ai/prompt.md` went with the chat; the icons, fonts and primitives are still left out.
-> - **Entry point: open.** `[project.scripts]` now exists, but its one entry is `connected-mcp`, the MCP shim. The app itself still has none.
-> - **Dependency lists: open.** `pyproject.toml` still uses floors and `requirements.txt` still pins exact versions.
+> **Status (2026-12-06): done.** A wheel was built, installed into a clean environment and started from outside the repository: the window opened with its icon and fonts.
+> - **Wheel: done.** `package-data` now takes in the icons, the fonts with their licence, the primitives library and `ai/prompt.md` (which the MCP server reads; an earlier note here wrongly said it had gone with the chat). Only developer notes and the ANTLR grammars are left out. Packages are found under `ConnectEd` only, so tests and tools are not packaged. `tests/unit/test_packaging.py` fails if a data file is added and not packaged.
+> - **Entry point: done.** `connected` starts the app.
+> - **Dependency lists: done.** `pyproject.toml` is the source of truth. `requirements.txt` holds the versions the app is developed against, and a test checks that it lists the same packages, each at or above its floor. `requirements-dev.txt` no longer repeats the development tools: it installs the `dev` extra. The clean install picked up newer releases (PyQt6 6.12.1, networkx 3.7) and the app started with them; the suite was not run against them.
 > - **AI SDKs: done.** `openai` and `anthropic` are gone from both lists. `mcp` is an optional extra (`pip install ConnectEd[mcp]`).
 
 - **The wheel is incomplete.** `[tool.setuptools.package-data]` lists only `settings.yaml` and `themes/*.yaml`, and there is no `MANIFEST.in`. An installed copy has no `ai/prompt.md`, `resources/icons`, `resources/fonts` or `lib/primitives`.
