@@ -1,12 +1,26 @@
 # ConnectEd repository review
 
-Review date: 2026-12-01. Branch `dev` at `c4d110d1`.
+Review date: 2026-12-01. Branch `dev` at `c4d110d1`. Brought up to date on 2026-12-06 at `f31e2a3e`.
 
-**Method:** I read the code by hand, ran ruff, mypy, `tools/coding_style.py` and pytest, and spot-checked the high-severity findings against the source. Line numbers are as of this commit. "Probable" means I traced the issue but did not reproduce it.
+**Method:** I read the code by hand, ran ruff, mypy, `tools/coding_style.py` and pytest, and spot-checked the high-severity findings against the source. Line numbers in the findings are as of the review commit. Each section has a status note that says what has changed since; where a finding and its status note disagree, the status note is right. "Probable" means I traced the issue but did not reproduce it.
 
 ## Summary
 
 ConnectEd is a PyQt6 schematic editor for HDL designers. It has about 45k lines of handwritten Python plus about 30k lines of ANTLR-generated VHDL parser.
+
+> **Status (2026-12-06).** The three problems below are as found on 2026-12-01. Where they stand now:
+> - **The test suite runs.** 339 tests pass, ruff and the style checker are clean, and a CI workflow runs all three (§1).
+> - **The broken features are fixed.** Of the 30 bugs in §3, 27 are fixed. #29 is partly fixed: New, Duplicate and Delete symbol are not implemented. #2 and #16 are open: both are the Properties dialog's Grid/List switch and tab order, which is feature work more than a fix.
+> - **Data safety (§4) and the AI tool layer (§5.1) are done.** The in-app chat is gone (§5.2).
+> - **The README still promises more than the code delivers** (§6). Nothing there has changed.
+>
+> What is left, roughly in order of value:
+> 1. Reword the README, or build the HDL features it promises (§6).
+> 2. Cap the log file (§2). It is 162 MB and still growing.
+> 3. The open items in §3: #2, #16 and the rest of #29. Placing a symbol instance from the UI also appears to be missing.
+> 4. Packaging (§8): the wheel has no icons, fonts or primitives, and the app has no entry point.
+> 5. The small faults in §7: the status text, Cancel, the MDI actions, the dead code.
+> 6. The mypy backlog (§1).
 
 **Strengths:**
 - The diagram core is well layered. Scene API calls take `undoable=` and go through `QUndoCommand`s. A networkx `Netlist` tracks connectivity. Interactions preview changes on a private undo stack, roll back, and then replay as real commands.
@@ -24,6 +38,8 @@ Suggested order of work:
 4. Fix the AI tool layer (§5.1). This is Phase 0 of [AI_MCP.md](AI_MCP.md). Fix the provider and chat bugs (§5.2) only enough to keep the chat usable until it is retired.
 5. Delete the dead code.
 
+Steps 1 to 4 are done. Step 5 is not: see §7.
+
 ---
 
 ## 1. Tooling status
@@ -37,6 +53,20 @@ Suggested order of work:
 > - **Session app:** a single `ConnectEdApp` is created per test session.
 >
 > See [tests/README.md](../tests/README.md).
+
+> **Status (2026-12-06).** The default suite is now 339 tests, all passing, with 3 `slow` tests deselected. The checks today:
+>
+> | Check | Result |
+> |---|---|
+> | `tools/coding_style.py` | Clean |
+> | `ruff check` | Clean |
+> | `mypy ConnectEd` | 180 errors in 69 files. Not in CI. |
+> | `pytest` | 339 passed, 3 deselected |
+> | CI | `.github/workflows/tests.yml`: style checker, ruff and pytest on Python 3.11 and 3.14 |
+>
+> The one recommendation not taken up is the last: mypy is still strict and still has a backlog nobody reads. Either fix it down to zero and add it to CI, or relax the config until it is clean and tighten it module by module.
+
+The table and the pytest findings below are as found on 2026-12-01.
 
 | Check | Result |
 |---|---|
@@ -77,6 +107,13 @@ Suggested order of work:
 ---
 
 ## 2. Repository hygiene
+
+> **Status (2026-12-06): mostly open.**
+> - **Log file: open.** `ConnectEd.log` is now 162 MB. [core/log.py:52](../ConnectEd/core/log.py#L52) is unchanged: a `FileHandler` at DEBUG, in the current directory, never rotated.
+> - **Scratch files: done.** `tests/scratch_xor_move.py` is no longer tracked. The ignored `scratch_*.log` files are still there.
+> - **`hdl/export/`: open.** Still empty and untracked.
+> - **Python versions: partly done.** CI now runs 3.11 and 3.14. The `pyproject` classifiers still list only 3.11 and 3.12.
+> - **`TODO.md`: open.** It is still a handful of lines, some marked DONE. The source has 37 TODO/FIXME comments.
 
 - **`ConnectEd.log` is 160 MB** in the repo root. [core/log.py:52](../ConnectEd/core/log.py#L52) creates an append-mode `FileHandler` at DEBUG level when the module is imported. The path is relative to the current directory and the file is never rotated or capped. Use a `RotatingFileHandler` in a per-user location (`QStandardPaths.AppDataLocation`), and default to INFO. This also matters for security: see §5, item 4.
 - Scratch files are committed or left in `tests/`:
@@ -191,10 +228,16 @@ The tool design is sound and carries over unchanged:
 - The tools can only edit the diagram. There is no file, shell or eval access.
 - Typed JSON-Schema arguments are registered through `@aitool`.
 - `AiDriver.call` is the single place every tool call goes through.
-- A single edit lock serialises writes.
+- Calls are serialised on the GUI thread. (The edit lock that did this went with the chat.)
 - References are opaque (`RefRegistry`).
 
 ### 5.1 Tool layer: keep and fix (AI_MCP.md Phase 0)
+
+> **Status (2026-12-06): done.** All four items are fixed. The findings are kept below for the record.
+> 1. **Exceptions:** `AiDriver.call` ([ai/driver.py](../ConnectEd/ai/driver.py)) catches anything a tool raises and returns a tool error, so the model can recover. A tool name that does not exist returns a tool error instead of raising. `parseToolArgs` rejects unknown, missing and wrongly typed arguments.
+> 2. **Atomic writes:** each write tool call runs in an undo macro, so it is one undo step, and it is rolled back if it fails.
+> 3. **Confirmation:** the setting is now `mcp/confirm_destructive` (migrated from `ai/confirm_destructive`), and `confirmDestructive` in [ai/tools/utils.py](../ConnectEd/ai/tools/utils.py) reads it.
+> 4. **Edit lock:** gone.
 
 1. **An exception in a tool can abort the app.** No `sys.excepthook` is installed, and PyQt6 aborts on an exception that escapes a slot. Today the chat slot `_onWorkerTurnFinished` reaches `driver.call` without a `try`. The MCP bridge slot would have the same exposure. Two ways a model can trigger this:
    - `callTool` raises `ValueError` for a tool name the model made up ([tools/utils.py:158](../ConnectEd/ai/tools/utils.py#L158)).
@@ -215,6 +258,8 @@ The tool design is sound and carries over unchanged:
 
 ## 6. HDL support versus the README
 
+> **Status (2026-12-06): open.** The README still makes all three claims, and the code still has none of the three. One detail has changed: the parser's own error listener is now replaced (`vhdl_model.py:421`), so syntax errors are collected. The lexer's is not, so the lexer finding stands. `vhdl_model.py` is also imported by `vhdl_visitor.py`, but still by nothing in the application. The encoding and `getEntity` findings are unchanged (`vhdl_model.py:436` and `:354`).
+
 The [README](../README.md) says diagrams may be exported to HDL, blocks may be created by parsing existing VHDL or Verilog, and both languages are supported. What the code has:
 
 - **Verilog:** no parser and no exporter.
@@ -230,6 +275,8 @@ Either reword the README to state the current scope, or treat these as the next 
 
 ## 7. Architecture and maintainability
 
+> **Status (2026-12-06): open.** None of this section has been worked on, apart from the spreadsheet window. I rechecked the findings that name a line; each subsection says what I found. The structural findings (the mixin switchboard, the duplication) I did not recheck one by one.
+
 ### Graphics items
 
 Items are built from about 18 mixins. `ItemMixin.initItem` calls each mixin's init from a central list of `isinstance` checks, in a fixed order.
@@ -244,11 +291,15 @@ Items are built from about 18 mixins. `ItemMixin.initItem` calls each mixin's in
 
 **Recommendation:** add new mixins only after replacing the switchboard with cooperative `super().__init__`.
 
+> **Status (2026-12-06): unchanged.** The direct `qtItemClass(self).X` calls are still there (`mixin/change.py:46`, `mixin/paint.py:21`, `mixin/select.py:73`, `port_pin.py:98`), and so are the writes to `__dict__["paint"]` (`base_text.py:960`, `:962`, `:1092`).
+
 ### Qt lifetime and signals
 
 - `mdi_area.onSubWindowsChanged` creates a new `Action` for every subwindow on every change and never deletes the old ones. They pile up, and their lambdas keep references to subwindows that may already be destroyed.
 - `grip.py:66`, `mixin/settings.py:15` and `segment.py:262` connect plain `QGraphicsItem`s to the global `settings().changed` and never disconnect. Every grip adds one connection.
 - `properties.value(slot=...)` adds `{var}` subscriptions and never removes stale ones.
+
+> **Status (2026-12-06): unchanged.** `onSubWindowsChanged` still creates an `Action(window())` per subwindow on every change. The three `settings().changed` connections are still there, with no disconnect (`segment.py` is now line 263). The `{var}` subscriptions were not rechecked.
 
 ### View state machine
 
@@ -257,14 +308,20 @@ Items are built from about 18 mixins. `ItemMixin.initItem` calls each mixin's in
 - States capture `view.scene()` when they are built, so swapping the scene would leave them pointing at the old scene.
 - `MoveInteraction.__init__` changes the live netlist before it calls `super().__init__`.
 
+> **Status (2026-12-06): unchanged.** The first two are now at different lines:
+> - **Cancel:** `Interaction.cancel` ([interaction/__init__.py:73](../ConnectEd/widgets/graphics/views/diagram/interaction/__init__.py#L73)) calls `_cancel()` and marks the interaction done. It does not return the view to idle.
+> - **Status text:** [state/base.py:70](../ConnectEd/widgets/graphics/views/diagram/state/base.py#L70) still throws away the result of `status.replace("{Diagram}", ...)`. The next line then shows `state.STATUS`, the raw template, so the `{Item}` replacement above it is lost too. The status bar shows the placeholders.
+
 ### Oversized modules and duplication
 
 | Module | Lines | Suggested split |
 |---|---|---|
-| `items/base_text.py` | 1144 | Separate the renderers, menus and state dataclasses. `originMenu` is nine copy-pasted blocks. |
-| `interaction/move.py` | 812 | Move the jog-lane layout in `_updateJogs` into its own module. |
-| `scenes/diagram/netlist.py` | 721 | `_resolveSubnet` alone is about 150 lines. |
+| `items/base_text.py` | 1169 | Separate the renderers, menus and state dataclasses. `originMenu` is nine copy-pasted blocks. |
+| `interaction/move.py` | 815 | Move the jog-lane layout in `_updateJogs` into its own module. |
+| `scenes/diagram/netlist.py` | 736 | `_resolveSubnet` alone is about 150 lines. |
 | `scenes/diagram/resources.py` | 627 | |
+
+Line counts are as of 2026-12-06. Nothing has been split. `base_text.py` did lose one duplication: the Auto Width/Height menu entries, which were in three places, are now `autoSizeActions` (§3 #12).
 
 Duplication:
 - `AddRemoveItemsMixin` (interactions) and `CmdAddRemoveMixin` (commands) are near copies.
@@ -275,16 +332,24 @@ Duplication:
 
 - `CmdSplitNet`: no `undo`, and unused.
 - The `id()`/`mergeWith` overrides in `CmdBase` do nothing useful.
-- `scene.editPaste`.
+- `scene.editPaste`. Probable: the view's Paste calls the view's own `editPaste`, and I found no caller of the scene's.
 - `SpreadsheetSubWindow`. **Deleted** (§3 #13).
 - `hdl_model.py`.
 - CLI flags `--exec` and `--version` are defined but never acted on. As a side effect, `-x` breaks pytest (§1).
 
 `tools/cruft.py` already exists. Running it in CI would keep this list short.
 
+> **Status (2026-12-06): one of six done.** The spreadsheet window is deleted. The other five are still there: `CmdSplitNet` (`cmd/conn.py:411`), the `CmdBase` overrides (`cmd/__init__.py:29`, `:34`), `scene.editPaste` (`api/edit.py:231`), `hdl_model.py`, and the two flags. The flags no longer break pytest, because arguments are now parsed in `main()`. `tools/cruft.py` is not in CI.
+
 ---
 
 ## 8. Packaging
+
+> **Status (2026-12-06): half done.**
+> - **Wheel: open.** `package-data` is unchanged and there is still no `MANIFEST.in`. `ai/prompt.md` went with the chat; the icons, fonts and primitives are still left out.
+> - **Entry point: open.** `[project.scripts]` now exists, but its one entry is `connected-mcp`, the MCP shim. The app itself still has none.
+> - **Dependency lists: open.** `pyproject.toml` still uses floors and `requirements.txt` still pins exact versions.
+> - **AI SDKs: done.** `openai` and `anthropic` are gone from both lists. `mcp` is an optional extra (`pip install ConnectEd[mcp]`).
 
 - **The wheel is incomplete.** `[tool.setuptools.package-data]` lists only `settings.yaml` and `themes/*.yaml`, and there is no `MANIFEST.in`. An installed copy has no `ai/prompt.md`, `resources/icons`, `resources/fonts` or `lib/primitives`.
 - **There is no entry point.** `pyproject.toml` has no `[project.scripts]`, so the app has to be started with `python ConnectEd/main.py`.
@@ -294,6 +359,21 @@ Duplication:
 ---
 
 ## 9. Test coverage gaps
+
+> **Status (2026-12-06).** Against the list below:
+> - **Closed:**
+>   - The AI tool layer, including malformed arguments and unknown tool names (`tests/unit/ai/`), and the real app driven through the MCP server (`tests/integration/test_mcp_app.py`).
+>   - Save and load, including truncated and invalid files (`test_doc_files.py`).
+>   - Bus ranges (`test_netlist_bus_ranges.py`).
+>   - The context-menu actions that were broken: Select All, Rotate, Properties.
+>   - The symbol library document and the symbol editor (`test_symbol_library_doc.py`, `test_symbol_editing.py`).
+> - **Partly closed:**
+>   - Undo and redo. Each bug fixed in §3 and §4 has an undo test, but nothing goes through every `Cmd*` class in turn.
+>   - The Properties dialog. Two tests check that it opens for a diagram and for an item. Nothing edits a value through it.
+>   - The `domains/` documents. The design document has no tests, and the FSM document type is only tested as unsupported.
+> - **Open:**
+>   - `Settings` load and save across a schema change.
+>   - The smoke test of every menu action. The GUI test checks that the menus have the right entries, and triggers a few of them. It does not trigger them all.
 
 These exist even after the suite runs again:
 - The AI tool layer as an external caller would use it: called from a worker thread through the GUI bridge, one undo step per call, rollback on failure. AI_MCP.md lists these tests. The Anthropic, xAI and Ollama providers are untested too, but they are due for removal. Don't add tests for them.
