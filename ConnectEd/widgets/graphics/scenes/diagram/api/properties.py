@@ -19,6 +19,7 @@ from ....properties import PropertyState, \
                            PropertyAndLabelsEdit
 
 from ....items.label import LabelState, LabelChange, LabelAdd, LabelDelete
+from ....items.node  import fixedNodes
 
 from ..cmd  import cmdExec
 from ..host import asDiagramScene
@@ -27,8 +28,6 @@ from ..cmd.edit.properties import (
     CmdAddProperty, CmdEditProperty, CmdDelProperty,
     CmdAddLabel, CmdEditLabel, CmdDelLabel
 )
-
-from .edit import _fixedNodes
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -60,7 +59,7 @@ def _wiredNodesMovedBy(
     """
     if not isinstance(owner, QGraphicsItem) or cmd.isObsolete():
         return []
-    wired = [node for node in _fixedNodes(owner) if node.segments()]
+    wired = [node for node in fixedNodes(owner) if node.segments()]
     if not wired:
         return []
     before : dict[FixedNodeItem, QPointF] = {

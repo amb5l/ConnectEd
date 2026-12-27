@@ -179,6 +179,15 @@ class FixedNodeItem(NodeItem):
             parent.setSelected(selected)
 
 
+@checked
+def fixedNodes(item : QGraphicsItem) -> list[FixedNodeItem]:
+    """The item's connection nodes: itself, or any of its descendants."""
+    nodes : list[FixedNodeItem] = [item] if isinstance(item, FixedNodeItem) else []
+    for child in item.childItems():
+        nodes.extend(fixedNodes(child))
+    return nodes
+
+
 class TapMajorNodeItem(FixedNodeItem):
     @override
     @classmethod

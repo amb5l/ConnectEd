@@ -23,7 +23,7 @@ from ....items.symbol_pin import SymbolPinItem
 from ....items.block      import BlockItem
 from ....items.label      import LabelItem
 from ....items.segment    import SegmentItem
-from ....items.node       import FixedNodeItem, FreeNodeItem
+from ....items.node       import FreeNodeItem, fixedNodes
 from ....items.mixin      import ItemMixin
 
 from ....items.mixin.move      import ItemMoveMixin
@@ -40,14 +40,6 @@ from ..cmd.edit.origin     import CmdEditOrigin
 from ..cmd.edit.polyline   import CmdEditPolylineClosed, CmdEditPolySeg
 from ..cmd.edit.text       import CmdEditText
 from ..cmd.edit.appearance import CmdEditAppearance
-
-
-def _fixedNodes(item : QGraphicsItem) -> list[FixedNodeItem]:
-    """The item's connection nodes: itself, or any of its descendants."""
-    nodes : list[FixedNodeItem] = [item] if isinstance(item, FixedNodeItem) else []
-    for child in item.childItems():
-        nodes.extend(_fixedNodes(child))
-    return nodes
 
 
 class DiagramSceneApiEditMixin:
@@ -158,7 +150,7 @@ class DiagramSceneApiEditMixin:
             # is left where it is, detached, as Move leaves it. A pin at the
             # origin (a port's) stays put, and so does its wire.
             moving = [
-                node for item in others for node in _fixedNodes(item)
+                node for item in others for node in fixedNodes(item)
                 if node.scenePos() != item.mapToScene(item.transformOriginPoint())
             ]
             with maybeUndoMacro(host.undo_stack, "editRotate", undoable):
@@ -182,7 +174,7 @@ class DiagramSceneApiEditMixin:
             if segments:
                 host.editDelete(segments, undoable=undoable)
             for item in others:
-                for node in _fixedNodes(item):
+                for node in fixedNodes(item):
                     host.detachFixedNode(node, undoable)
             if others:
                 cmdExec(host, cmd_cls(host, others, pos), undoable)
@@ -272,7 +264,7 @@ class DiagramSceneApiEditMixin:
                     items.remove(item)
             # A wire that stays behind ends on a free node where the pin was.
             for item in items:
-                for node in _fixedNodes(item):
+                for node in fixedNodes(item):
                     host.detachFixedNode(node, undoable)
             # delete remaining items
             if items:

@@ -11,6 +11,7 @@ from ......core.undo  import maybeUndoMacro
 from ....items.polyline  import PolylineItem, PolyVtxItem
 from ....items.block     import BlockItem
 from ....items.block_pin import BlockPinItem
+from ....items.node      import fixedNodes
 from ....items.segment   import SegmentPastePreviewItem
 
 from ..cmd  import cmdExec, CmdAdd
@@ -27,10 +28,19 @@ class DiagramSceneApiAddMixin:
         items    : QGraphicsItem | list[QGraphicsItem],
         undoable : bool = False
     ) -> None:
-        """Add an item to the scene."""
+        """Add items to the scene. Their pins connect to any wires they are on.
+        When undoable, this is one undo step."""
         host = asDiagramScene(self)
+        if not isinstance(items, list):
+            items = [items]
         cmd = CmdAdd(host, items)
-        cmdExec(host, cmd, undoable)
+        nodes = [node for item in items for node in fixedNodes(item)]
+        if not nodes:
+            cmdExec(host, cmd, undoable)
+            return
+        with maybeUndoMacro(host.undo_stack, cmd.text(), undoable):
+            cmdExec(host, cmd, undoable)
+            host.connectFixedNodes(nodes, undoable)
 
     @checked
     def addPasted(
@@ -75,8 +85,11 @@ class DiagramSceneApiAddMixin:
         pin      : BlockPinItem,
         undoable : bool = False
     ) -> BlockPinItem:
-        """Add a block pin to the scene."""
+        """Add a pin to a block, and connect it to any wire it is on. When
+        undoable, this is one undo step."""
         host = asDiagramScene(self)
         cmd = CmdAddBlockPin(parent, pin)
-        cmdExec(host, cmd, undoable)
+        with maybeUndoMacro(host.undo_stack, cmd.text(), undoable):
+            cmdExec(host, cmd, undoable)
+            host.connectFixedNode(cmd.pin().node(), undoable)
         return cmd.pin()
