@@ -1,5 +1,5 @@
 """Editing a symbol from inside a diagram: commit, discard and save
-(review December #31)."""
+(review December #31), and the symbol editor's menus (#53)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ from ConnectEd.app          import ConnectEdApp
 from ConnectEd.core.session import releaseUndoStacks
 from ConnectEd.core.types   import Edge, EdgeLoc
 
+from ConnectEd.widgets.menu   import PlaceMenu
+from ConnectEd.widgets.window import menu_bar
+
 from ConnectEd.domains.hdl.schematic import diagram_doc
 
 from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
@@ -26,6 +29,7 @@ from ConnectEd.widgets.graphics.items.symbol     import SymbolDefinitionItem, \
                                                         SymbolInstanceItem
 from ConnectEd.widgets.graphics.items.symbol_pin import SymbolPinItem
 from ConnectEd.widgets.graphics.scenes.symbol    import SymbolScene
+from ConnectEd.widgets.graphics.views.symbol     import SymbolSubWindow, SymbolView
 
 
 class _Dialog:
@@ -154,3 +158,37 @@ def test_an_unopened_symbol_is_not_shown_as_modified(editor : _Editor) -> None:
     editor.scene.undo_stack.undo()
     del editor.doc._scenes[editor.symbol]
     assert editor.doc.navDisplayLabel(editor.symbol) == "and2"
+
+
+def test_a_pin_has_a_context_menu_in_the_symbol_editor(
+    editor      : _Editor,
+    monkeypatch : pytest.MonkeyPatch,
+) -> None:
+    status_bar = SimpleNamespace(status=SimpleNamespace(setText=lambda _text: None))
+    monkeypatch.setattr(
+        "ConnectEd.widgets.graphics.views.diagram.state.base.window",
+        lambda: SimpleNamespace(statusBar=lambda: status_bar),
+    )
+    view = SymbolView(editor.scene)
+    [pin] = [i for i in editor.scene.items() if isinstance(i, SymbolPinItem)]
+    assert [a.text() for a in pin.ctxMenuItems(view, QPointF())] == ["Dot", "Clock"]
+    view.setScene(None)
+
+
+def test_the_symbol_editor_has_its_own_place_menu(
+    editor      : _Editor,
+    monkeypatch : pytest.MonkeyPatch,
+) -> None:
+    """A symbol window is a kind of diagram window, which was tested first."""
+    subwindow = SymbolSubWindow()
+    area = SimpleNamespace(activeSubWindow=lambda: subwindow)
+    monkeypatch.setattr(
+        menu_bar, "window", lambda: SimpleNamespace(mdiArea=lambda: area)
+    )
+    from PyQt6.QtGui import QAction
+    names = ("SymbolPin", "Line", "Rectangle", "Ellipse", "Polyline", "Text")
+    menu  = PlaceMenu("&Place")
+    actions = {f"place{name}" : QAction(name) for name in names}
+    bar   = SimpleNamespace(place_menu=menu, _actions=SimpleNamespace(**actions))
+    menu_bar.MenuBar.updatePlaceMenu(bar)  # type: ignore[arg-type]
+    assert list(menu.getActions()) == list(names)

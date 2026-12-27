@@ -21,7 +21,6 @@ from .mixin.edge_loc import ItemEdgeLocChildMixin
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..views.diagram import DiagramView
-    from ..views.symbol  import SymbolView
 
 
 class SymbolPinArrowItem(PortPinArrowItem):
@@ -75,6 +74,7 @@ class SymbolPinItem(ItemEdgeLocChildMixin, PortPinPathItem):
         view : DiagramView,
         spos : QPointF
     ) -> list[QAction | QMenu]:
+        from ..views.symbol import SymbolView
         if isinstance(view, SymbolView):
             return [
                 view.action(

@@ -11,15 +11,14 @@ from ....core.check  import checked
 from ...splash import progress
 from ...menu   import Menu, PlaceMenu
 
-from ...graphics.views.diagram import DiagramSubWindow
+from ...graphics.views.diagram import DiagramSubWindow, DiagramView
 
 from .actions import Actions
 from .slots   import Slots
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from ...graphics.views.diagram import DiagramView
-    from ..                        import Window
+    from .. import Window
 
 
 class MenuBar(QMenuBar):
@@ -182,7 +181,8 @@ class MenuBar(QMenuBar):
             return  # no change
         self.place_menu.clear()
         a = self._actions
-        if isinstance(subwindow, DiagramSubWindow):
+        if isinstance(subwindow, DiagramSubWindow) \
+        and not isinstance(subwindow, SymbolSubWindow):
             # Diagram window - show diagram-appropriate actions
             self.place_menu.addAction(a.placePort)
             self.place_menu.addAction(a.placeGate)
