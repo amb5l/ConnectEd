@@ -18,7 +18,7 @@ from ..scenes            import withScene
 
 from .role  import FunctionalItem
 from .mixin import ItemMixin
-from .node  import NodeItem
+from .node  import NodeItem, FixedNodeItem, samePos
 
 from .mixin.presentation import ItemPresentationMixin
 from .mixin.select       import ItemSelectMixin
@@ -45,7 +45,11 @@ class SegmentItem(
     ItemMenuMixin,
     QGraphicsLineItem
 ):
-    """Runs between two NodeItem instances."""
+    """Runs between two NodeItem instances.
+
+    One with no length is a link: it connects two pins that are on each other.
+    It is hidden, so it cannot be selected, and lasts only while they touch.
+    """
     # class attributes
     Z = Z_SEGMENT
 
@@ -83,6 +87,13 @@ class SegmentItem(
         self._line.setP2(p2 - p1)
         self.setLine(self._line)
         self._ortho = self._line.dx() == 0 or self._line.dy() == 0
+        self.setVisible(not self.isLink())
+
+    def isLink(self : Self) -> bool:
+        """Whether this connects two pins that are on each other."""
+        return isinstance(self._node1, FixedNodeItem) \
+            and isinstance(self._node2, FixedNodeItem) \
+            and samePos(self._node1, self._node2)
 
     def node1(self : Self) -> NodeItem | None:
         return self._node1

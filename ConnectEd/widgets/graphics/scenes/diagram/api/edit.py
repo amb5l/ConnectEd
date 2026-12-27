@@ -51,14 +51,17 @@ class DiagramSceneApiEditMixin:
         undoable : bool
     ) -> None:
         """Run a command that moves items, then connect their pins to any
-        wires they are now on. When undoable, this is one undo step."""
+        wires and pins they are now on, and no longer to pins they have left.
+        When undoable, this is one undo step."""
         host = asDiagramScene(self)
         nodes = [node for item in items for node in fixedNodes(item)]
         if not nodes:
             cmdExec(host, cmd, undoable)
             return
+        links = host.links(nodes)
         with maybeUndoMacro(host.undo_stack, cmd.text(), undoable):
             cmdExec(host, cmd, undoable)
+            host.removeBrokenLinks(links, undoable)
             host.connectFixedNodes(nodes, undoable)
 
     @checked
@@ -88,7 +91,8 @@ class DiagramSceneApiEditMixin:
         slide    : bool = False,
         undoable : bool = False
     ) -> None:
-        """Move items by an offset. Pins that land on a wire connect to it."""
+        """Move items by an offset. Pins that land on a wire or another pin
+        connect to it."""
         host = asDiagramScene(self)
         if not isinstance(items, list):
             items = [items]

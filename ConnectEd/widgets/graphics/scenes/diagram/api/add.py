@@ -28,8 +28,8 @@ class DiagramSceneApiAddMixin:
         items    : QGraphicsItem | list[QGraphicsItem],
         undoable : bool = False
     ) -> None:
-        """Add items to the scene. Their pins connect to any wires they are on.
-        When undoable, this is one undo step."""
+        """Add items to the scene. Their pins connect to any wires and pins they
+        are on. When undoable, this is one undo step."""
         host = asDiagramScene(self)
         if not isinstance(items, list):
             items = [items]
@@ -85,8 +85,8 @@ class DiagramSceneApiAddMixin:
         pin      : BlockPinItem,
         undoable : bool = False
     ) -> BlockPinItem:
-        """Add a pin to a block, and connect it to any wire it is on. When
-        undoable, this is one undo step."""
+        """Add a pin to a block, and connect it to any wire or pin it is
+        on. When undoable, this is one undo step."""
         host = asDiagramScene(self)
         cmd = CmdAddBlockPin(parent, pin)
         with maybeUndoMacro(host.undo_stack, cmd.text(), undoable):

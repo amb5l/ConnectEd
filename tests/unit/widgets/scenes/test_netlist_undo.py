@@ -142,16 +142,15 @@ def _edit(scene : DiagramScene, rng : random.Random, edits : list[str]) -> str:
         (item for item in scene.items() if isinstance(item, PortItem)),
         key=lambda port : (_at(port.node()), id(port))
     )
-    free = [
-        p for p in (point() for _ in range(20))
-        if p not in [port.node().scenePos() for port in ports]
-    ][0]  # two pins on each other do not connect yet (#42)
-    wires = sorted(scene.netlist.segments(), key=lambda w : (_at(w.node1()), _at(w.node2())))
+    pos   = point()  # often on another port, which it then connects to
+    links = scene.links([port.node() for port in ports])
+    wires = [wire for wire in scene.netlist.segments() if wire not in links]
+    wires.sort(key=lambda w : (_at(w.node1()), _at(w.node2())))
     match rng.choice(edits):
         case "port":
             name, direction = rng.choice(NAMES), rng.choice(DIRS)
-            _port(scene, free.x(), free.y(), name, direction)
-            return f"port {name} {direction} at {free}"
+            _port(scene, pos.x(), pos.y(), name, direction)
+            return f"port {name} {direction} at {pos}"
         case "rename" if ports:
             port = rng.choice(ports)
             name, direction = rng.choice(NAMES), rng.choice(DIRS)
@@ -159,8 +158,8 @@ def _edit(scene : DiagramScene, rng : random.Random, edits : list[str]) -> str:
             return f"rename {port.scenePos()} to {name} {direction}"
         case "move" if ports:
             port = rng.choice(ports)
-            text = f"move {port.scenePos()} to {free}"
-            scene.editMove([port], free - port.node().scenePos(), undoable=True)
+            text = f"move {port.scenePos()} to {pos}"
+            scene.editMove([port], pos - port.node().scenePos(), undoable=True)
             return text
         case "rotate" if ports:
             port = rng.choice(ports)

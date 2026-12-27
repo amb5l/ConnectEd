@@ -460,6 +460,13 @@ class MoveInteraction(
                     for seg in list(node.segments()):
                         if seg in item_set:
                             continue
+                        if seg.isLink():
+                            # a link goes unless both of its pins move
+                            if (pin := seg.otherNode(node)) and _mobile(pin):
+                                continue
+                            self._detachSegmentNode(seg, node)
+                            self._detached_segs.append((seg, node))
+                            continue
                         if seg.isOrthogonal() and self._slide:
                             self._rubber(seg, node)
                         else:
@@ -673,7 +680,7 @@ class MoveBlockPinsInteraction(
                 other = seg.otherNode(node)
                 if other in mobile:
                     continue  # both ends are moving pins; the wire follows
-                if slide and seg.isOrthogonal():
+                if slide and seg.isOrthogonal() and not seg.isLink():
                     self._rubber(seg, node)
                 else:
                     self._detachSegmentNode(seg, node)

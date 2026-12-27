@@ -166,7 +166,7 @@ def get_wires(
     wires = [
         {"ref" : registry.issue("item", item), **_wireEnds(item)}
         for item in scene.items()
-        if isinstance(item, SegmentItem)
+        if isinstance(item, SegmentItem) and not item.isLink()
     ]
     wires.sort(key=lambda wire : (wire["y1"], wire["x1"], wire["y2"], wire["x2"]))
     return toolOk(wires = wires)
@@ -295,7 +295,8 @@ def delete_properties(
 @aitool(
     description = (
         "Move items by an offset in scene coordinates. Wires attached to a "
-        "moved item follow it. A pin that lands on a wire connects to it. "
+        "moved item follow it. A pin that lands on a wire or another pin "
+        "connects to it, and one that leaves another pin is disconnected. "
         "One undo step."
     ),
     parameters  = {
@@ -336,7 +337,8 @@ def move_items(
         "only with about: they are redrawn where the turn takes them, so "
         "include the wires between the items you turn. Wires left out stay "
         "where they are and are detached from the turned items. A pin that "
-        "lands on a wire connects to it. One undo step."
+        "lands on a wire or another pin connects to it, and one that leaves "
+        "another pin is disconnected. One undo step."
     ),
     parameters  = {
         "type"       : "object",

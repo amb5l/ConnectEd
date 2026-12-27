@@ -10,7 +10,7 @@ from PyQt6.QtGui  import QPainterPath, QPainterPathStroker
 from ......core.check import checked
 from ......core.undo  import maybeUndoMacro
 
-from ....items.node    import NodeItem, FreeNodeItem, FixedNodeItem
+from ....items.node    import NodeItem, FreeNodeItem, FixedNodeItem, samePos
 from ....items.segment import SegmentItem
 
 from ..cmd  import cmdExec
@@ -96,8 +96,22 @@ class DiagramSceneApiConnMixin:
         undoable : bool = False
     ) -> FreeNodeItem | None:
         """Detach segments from a fixed node, and connect them all to one new
-        free node, so that they stay connected to each other."""
+        free node, so that they stay connected to each other. If one is a link
+        to another pin there, it goes, and that pin takes the wires instead."""
         host = asDiagramScene(self)
+        links    = [segment for segment in segments if segment.isLink()]
+        segments = [segment for segment in segments if segment not in links]
+        partners = [link.otherNode(node) for link in links]
+        for link in links:
+            host.removeSegment(link, undoable)
+        if partners and (partner := partners[0]) is not None:
+            for segment in segments:
+                far = segment.otherNode(node)
+                if far is not None and host.netlist.hasSegment(partner, far):
+                    host.removeSegment(segment, undoable)
+                else:
+                    host.replaceSegmentNode(segment, node, partner, undoable)
+            return None
         if not segments:
             return None
         free_node = host.detachSegmentNode(segments[0], node, undoable)
@@ -117,6 +131,43 @@ class DiagramSceneApiConnMixin:
         free_node = host.detachSegmentsNode(list(node.segments()), node, undoable)
         if free_node is not None:
             host.cullRedundantNodes([free_node], undoable)
+
+    @checked
+    def links(self : Self, nodes : Sequence[FixedNodeItem]) -> list[SegmentItem]:
+        """The links between these pins and any others that they are on."""
+        found : list[SegmentItem] = []
+        for node in nodes:
+            for segment in node.segments():
+                if segment.isLink() and segment not in found:
+                    found.append(segment)
+        return found
+
+    @checked
+    def removeBrokenLinks(
+        self     : Self,
+        links    : list[SegmentItem],
+        undoable : bool = False
+    ) -> None:
+        """Remove those links whose pins no longer touch. To keep one would
+        draw a wire that may cross other pins."""
+        host = asDiagramScene(self)
+        for link in links:
+            if link.scene() is host and not link.isLink():
+                host.removeSegment(link, undoable)
+
+    @checked
+    def _linkPins(
+        self     : Self,
+        nodes    : Sequence[NodeItem],
+        undoable : bool = False
+    ) -> None:
+        """Connect pins that are all on each other."""
+        host = asDiagramScene(self)
+        pins = [node for node in nodes if isinstance(node, FixedNodeItem)]
+        for index, pin1 in enumerate(pins):
+            for pin2 in pins[index + 1:]:
+                if not host.netlist.hasSegment(pin1, pin2):
+                    cmdExec(host, CmdAddSegment(host, pin1, pin2), undoable)
 
     @checked
     def cullRedundantNodes(
@@ -180,8 +231,8 @@ class DiagramSceneApiConnMixin:
         undoable : bool = False
     ) -> None:
         """
-        Connect a fixed node to the wires it is on, e.g. after place, paste,
-        clone, move or rotate. It may already have wires of its own: one that
+        Connect a fixed node to the wires and pins it is on, e.g. after place,
+        paste, clone, move or rotate. It may already have wires of its own: one that
         this makes redundant (it has no length, or lies along the wire that
         the node is now on) is removed.
         """
@@ -200,15 +251,18 @@ class DiagramSceneApiConnMixin:
                     host.replaceSegmentNode(free_segment, free_node, node, undoable)
             if free_node.scene() is not None and free_node.degree() == 0:
                 host.removeFreeNode(free_node, undoable)
-        # add zero length segments between this and other fixed nodes if required
-        fixed_nodes = [
-            fixed_node for fixed_node in nodes
-            if isinstance(fixed_node, FixedNodeItem)
-            and fixed_node != node
+        # link to other pins here, and drop any wire that one of them also has
+        pins = [
+            other for other in nodes
+            if isinstance(other, FixedNodeItem)
+            and other is not node and samePos(other, node)
         ]
-        for fixed_node in fixed_nodes:
-            if not host.netlist.hasSegment(node, fixed_node):
-                host.addSegment(node.scenePos(), fixed_node.scenePos(), undoable)
+        self._linkPins([node, *pins], undoable)
+        for own in list(node.segments()):
+            far = own.otherNode(node)
+            if far is not None and far not in pins \
+            and any(host.netlist.hasSegment(pin, far) for pin in pins):
+                host.removeSegment(own, undoable)
         # split crossing segments
         crossing_segments = [
             item for item in items
@@ -257,6 +311,14 @@ class DiagramSceneApiConnMixin:
         undoable    : bool,
     ) -> None:
         host = asDiagramScene(self)
+        # no length: a link between pins, read from a file
+        if isinstance(p1_or_node1, QPointF) and p1_or_node1 == p2_or_node2:
+            self._linkPins([
+                item for item in host.items(p1_or_node1)
+                if isinstance(item, FixedNodeItem)
+                and (item.scenePos() - p1_or_node1).manhattanLength() < 1e-3
+            ], undoable)
+            return
         # get/create endpoint vertices/entries
         if isinstance(p1_or_node1, QPointF):
             p1 = p1_or_node1
@@ -286,13 +348,25 @@ class DiagramSceneApiConnMixin:
             item for item in host.items(stroker_path) \
                 if isinstance(item, NodeItem)
         ]
-        # sort by distance from p1
+        # sort by distance from p1. Of pins that are on each other, one that was
+        # asked for goes first.
+        nodes.sort(key=lambda v: v is not node1 and v is not node2)
         nodes.sort(key=lambda v: QLineF(p1, v.scenePos()).length())
+        # gather the nodes that are on each other
+        stacks : list[list[NodeItem]] = []
+        for node in nodes:
+            stack = next((s for s in stacks if samePos(s[0], node)), None)
+            if stack is None:
+                stacks.append([node])
+            else:
+                stack.append(node)
+        for stack in stacks:
+            self._linkPins(stack, undoable)
         # add segments between all consecutive pairs of vertices
-        for node1, node2 in zip(nodes[:-1], nodes[1:], strict=True):
-            if host.netlist.hasSegment(node1, node2):
+        for stack1, stack2 in zip(stacks[:-1], stacks[1:], strict=True):
+            if any(host.netlist.hasSegment(a, b) for a in stack1 for b in stack2):
                 continue
-            cmdExec(host, CmdAddSegment(host, node1, node2), undoable)
+            cmdExec(host, CmdAddSegment(host, stack1[0], stack2[0]), undoable)
         # cull redundant nodes (free, childless, degree 2, colinear neighbours).
         # Sweeping post-add catches both endpoints and any intermediate vertex
         # picked up by the stroker hit-test.

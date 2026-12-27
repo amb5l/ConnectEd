@@ -11,6 +11,7 @@ from ....widgets.graphics.items.symbol import SymbolDefinitionItem, \
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
+    from ....widgets.graphics.items.segment import SegmentItem
     from ....widgets.graphics.scenes.symbol import SymbolScene
 
 
@@ -107,15 +108,21 @@ class SymbolsMixin:
         """
         if not isinstance(self, QGraphicsScene):
             return
-        detach = getattr(self, "detachSegmentsNode", None)
+        from ....widgets.graphics.items.node     import fixedNodes
+        from ....widgets.graphics.scenes.diagram import DiagramScene
+        host = self if isinstance(self, DiagramScene) else None
         for item in self.items():
             if not isinstance(item, SymbolInstanceItem) \
             or not (item.definition() is symbol or item.name() == symbol.name()):
                 continue
-            if detach is not None:
+            links : list[SegmentItem] = []
+            if host is not None:
                 for pin in item.pinsNotIn(symbol):
-                    detach(list(pin.node().segments()), pin.node(), False)
+                    host.detachSegmentsNode(list(pin.node().segments()), pin.node())
+                links = host.links(fixedNodes(item))
             item.syncFromDefinition(symbol)
+            if host is not None:
+                host.removeBrokenLinks(links)
 
     def commitSymbolAndTell(
         self   : Self,

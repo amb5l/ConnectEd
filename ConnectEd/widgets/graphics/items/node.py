@@ -180,6 +180,13 @@ class FixedNodeItem(NodeItem):
 
 
 @checked
+def samePos(node1 : NodeItem, node2 : NodeItem) -> bool:
+    """Whether two nodes are on each other. Turning an item can leave its
+    nodes a rounding error away from the grid."""
+    return (node1.scenePos() - node2.scenePos()).manhattanLength() < 1e-3
+
+
+@checked
 def fixedNodes(item : QGraphicsItem) -> list[FixedNodeItem]:
     """The item's connection nodes: itself, or any of its descendants."""
     nodes : list[FixedNodeItem] = [item] if isinstance(item, FixedNodeItem) else []
