@@ -29,7 +29,9 @@ _TOOLS : list[ToolEntry] = []
         "many wire junctions and loose wire ends it has. A connection "
         "gives the port's or pin's ref and its name as you set it, such as "
         "y[3:0]; a pin also gives its block or gate as parent (a ref) and "
-        "reference (such as U1). A net's own name is split into name and "
+        "reference (such as U1). Its bits say which part of the net's bus "
+        "it is wired to, such as 3 when a tap takes out data[3], and are "
+        "empty for a net that is not a bus. A net's own name is split into name and "
         "suffix (y and 3:0). A net with no name is unresolved: nothing "
         "names it yet. Use it to check that wiring connected what was "
         "intended."
@@ -48,13 +50,14 @@ def get_netlist(
     return toolOk(nets = netlistNets(registry, scene))
 
 
-def _connection(registry : RefRegistry, owner : Any) -> dict[str, Any]:
+def _connection(registry : RefRegistry, owner : Any, bits : str) -> dict[str, Any]:
     """A port or pin on a net, named as its Name property names it."""
     from ...widgets.graphics.items.port_pin import PortPinMixin
     entry : dict[str, Any] = {
         "item" : registry.issue("item", owner),
         "kind" : _itemKind(owner),
         "name" : owner.name() if isinstance(owner, PortPinMixin) else "",
+        "bits" : bits,
     }
     # A pin belongs to a block, gate or symbol, which has a reference (U1).
     parent = owner.parentItem()
@@ -84,13 +87,13 @@ def netlistNets(registry : RefRegistry, scene : DiagramScene) -> list[dict[str, 
                 if not isinstance(node, FixedNodeItem) or owner is None:
                     free_nodes += 1
                     continue
-                connections.append(_connection(registry, owner))
+                connections.append(_connection(registry, owner, subnet.suffix or ""))
             for label in netlist.labelsTouchingSubnet(subnet.nodes):
                 ref = registry.issue("item", label)
                 if ref not in labels:
                     labels.append(ref)
         connections.sort(key=lambda connection : (
-            connection.get("reference", ""), connection["name"],
+            connection.get("reference", ""), connection["name"], connection["bits"],
         ))
         nets_out.append({
             "name"        : net.name,

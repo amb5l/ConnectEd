@@ -509,6 +509,7 @@ def test_tap_takes_one_signal_out_of_a_bus(call : Call, qt_errors : list[BaseExc
     nets = _ok(call("get_netlist"))["nets"]
     assert [(net["name"], net["suffix"]) for net in nets] == [("data", "7:0")]
     assert [connection["kind"] for connection in nets[0]["connections"]] == ["Tap", "Tap"]
+    assert [connection["bits"] for connection in nets[0]["connections"]] == ["3", "7:0"]
 
 
 def test_netlist_names_a_bus_pin_as_it_was_set(call : Call) -> None:

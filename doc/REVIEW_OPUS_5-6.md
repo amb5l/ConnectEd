@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31 to #36, #38 to #41, #44, #45, #48, #51, #61, #63, #64, #65, #69, #72 and #73 are fixed, and #37, #53 and #60 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-27).** #31 to #36, #38 to #41, #43 to #46, #48, #51, #61, #63, #64, #65, #69, #72 and #73 are fixed, and #37, #53 and #60 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -67,10 +67,10 @@ I reproduced these by script, using a real window on Qt's offscreen platform. Bu
 | 40 | [items/port_pin.py:171](../ConnectEd/widgets/graphics/items/port_pin.py#L171), `items/part.py:49` | **Renaming a port, pin or block reference leaves the old net name** in the netlist, the MCP results and the saved file, until reload. | Re-resolve the affected nets in the setters, as net labels do. **Fixed**, and also for a port's direction, which ranks its name. |
 | 41 | [cmd/conn.py:124](../ConnectEd/widgets/graphics/scenes/diagram/cmd/conn.py#L124) | **Deleting a pin with several wires splits the net.** Three wires become three nets; reload joins them again. | Detach all of a pin's wires onto one shared node. **Fixed.** Two wires left in a straight line become one. |
 | 42† | [api/conn.py:175](../ConnectEd/widgets/graphics/scenes/diagram/api/conn.py#L175) | Two pins placed on each other never connect. | Pass the nodes instead of positions, and make loading handle zero-length links. |
-| 43† | [api/edit.py:252](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L252) | Deleting a selected junction dot leaves a node in the netlist that is in no scene. | Leave free nodes out of the delete. |
+| 43† | [api/edit.py:252](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L252) | Deleting a selected junction dot leaves a node in the netlist that is in no scene. | Leave free nodes out of the delete. **Fixed.** A dot goes when its wires do. |
 | 44† | [netlist.py:492](../ConnectEd/widgets/graphics/scenes/diagram/netlist.py#L492) | Blank names merge unrelated nets. Two blocks with no Reference (the default), each with a pin `clk`, share one net `_clk`. | Ignore blank names. **Fixed.** |
 | 45† | [netlist.py:495](../ConnectEd/widgets/graphics/scenes/diagram/netlist.py#L495) | A net with two names gets either one, varying from run to run, with no warning. | Sort the candidates and report the conflict. **Fixed**, with the order of precedence in [NET_NAMES.md](NET_NAMES.md). |
-| 46† | [items/tap.py:35](../ConnectEd/widgets/graphics/items/tap.py#L35), `netlist.py:211` | Taps lose their suffix label on load. Bits `[3]` and `[4]` of `data` both resolve to plain `data`. | Read `Label` and the tap nodes back, and use the suffix in the net name. |
+| 46† | [items/tap.py:35](../ConnectEd/widgets/graphics/items/tap.py#L35), `netlist.py:211` | Taps lose their suffix label on load. Bits `[3]` and `[4]` of `data` both resolve to plain `data`. | Read `Label` and the tap nodes back, and use the suffix in the net name. **Fixed.** |
 
 ### 3.3 Everyday commands that fail
 

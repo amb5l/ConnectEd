@@ -37,7 +37,8 @@ from ...items.port_pin import PortPinMixin
 
 # connectivity items
 from ...items.segment   import SegmentItem, SegmentPastePreviewItem
-from ...items.node      import NodeItem, FreeNodeItem, FixedNodeItem
+from ...items.node      import NodeItem, FreeNodeItem, FixedNodeItem, \
+                               TapMajorNodeItem, TapMinorNodeItem
 from ...items.net_label import NetLabelItem
 from ...items.tap       import TapItem
 
@@ -261,16 +262,19 @@ class DiagramSceneXmlMixin:
         id_by_node          : dict[NodeItem, int] = {}
         subnet_xml_id_by_id : dict[int, int] = {}
 
-        def fromXmlFixedNode(xr : QXmlStreamReader) -> None:
+        def fromXmlFixedNode(
+            xr       : QXmlStreamReader,
+            node_cls : type[FixedNodeItem] = FixedNodeItem
+        ) -> None:
             node_id, pos = NodeItem.fromXml(xr)
             node : FixedNodeItem | None = None
             for item in host.items(pos):
-                if isinstance(item, FixedNodeItem):
+                if type(item) is node_cls:
                     node = item
                     break
             if node is None:
                 logger().warning(
-                    f"FixedNode {node_id} not found at "
+                    f"{node_cls.settingsName()} {node_id} not found at "
                     f"({pos.x()}, {pos.y()})"
                 )
             else:
@@ -364,10 +368,12 @@ class DiagramSceneXmlMixin:
         def fromXmlNetlist(xr : QXmlStreamReader) -> None:
             xr.readNext()
             fromXml(xr, {
-                "FixedNode" : fromXmlFixedNode,
-                "FreeNode"  : fromXmlFreeNode,
-                "Subnet"    : fromXmlSubnet,
-                "Net"       : fromXmlNet,
+                "FixedNode"    : fromXmlFixedNode,
+                "TapMajorNode" : lambda xr: fromXmlFixedNode(xr, TapMajorNodeItem),
+                "TapMinorNode" : lambda xr: fromXmlFixedNode(xr, TapMinorNodeItem),
+                "FreeNode"     : fromXmlFreeNode,
+                "Subnet"       : fromXmlSubnet,
+                "Net"          : fromXmlNet,
             }, ptag="Netlist")
 
         def fromXmlDefinitions(xr : QXmlStreamReader) -> None:

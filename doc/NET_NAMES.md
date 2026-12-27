@@ -7,7 +7,7 @@ A net takes its name from the things connected to it. This is how ConnectEd choo
 The highest in this list wins:
 
 1. Net label
-2. Bus tap, which gives the name of the bus it taps
+2. Bus tap, which gives the name of the bus it taps, and the part it takes out (`data[3]` for a tap `[3]` on `data[7:0]`)
 3. Input port
 4. Bidirectional port
 5. Output port
@@ -34,7 +34,7 @@ A bus range still counts without a name, so a wire to the pin `d[7:0]` of a bloc
 
 ## Nets with the same name
 
-Wires on a diagram that end up with the same name are one net, whether or not they touch.
+Wires on a diagram that end up with the same name are one net, whether or not they touch. The parts of a bus, such as `data[3]` and `data[7:4]`, belong to its net, which has the widest range among them.
 
 ## Renaming
 

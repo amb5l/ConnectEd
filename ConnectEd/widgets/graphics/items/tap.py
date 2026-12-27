@@ -17,7 +17,7 @@ from .label  import LabelSpec
 from .role   import FunctionalItem
 from .handle import HandleItem
 from .grip   import MoveGripItem
-from .node   import TapMajorNodeItem, TapMinorNodeItem
+from .node   import TapMajorNodeItem, TapMinorNodeItem, notifyRenamed
 
 from .mixin.transform import ItemTransformMixin
 from .mixin.paint     import ItemPaintMixin
@@ -52,6 +52,7 @@ class TapItem(
             cleat=TapHandleId.SUFFIX, origin=RectHandleId.MIDDLE_LEFT
         )
     }
+    _XML_CHILDREN = frozenset({"Label"})
 
     @classmethod
     def handleIdType(cls) -> type[TapHandleId]:
@@ -140,6 +141,7 @@ class TapItem(
     @checked
     def setSuffix(self : Self, suffix : str) -> None:
         self._suffix = suffix
+        notifyRenamed(self)
         self.properties["Suffix"].notify()
 
     @checked

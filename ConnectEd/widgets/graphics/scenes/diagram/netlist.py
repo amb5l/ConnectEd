@@ -593,7 +593,8 @@ class Netlist:
                     raise ValueError("Bad tap")
                 major = self.nodeSubnet(owner.majorNode())
                 if major is not None and major.name is not None                 and major.suffix is not None:
-                    add(NameRank.TAP, major.name)
+                    part = _tapSuffix(owner.suffix())
+                    add(NameRank.TAP, f"{major.name}[{part}]" if part else major.name)
             # taps (major end)
             elif isinstance(node, TapMajorNodeItem):
                 if not isinstance(owner, TapItem):
@@ -606,10 +607,10 @@ class Netlist:
                 if (rank := _PORT_RANK.get(owner.direction())) is not None:
                     add(rank, owner.name())
             elif isinstance(owner, BlockPinItem | SymbolPinItem):
-                part = owner.parentItem()
-                if not isinstance(part, PinParent) or not owner.name().strip():
+                parent = owner.parentItem()
+                if not isinstance(parent, PinParent) or not owner.name().strip():
                     continue
-                reference = part.reference() or ""
+                reference = parent.reference() or ""
                 base, suffix = _netNameAndSuffix(f"{reference}_{owner.name()}")
                 if not reference.strip() or not _netNameAndSuffix(owner.name())[0]:
                     base = ""  # half a name would join unrelated nets
@@ -700,14 +701,15 @@ class Netlist:
     def _refreshNet(self : Self, net : Net) -> None:
         """Recompute `net.suffix` from its member subnets.
 
-        Vector wins (its span is the bus span); else members; else scalar.
+        The widest vector wins (its span is the bus span, and narrower ones
+        are parts of it); else members; else scalar.
         Falls back to None if any member is unresolved.
         """
         suffixes = [self._subnets[sid].suffix for sid in net.subnets]
         if not suffixes or any(s is None for s in suffixes):
             net.suffix = None
             return
-        suffixes.sort(key=str)  # so that subnet order does not matter
+        suffixes.sort(key=_suffixOrder)  # so that subnet order does not matter
         if (vec := next((s for s in suffixes if s and ":" in s), None)) is not None:
             net.suffix = vec
         elif all(s == "" for s in suffixes):
@@ -775,6 +777,22 @@ def _netNameAndSuffix(full_name : str) -> tuple[str, str]:
     base_name = full_name.split('[')[0].replace(" ", "")
     suffix = full_name.split('[')[1].split(']')[0].replace(" ", "")
     return base_name, suffix
+
+
+@checked
+def _tapSuffix(text : str) -> str:
+    """A tap's suffix without its brackets, which are optional: [3] or 3."""
+    return text.replace(" ", "").removeprefix("[").removesuffix("]")
+
+
+@checked
+def _suffixOrder(suffix : str) -> tuple[float, str]:
+    """Sort key that puts the widest range first. A range whose width is not
+    known, as it uses a parameter, goes before one whose width is."""
+    if ":" not in suffix:
+        return 0.0, suffix
+    delta = _rangeDelta(suffix)
+    return -float("inf") if delta is None else -float(abs(delta)), suffix
 
 
 @checked
