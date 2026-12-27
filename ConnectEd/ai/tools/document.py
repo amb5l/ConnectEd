@@ -217,6 +217,11 @@ def save_document(
             return toolError("path must be absolute")
         if not os.path.isdir(os.path.dirname(path)):
             return toolError(f"No such folder: {os.path.dirname(path)}")
+        if (other := session().otherDocForPath(doc, path)) is not None:
+            return toolError(
+                f"That file is open as another document, '{other.name()}'. "
+                "Close it first, or give another path."
+            )
         if os.path.exists(path) and not samePath(doc.path(), path) and not confirmDestructive(
             window,
             f"An AI agent wants to save '{doc.name()}' over the existing "

@@ -115,7 +115,11 @@ class Session(QObject):
         return False
 
     def saveAs(self : Self, doc : Doc, path : str) -> bool:
-        """Save a document."""
+        """Save a document to a path. Refused, returning False, if another
+        open document has that path: each would overwrite the other."""
+        if self.otherDocForPath(doc, path) is not None:
+            logger().warning(f"Not saved: {path} is open as another document")
+            return False
         for open_doc in self._open_docs:
             if open_doc == doc:
                 return doc.save(path)
@@ -171,6 +175,11 @@ class Session(QObject):
             if samePath(open_doc.path(), path):
                 return open_doc
         return None
+
+    def otherDocForPath(self : Self, doc : Doc, path : str) -> Doc | None:
+        """The open document that has a path, unless it is ``doc``."""
+        other = self.openDocForPath(path)
+        return None if other is doc else other
 
     @checked
     def fileFilters(

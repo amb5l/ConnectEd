@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31, #33, #34, #51, #61, #64, #65 and #69 are fixed, and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-27).** #31, #33, #34, #51, #61, #63, #64, #65 and #69 are fixed, and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -99,7 +99,7 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 |---|---|---|
 | 61 | [core/settings.py:331](../ConnectEd/core/settings.py#L331) | One bad stored setting stops the app starting every time, with no window or message. `mcp/port=auto` and `display/font_size=10.5` both do it. Only `--reset` recovers. **Fixed:** The bad value is logged and the default used. |
 | 62 | [core/xml.py:64](../ConnectEd/core/xml.py#L64) | Unknown elements are dropped with only a log line, and the next save deletes them from the file. This matters as soon as FSM items exist: an older ConnectEd would strip them. Add the `Version` attribute that `FSM.md` proposes. |
-| 63 | [core/session.py](../ConnectEd/core/session.py) `saveAs` | Save As onto a file that is open as another document is allowed. The two documents then overwrite each other. |
+| 63 | [core/session.py](../ConnectEd/core/session.py) `saveAs` | Save As onto a file that is open as another document is allowed. The two documents then overwrite each other. **Fixed:** it is refused, and the message names the open document. |
 | 64 | [core/utils.py:66](../ConnectEd/core/utils.py#L66) | File names are lower-cased on Windows: saving `MyDesign.sch.hdl.ce` creates `mydesign.sch.hdl.ce`. Use `normcase` for comparing paths only. **Fixed:** Case is ignored only when comparing paths (`samePath`). A file is opened under its name on disk, because saving renames it to the case it is saved with. |
 | 65 | [diagram_doc.py:85, 111](../ConnectEd/domains/hdl/schematic/diagram_doc.py#L85) | Modified markers are wrong. A diagram loaded from a file never shows its asterisk, and an unopened symbol always shows one (an inverted test). **Fixed:** Both markers are right. |
 | 66† | `diagram_doc.py:161`, `library_doc.py:85, 174` | Renaming in the navigator does not mark the document modified, so the new name can be lost. A saved library still shows as "Untitled". |

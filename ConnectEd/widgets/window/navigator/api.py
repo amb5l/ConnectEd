@@ -81,6 +81,14 @@ class NavigatorApiMixin:
 
     def docSaveAs(self : Self, doc : Doc, path : str) -> None:
         """Save a document as."""
+        if (other := session().otherDocForPath(doc, path)) is not None:
+            QMessageBox.warning(
+                window(),
+                "Save failed",
+                f"'{doc.name()}' was not saved. {path} is open as "
+                f"'{other.name()}'.\n\nClose it first, or choose another name.",
+            )
+            return
         if not session().saveAs(doc, path):
             self._warn("Save failed", f"Could not save '{doc.name()}' to {path}.")
 
