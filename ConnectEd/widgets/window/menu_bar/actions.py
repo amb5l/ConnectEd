@@ -239,7 +239,7 @@ class Actions:
             self.editCut        .setEnabled( n > 0 )
             self.editCopy       .setEnabled( n > 0 )
             self.editDelete     .setEnabled( n > 0 )
-            self.editDuplicate  .setEnabled( n > 0 )
+            self.editDuplicate  .setEnabled( scene is not None and scene.canDuplicate() )
             self.editAppearance .setEnabled( n > 0 )
         except (RuntimeError, AttributeError): # workaround for Qt cleanup
             pass

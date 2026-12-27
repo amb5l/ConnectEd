@@ -176,3 +176,25 @@ def validateGripMenus(window : Window) -> None:
     assert pin.loc().edge == Edge.LEFT, "the pin left its edge"
     assert pin.loc() != loc, "Slide did not move the pin"
     scene.clearSelection()
+
+
+def validateDuplicate(window : Window) -> None:
+    """Edit > Duplicate (review December #52). Leaves a modified diagram open."""
+    doc, view = _newDiagramView(window)
+    scene = doc._object
+    action = window.menuBar()._actions.editDuplicate
+    assert not action.isEnabled(), "Duplicate is on with nothing selected"
+    rect = RectangleItem(QPointF(100, 100), QSizeF(120, 80))
+    scene.addItems([rect], undoable=True)
+    scene.clearSelection()
+    assert not action.isEnabled()
+    rect.setSelected(True)
+    assert action.isEnabled(), "Duplicate is off with an item selected"
+    before = scene.undo_stack.count()
+    action.trigger()
+    _finish(view, QPointF(400, 400))
+    rects = [i for i in scene.items() if isinstance(i, RectangleItem)]
+    assert len(rects) == 2, "Duplicate did not make a copy"
+    assert scene.undo_stack.count() == before + 1
+    scene.clearSelection()
+    assert not action.isEnabled()

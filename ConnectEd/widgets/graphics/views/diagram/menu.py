@@ -111,7 +111,12 @@ class DiagramViewMenuMixin:
                     if clipboardHasData():
                         menu.addAction(f"Paste{f}", lambda: host.editPaste())
                     menu.addAction(f"Delete{f}", lambda: host.editDelete())
-                    menu.addAction(f"Duplicate{f}", lambda: host.editDuplicate())
+                    duplicate = menu.addAction(
+                        f"Duplicate{f}", lambda: host.editDuplicate(pos=start)
+                    )
+                    if duplicate is None:
+                        raise RuntimeError("No duplicate action")
+                    duplicate.setEnabled(scene.canDuplicate())
                     menu.addSeparator()
         # scene properties
         menu.addAction(

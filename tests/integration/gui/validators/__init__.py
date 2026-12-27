@@ -2,7 +2,7 @@
 
 from .about        import validateHelpAbout
 from .close        import validateUnsavedClose
-from .context_menu import validateContextRotate, validateGripMenus
+from .context_menu import validateContextRotate, validateDuplicate, validateGripMenus
 from .diagram      import validateDiagram
 from .errors       import validateErrorRecovery
 from .main_window  import validateMainWindow
@@ -15,6 +15,7 @@ from .windows      import validateWindows
 __all__ = [
     "validateContextRotate",
     "validateDiagram",
+    "validateDuplicate",
     "validateErrorRecovery",
     "validateGripMenus",
     "validateGroupRotate",

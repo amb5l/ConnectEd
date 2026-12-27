@@ -48,6 +48,10 @@ class EditPasteInteraction(
             self._addToScene(select=True)
             self.update(pos)  # Move to initial position
 
+    @override
+    def valid(self : Self) -> bool:
+        return bool(self._items)
+
     @checked
     def _commit(self : Self, pos : QPointF) -> bool:
         self._previewRestore()  # restore initial positions
@@ -70,20 +74,17 @@ class EditDuplicateInteraction(EditPasteInteraction):
         items : list[QGraphicsItem],  # items to duplicate
         pos   : QPointF               # duplication origin
     ) -> None:
-        clone_items : list[QGraphicsItem] = []
-        for item in items:
+        DiagramItemsInteraction.__init__(self, view, [])
+        for item in self._scene._duplicableItems(items):
             if isinstance(item, SegmentItem):
                 # a wire has no nodes until it is placed (scene.addPasted)
-                clone_items.append(SegmentPastePreviewItem.fromSegment(item))
+                self._items.append(SegmentPastePreviewItem.fromSegment(item))
             elif isinstance(item, ItemCloneMixin):
-                clone_items.append(item.clone())
-        if clone_items:
-            DiagramItemsInteraction.__init__(self, view, clone_items)
+                self._items.append(item.clone())
+        if self._items:
             self._cpos = self._ipos = pos
             self._previewSave()
             self._addToScene(select=True)
-        else:
-            self._items = []
 
 
 class EditAdjustPolySegInteraction(PreviewStateMixin, DiagramInteraction):

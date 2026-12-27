@@ -22,8 +22,9 @@ from ....items.segment   import SegmentItem
 from ..interaction import RotateItemMixin
 from ..host        import asDiagramView
 
-from ..interaction.move  import MoveInteraction, MoveGripInteraction, \
-                                MoveBlockPinsInteraction
+from ..interaction.edit import EditDuplicateInteraction
+from ..interaction.move import MoveInteraction, MoveGripInteraction, \
+                               MoveBlockPinsInteraction
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -35,8 +36,9 @@ if TYPE_CHECKING:
 
 
 class DiagramViewApiEditMixin:
-    # Undo, Redo, Cut and Delete during an interaction only cancel it: they
-    # would otherwise act on its preview. Choosing them again does the edit.
+    # Undo, Redo, Cut, Delete and Duplicate during an interaction only cancel
+    # it: they would otherwise act on its preview. Choosing them again does the
+    # edit.
 
     _query_windows : list[QueryWindow]
 
@@ -87,10 +89,24 @@ class DiagramViewApiEditMixin:
         if not scene.endInteractions():
             scene.editDelete(undoable=True)
 
+    @withScene
     @checked
-    def editDuplicate(self : Self) -> None:
+    def editDuplicate(
+        self  : Self,
+        scene : DiagramScene,
+        pos   : QPointF | None = None
+    ) -> None:
+        """Start placing a copy of the selection. It is held by ``pos``, a
+        point on the originals, which defaults to their centre."""
         host = asDiagramView(self)
-        host.state.go(host.stateEditDuplicate)
+        if scene.endInteractions() or not scene.canDuplicate():
+            return
+        items = scene._duplicableItems(scene.selectedItems())
+        if pos is None:
+            pos = host._snap(host._itemsCenter(items))
+        interaction = EditDuplicateInteraction(host, items, pos)
+        interaction.update(host._snap(host._mouse_spos))
+        host.state.interact(interaction, host.stateEditDuplicate)
 
     @checked
     def editSelectArea(self : Self) -> None:

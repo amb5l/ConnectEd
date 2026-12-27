@@ -70,6 +70,12 @@ class DiagramSceneApiEditMixin:
             host.connectSegments(wires, undoable)
 
     @checked
+    def canDuplicate(self : Self) -> bool:
+        """Whether anything that is selected can be duplicated."""
+        host = asDiagramScene(self)
+        return bool(host._duplicableItems(host.selectedItems()))
+
+    @checked
     def editSelectAll(self : Self) -> None:
         """Select every item on the diagram. An item's parts (pins, labels,
         vertices) are not selected separately: they belong to their item."""

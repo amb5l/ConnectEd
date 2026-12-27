@@ -1,5 +1,5 @@
 """The context menu acts on the item clicked, and keeps items on the grid
-(review December #49, #50)."""
+(review December #49, #50). Duplicate places a copy (#52)."""
 
 import ConnectEd.widgets.window  # noqa: F401  (must precede the view modules)
 
@@ -10,7 +10,7 @@ from collections.abc import Iterator
 
 from PyQt6.QtCore    import QMimeData, QPointF
 from PyQt6.QtWidgets import QApplication, QGraphicsItem
-from PyQt6.QtGui     import QContextMenuEvent
+from PyQt6.QtGui     import QAction, QContextMenuEvent
 
 from ConnectEd.app          import ConnectEdApp
 from ConnectEd.core.session import releaseUndoStacks
@@ -22,10 +22,20 @@ from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
 
 from ConnectEd.widgets.graphics.items.block     import BlockItem
 from ConnectEd.widgets.graphics.items.block_pin import BlockPinItem
+from ConnectEd.widgets.graphics.items.net_label import NetLabelItem
 from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
+from ConnectEd.widgets.graphics.items.segment   import SegmentItem
+from ConnectEd.widgets.graphics.items.symbol    import SymbolDefinitionItem
+from ConnectEd.widgets.graphics.scenes.symbol   import SymbolScene
 from ConnectEd.widgets.graphics.views.diagram   import DiagramView
 
+from ConnectEd.widgets.window.menu_bar.actions import Actions
+
+from ConnectEd.widgets.graphics.views.diagram.mouse import MouseModifier
 from ConnectEd.widgets.graphics.views.diagram.state import base
+
+from ConnectEd.widgets.graphics.views.diagram.interaction.edit import \
+    EditDuplicateInteraction
 
 IN_R1 = QPointF( 33, 27)  # off the grid, and clear of the grips
 IN_R2 = QPointF(233, 27)
@@ -171,3 +181,125 @@ def test_a_move_may_start_at_the_origin(d : _Diagram, slide : bool) -> None:
     (d.view.editSlide if slide else d.view.editMove)([d.r1], QPointF(0, 0))
     d.view.state._commit(QPointF(20, 30))
     assert d.r1.pos() - before == QPointF(20, 30)
+
+
+def _click(d : _Diagram, spos : QPointF) -> None:
+    vpos = d.view.mapFromScene(spos)
+    d.view.state.mouseMove(vpos, spos, MouseModifier.NONE)
+    d.view.state.mouseLeftClick(vpos, spos, MouseModifier.NONE)
+
+
+def _copies(d : _Diagram) -> list[QPointF]:
+    """Where the new rectangles are, relative to the first."""
+    return [
+        i.pos() - d.r1.pos() for i in d.scene.items()
+        if isinstance(i, RectangleItem) and i not in d.rects
+    ]
+
+
+def test_menu_duplicates_the_item_clicked(d : _Diagram) -> None:
+    d.r1.setSelected(True)
+    before = d.scene.undo_stack.index()
+    d.choose(IN_R2, "Duplicate")
+    assert d.view.state is d.view.stateEditDuplicate
+    _click(d, IN_R2 + QPointF(0, 300))
+    # held by the point clicked, and on the grid
+    assert _copies(d) == [QPointF(200, 300)]
+    assert d.view.state is d.view.stateIdle
+    assert d.scene.undo_stack.index() == before + 1
+    d.scene.undo_stack.undo()
+    assert _copies(d) == []
+
+
+def test_key_duplicates_the_selection_at_the_mouse(d : _Diagram) -> None:
+    d.r1.setSelected(True)
+    d.r2.setSelected(True)
+    d.view._mouse_spos = QPointF(153, 454)
+    d.view.editDuplicate()
+    # the centre of the two is at the mouse before it moves
+    assert sorted(p.x() for p in _copies(d)) == [0, 200]
+    assert {p.y() for p in _copies(d)} == {400}
+    _click(d, QPointF(253, 454))
+    assert sorted(p.x() for p in _copies(d)) == [100, 300]
+
+
+def test_cancel_leaves_no_copy(d : _Diagram) -> None:
+    d.r1.setSelected(True)
+    d.view.editDuplicate()
+    d.view.editCancel()
+    assert _copies(d) == []
+    assert d.view.state is d.view.stateIdle
+
+
+def test_duplicate_during_an_interaction_cancels_it(d : _Diagram) -> None:
+    d.r1.setSelected(True)
+    d.view.editDuplicate()
+    d.view.editDuplicate()
+    assert _copies(d) == []
+    assert d.view.state is d.view.stateIdle
+
+
+def test_duplicate_with_nothing_selected(d : _Diagram) -> None:
+    d.view.editDuplicate()
+    assert d.view.state is d.view.stateIdle
+
+
+def test_paste_with_nothing_to_paste(d : _Diagram) -> None:
+    d.view.editPaste()
+    assert d.view.state is d.view.stateIdle
+
+
+def test_duplicate_a_labelled_wire(d : _Diagram) -> None:
+    """Its label is selected with it, and is copied too."""
+    d.scene.addSegment(QPointF(0, 400), QPointF(100, 400), undoable=True)
+    wire, = [i for i in d.scene.items() if isinstance(i, SegmentItem)]
+    label = NetLabelItem(name="Name", value="data", pos=QPointF(50, 400))
+    d.scene.addItems([label], undoable=True)
+    d.scene.clearSelection()
+    wire.setSelected(True)
+    assert label.isSelected()
+    d.view.editDuplicate(pos=QPointF(0, 400))
+    _click(d, QPointF(0, 500))
+    lines = [i.sceneLine() for i in d.scene.items() if isinstance(i, SegmentItem)]
+    assert sorted(line.y1() for line in lines) == [400, 500]
+    labels = [i for i in d.scene.items() if isinstance(i, NetLabelItem)]
+    assert {(i.name(), i.value()) for i in labels} == {("Name", "data")}
+    assert sorted(i.pos().y() for i in labels) == [400, 500]
+
+
+def test_ctrl_drag_from_a_label(d : _Diagram) -> None:
+    """Nothing to duplicate, and nothing raised."""
+    label = d.block.labelAdd(d.block.properties["Reference"])
+    d.scene.clearSelection()
+    label.setSelected(True)
+    d.view.state.interact(
+        EditDuplicateInteraction(d.view, d.scene.selectedItems(), QPointF(0, 0)),
+        d.view.stateEditDuplicate
+    )
+    assert d.view.state is d.view.stateIdle
+
+
+def test_edit_menu_duplicate_is_grey_with_nothing_to_duplicate(d : _Diagram) -> None:
+    names   = ["Cut", "Copy", "Delete", "Duplicate", "Appearance"]
+    actions = SimpleNamespace(_scene=d.scene, **{f"edit{n}": QAction() for n in names})
+    def enabled(*items : QGraphicsItem) -> bool:
+        d.scene.clearSelection()
+        for item in items:
+            item.setSelected(True)
+        Actions.onSelectionChanged(actions)  # type: ignore[arg-type]
+        return actions.editDuplicate.isEnabled()
+    assert not enabled()
+    assert enabled(d.r1)
+    assert not enabled(d.pin)  # part of its block
+    assert enabled(d.r1, d.pin)
+    actions._scene = None
+    assert not enabled(d.r1)
+
+
+def test_symbol_outline_is_not_duplicated(connect_ed_app : ConnectEdApp) -> None:
+    outline = SymbolDefinitionItem()
+    scene = SymbolScene(outline)
+    outline.setSelected(True)
+    assert scene.selectedItems() != []
+    assert not scene.canDuplicate()
+    scene.undo_stack.clear()

@@ -5,7 +5,10 @@ from typing import Self
 from PyQt6.QtCore    import QPointF
 from PyQt6.QtWidgets import QGraphicsItem
 
-from ...items.role import ChromeItem
+from ...items.role   import ChromeItem
+from ...items.symbol import SymbolDefinitionItem
+
+from ...items.mixin.clone import ItemCloneMixin
 
 from .host         import asDiagramScene
 
@@ -36,6 +39,19 @@ class DiagramScenePrivateMixin:
         return [
             item for item in host.selectedItems()
             if not isinstance(item, ChromeItem)
+        ]
+
+    def _duplicableItems(
+        self  : Self,
+        items : list[QGraphicsItem]
+    ) -> list[QGraphicsItem]:
+        """The items that can be duplicated. An item's parts, such as its
+        labels, are left out: they are copied with it. So is the outline in
+        the symbol editor, as a symbol has only one."""
+        return [
+            item for item in self._topItems(items)
+            if isinstance(item, ItemCloneMixin)
+            and not isinstance(item, SymbolDefinitionItem)
         ]
 
     def _snap(self : Self, pos : QPointF, snap : QPointF) -> QPointF:
