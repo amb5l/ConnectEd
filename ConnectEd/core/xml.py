@@ -9,7 +9,7 @@ from ..app  import logger
 
 from .check import checked
 from .defs  import APP_NAME, MIME_TYPE
-from .utils import cleanPath
+from .utils import cleanPath, diskPath
 
 
 XmlHandler = Callable[[QXmlStreamReader], Any]
@@ -204,7 +204,7 @@ def loadXml(
                     f"Failed to load {path}: line {xr.lineNumber()}: {xr.errorString()}"
                 )
                 return None
-            doc.setPath(path)
+            doc.setPath(diskPath(path))
             return doc
     finally:
         file.close()

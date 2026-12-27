@@ -24,7 +24,7 @@ from ..app   import logger
 from .check  import checked
 from .defs   import ORG_NAME, APP_NAME, DEFS, SETTINGS_DIR_ENV
 from .themes import BUILTIN_THEMES, loadTheme
-from .utils  import getDefaultPath, val2str, str2val
+from .utils  import getDefaultPath, samePath, val2str, str2val
 
 
 def _qsettings() -> QSettings:
@@ -205,7 +205,7 @@ class Settings(QObject):
         old_mru = self.getMRU()  # existing list
         new_mru = [file_name]
         for entry in old_mru:
-            if entry != file_name:
+            if not samePath(entry, file_name):
                 new_mru.append(entry)
         for i in range(1, 10):
             if i - 1 < len(new_mru):

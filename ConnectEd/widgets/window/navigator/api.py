@@ -51,7 +51,7 @@ class NavigatorApiMixin:
         if not isinstance(self, Navigator): raise TypeError("Bad host")
         path = cleanPath(path)
         for known in session().docTypes():
-            if known.unsupported is not None and path.endswith(known.fileExt):
+            if known.unsupported is not None and path.lower().endswith(known.fileExt):
                 if report:
                     QMessageBox.information(window(), "Not supported", known.unsupported)
                 return None
@@ -66,12 +66,12 @@ class NavigatorApiMixin:
             # Already in the tree: bring its window forward, or reopen it.
             doc.showWindow(doc._object)
             return doc
-        settings().addMRU(path)
+        settings().addMRU(doc.path())
         if (doc_type := session().docTypeForDoc(doc)) is None:
             return doc
         group_item = self._group_items.get(doc_type.group, None)
         parent = self._model if group_item is None else group_item
-        self._addDoc(parent, doc, path)
+        self._addDoc(parent, doc, doc.path())
         return doc
 
     def docSave(self : Self, doc : Doc) -> None:

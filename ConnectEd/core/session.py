@@ -11,7 +11,7 @@ from ..app  import logger
 from .check import checked
 from .defs  import APP_EXT
 from .doc   import Doc
-from .utils import cleanPath
+from .utils import cleanPath, samePath
 from .xml   import loadXml
 
 
@@ -168,8 +168,7 @@ class Session(QObject):
     def openDocForPath(self : Self, path : str) -> Doc | None:
         """Get document for a path, if already open."""
         for open_doc in self._open_docs:
-            # how to we compare paths? normalise, surely.. remove dup slashes...
-            if open_doc.path() == path:
+            if samePath(open_doc.path(), path):
                 return open_doc
         return None
 

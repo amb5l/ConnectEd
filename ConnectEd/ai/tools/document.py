@@ -7,6 +7,7 @@ import os
 from typing import Any
 
 from ...core.check import checked
+from ...core.utils import samePath
 
 from ..refs  import RefRegistry
 from ..types import ToolEntry
@@ -216,10 +217,7 @@ def save_document(
             return toolError("path must be absolute")
         if not os.path.isdir(os.path.dirname(path)):
             return toolError(f"No such folder: {os.path.dirname(path)}")
-        same = bool(doc.path()) and \
-            os.path.normcase(os.path.abspath(doc.path())) == \
-            os.path.normcase(os.path.abspath(path))
-        if os.path.exists(path) and not same and not confirmDestructive(
+        if os.path.exists(path) and not samePath(doc.path(), path) and not confirmDestructive(
             window,
             f"An AI agent wants to save '{doc.name()}' over the existing "
             f"file:\n\n{path}",

@@ -60,10 +60,39 @@ def pascal2proper(s : str) -> str:
 
 
 def cleanPath(path: str) -> str:
+    """An absolute path without redundant parts. Its case is kept: use
+    ``samePath`` to compare paths."""
     path = path.strip()
     if path == "":
         return ""
-    return os.path.normcase(os.path.normpath(os.path.abspath(path)))
+    return os.path.normpath(os.path.abspath(path))
+
+
+def samePath(a : str, b : str) -> bool:
+    """Whether two paths name the same file. Case is ignored on Windows.
+    An empty path (a document that was never saved) matches nothing."""
+    a, b = cleanPath(a), cleanPath(b)
+    return a != "" and os.path.normcase(a) == os.path.normcase(b)
+
+
+def diskPath(path : str) -> str:
+    """The path with its file name in the case it has on disk.
+
+    Saving a file renames it to the case it is saved with, so a file opened
+    as ``mydesign.ce`` must not lose its real name, ``MyDesign.ce``.
+    """
+    path = cleanPath(path)
+    folder, name = os.path.split(path)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return path
+    if name in names:
+        return path
+    for actual in names:
+        if os.path.normcase(actual) == os.path.normcase(name):
+            return os.path.join(folder, actual)
+    return path
 
 
 @checked
