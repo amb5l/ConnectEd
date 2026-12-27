@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import Self
 
 from PyQt6.QtWidgets import QWidget, QDialog, QVBoxLayout, QHBoxLayout, \
-                            QLabel, QLineEdit, QComboBox
+                            QLabel, QComboBox
 
 from ....core.check import checked
 from ....core.types import Direction
+
+from ..components.edit import StrEditor
 
 from ..components.layout.ok_cancel import OkCancelLayout
 
@@ -17,7 +19,7 @@ if TYPE_CHECKING:
 
 class PortPinItemDialog(QDialog):
     _name_label       : QLabel
-    _name_edit        : QLineEdit
+    _name_edit        : StrEditor
     _signal_dir_label : QLabel
     _signal_dir_combo : QComboBox
     _name_dir_layout  : QHBoxLayout
@@ -37,7 +39,7 @@ class PortPinItemDialog(QDialog):
         self._name_dir_layout = QHBoxLayout()
         self._name_label = QLabel("Name:")
         self._name_dir_layout.addWidget(self._name_label)
-        self._name_edit = QLineEdit()
+        self._name_edit = StrEditor()
         self._name_dir_layout.addWidget(self._name_edit)
         self._signal_dir_label = QLabel("Direction:")
         self._name_dir_layout.addWidget(self._signal_dir_label)

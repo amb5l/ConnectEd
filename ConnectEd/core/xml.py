@@ -9,10 +9,21 @@ from ..app  import logger
 
 from .check import checked
 from .defs  import APP_NAME, MIME_TYPE
-from .utils import cleanPath, diskPath
+from .utils import cleanPath, cleanText, diskPath
 
 
 XmlHandler = Callable[[QXmlStreamReader], Any]
+
+
+class XmlWriter(QXmlStreamWriter):
+    """Leaves out characters that XML cannot hold, and logs where they were.
+    One of them would otherwise set the writer's error, and fail the save."""
+
+    def writeAttribute(self : Self, name : str, value : str) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+        clean = cleanText(value)
+        if clean != value:
+            logger().warning(f"Left out control characters in {name}: {value!r}")
+        super().writeAttribute(name, clean)
 
 
 class XmlProtocol(Protocol):
@@ -91,7 +102,7 @@ def xmlText(instance : FileXmlProtocol) -> str:
     buffer = QBuffer()
     # Not Text mode: the caller wants plain line feeds on every platform.
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    xw = QXmlStreamWriter(buffer)
+    xw = XmlWriter(buffer)
     xw.setAutoFormatting(True)
     xw.setAutoFormattingIndent(2)
     xw.writeStartDocument()
@@ -122,7 +133,7 @@ def saveXml(
         logger().error(f"Failed to open {save_path} for writing: {file.errorString()}")
         return None
     try:
-        xw = QXmlStreamWriter(file)
+        xw = XmlWriter(file)
         xw.setAutoFormatting(True)
         xw.setAutoFormattingIndent(2)
         xw.writeStartDocument()
@@ -222,7 +233,7 @@ def copyXml(
     if not isinstance(items, list):
         items = [items]
     buffer = QByteArray()
-    xw = QXmlStreamWriter(buffer)
+    xw = XmlWriter(buffer)
     xw.setAutoFormatting(True)
     xw.setAutoFormattingIndent(2)
     toXmlStartElement(xw, "Clipboard", metadata)

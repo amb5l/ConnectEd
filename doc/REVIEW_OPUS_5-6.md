@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31 to #36, #38 to #52, #58 to #61, #63 to #67, #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-27).** #31 to #36, #38 to #52, #58 to #61, #63 to #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -104,7 +104,7 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | 65 | [diagram_doc.py:85, 111](../ConnectEd/domains/hdl/schematic/diagram_doc.py#L85) | Modified markers are wrong. A diagram loaded from a file never shows its asterisk, and an unopened symbol always shows one (an inverted test). **Fixed:** Both markers are right. |
 | 66† | `diagram_doc.py:161`, `library_doc.py:85, 174` | Renaming in the navigator does not mark the document modified, so the new name can be lost. A saved library still shows as "Untitled". **Fixed:** a rename is an unsaved change. A library has one name, where the navigator showed one and the file held another. Renaming a symbol while its editor is open is no longer undone by the next commit. |
 | 67† | `core/args.py`, `main.py` | A file name on the command line is ignored, as are mistyped options. `--mcp-port 99999` stops start-up with a traceback. **Fixed:** The files are opened at start-up. An unknown option or a bad port gives a message and stops. A bad `mcp/port` setting is reported in the Messages dock. |
-| 68 | `core/xml.py` | Text containing a control character, such as a form feed, makes every save fail with "Unknown error" and does not say which item is at fault. The old file is kept. |
+| 68 | `core/xml.py` | Text containing a control character, such as a form feed, makes every save fail with "Unknown error" and does not say which item is at fault. The old file is kept. **Fixed:** Such characters are left out when text is entered, by hand or over MCP, and again when the file is written. |
 | 69 | `ai/tools/place.py` | The placing tools accept infinite and NaN coordinates (JSON `1e999` parses as infinity). Reject them in `_checkArg`. **Fixed:** Also integers too large for a float. |
 
 ### 3.5 Performance, saved files and the VHDL parser

@@ -1,5 +1,6 @@
 import os
 import platform
+import re
 
 from typing      import Any
 
@@ -8,6 +9,18 @@ from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui     import QColor
 
 from .check import checked
+
+
+# What XML cannot hold: control characters other than tab, line feed and
+# carriage return, half of a surrogate pair, and two codes that are not
+# characters. QXmlStreamWriter reports an error if it is given one.
+_NOT_XML_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def cleanText(text : str) -> str:
+    """Text without the invisible characters that cannot be saved, such as a
+    form feed pasted from a PDF. Tabs and line breaks are kept."""
+    return _NOT_XML_RE.sub("", text)
 
 
 def qtItemClass(self : object) -> type[QGraphicsItem]:

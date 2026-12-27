@@ -1,4 +1,5 @@
-from typing import Self
+from typing            import Self
+from typing_extensions import override
 
 from PyQt6.QtCore    import Qt
 from PyQt6.QtWidgets import QLineEdit, QTextEdit, QCheckBox, QWidget
@@ -6,6 +7,7 @@ from PyQt6.QtGui     import QFontMetrics, QIntValidator, QDoubleValidator, QVali
 
 from ....core.check import checked
 from ....core.types import NoChange, NO_CHANGE
+from ....core.utils import cleanText
 
 
 class SizeValidator(QValidator):
@@ -45,6 +47,11 @@ class StrEditor(QLineEdit):
         self._initial = value
         self.setText("" if value is None else value)
 
+    @override
+    def text(self : Self) -> str:
+        """The text typed or pasted, less any characters that cannot be saved."""
+        return cleanText(super().text())
+
     @checked
     def value(self : Self) -> str | NoChange:
         return NO_CHANGE if self.text() == self._initial else self.text()
@@ -66,6 +73,11 @@ class TextEditor(QTextEdit):
         super().__init__(parent)
         self._initial = value
         self.setPlainText("" if value is None else value)
+
+    @override
+    def toPlainText(self : Self) -> str:
+        """The text typed or pasted, less any characters that cannot be saved."""
+        return cleanText(super().toPlainText())
 
     @checked
     def text(self : Self) -> str:

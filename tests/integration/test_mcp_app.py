@@ -99,9 +99,12 @@ def test_edit_a_diagram_over_mcp(app : tuple[subprocess.Popen, int, Path]) -> No
         nets = (await _call(client, "get_netlist", view=view))["nets"]
         assert [net["name"] for net in nets] == ["b"], "renamed with its port"
 
+        # A form feed cannot be saved, so it is left out (review December #68).
+        await _call(client, "add_text", view=view, text="page\x0cone", x=100, y=300)
+
         path = str(settings_dir / "wired.dsn")
         await _call(client, "save_document", document=doc["ref"], path=path)
-        assert Path(path).is_file()
+        assert "pageone" in Path(path).read_text(encoding="utf-8")
 
         uris = [str(r.uri) for r in (await client.list_resources()).resources]
         xml  = next(uri for uri in uris if uri.endswith("/xml"))

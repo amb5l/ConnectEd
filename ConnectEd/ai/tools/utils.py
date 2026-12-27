@@ -10,6 +10,7 @@ from collections.abc import Callable
 from functools       import wraps
 
 from ...core.check import checked
+from ...core.utils import cleanText
 
 from ..types import ToolSpec, ToolEntry
 from ..refs  import RefRegistry
@@ -47,6 +48,17 @@ def isFinite(value : int | float) -> bool:
         return math.isfinite(value)
     except OverflowError:
         return False
+
+
+def _cleanArg(value : Any) -> Any:
+    """``value`` with characters that cannot be saved left out of its strings."""
+    if isinstance(value, str):
+        return cleanText(value)
+    if isinstance(value, list):
+        return [_cleanArg(entry) for entry in value]
+    if isinstance(value, dict):
+        return {key : _cleanArg(entry) for key, entry in value.items()}
+    return value
 
 
 def _checkArg(key : str, typ : str, value : Any) -> tuple[Any, str | None]:
@@ -102,7 +114,7 @@ def parseToolArgs(
             known = ", ".join(properties) or "none"
             return None, toolError(f"Unknown argument {key!r}. Arguments: {known}")
     for key, prop in properties.items():
-        value = arguments.get(key)
+        value = _cleanArg(arguments.get(key))
         typ   = prop.get("type", "string")
         empty = value is None or value == "" or (typ == "array" and value == [])
         if key in required and empty:

@@ -3,11 +3,12 @@ from typing import Self
 from PyQt6.QtCore    import Qt, QAbstractItemModel, QModelIndex
 from PyQt6.QtWidgets import QStyledItemDelegate, QWidget, QLineEdit
 
-from ....app      import window
+from ....app        import window
 
-from ....core.doc import DocBinding
+from ....core.doc   import DocBinding
+from ....core.utils import cleanText
 
-from .types       import NavItem, NavModel
+from .types         import NavItem, NavModel
 
 
 class NavItemDelegate(QStyledItemDelegate):
@@ -46,5 +47,5 @@ class NavItemDelegate(QStyledItemDelegate):
             super().setModelData(editor, model, index)
             return
         # the document updates the row, with its asterisk
-        if binding.doc.navSetLabel(binding.subject, editor.text()):
+        if binding.doc.navSetLabel(binding.subject, cleanText(editor.text())):
             window().mdiArea().onSubWindowsChanged()  # their titles
