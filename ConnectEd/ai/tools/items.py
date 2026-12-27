@@ -204,7 +204,7 @@ def set_properties(
     scene, items, err = _sceneAndItems(registry, arguments)
     if scene is None:
         return toolError(err or "Invalid view")
-    from ...widgets.graphics.properties import PropertiesMixin
+    from ...widgets.graphics.properties import PropertiesMixin, propertyNameError
     from ...widgets.graphics.items.gate import LogicGateItem
     owners : list[Any] = items or [scene]
     changes = arguments["properties"]
@@ -223,6 +223,8 @@ def set_properties(
                         f"{_itemKind(owner)} has no property {name!r}; a new "
                         "custom property needs a text value"
                     )
+                if (err := propertyNameError(name)) is not None:
+                    return toolError(err)
                 edits.append((owner, name, None, value_in))
                 continue
             if not _writable(prop):

@@ -9,7 +9,7 @@ from .......core.types import NoChange, DataKind
 from .......core.utils import camel2proper
 
 from .....properties import PropertiesMixin, Property, PropertyState, \
-                            PropertyChange
+                            PropertyChange, propertyNameError
 
 from .....items.label import LabelItem, LabelState, LabelChange
 
@@ -46,6 +46,10 @@ class CmdAddProperty(CmdPropertyBase):
         super().__init__(owner)
         if state.name in owner.properties:
             logger().error(f"Property '{state.name}' already exists")
+            self.setObsolete(True)
+            return
+        if (error := propertyNameError(state.name)) is not None:
+            logger().error(error)
             self.setObsolete(True)
             return
         if state.kind not in (DataKind.STR, DataKind.TEXT):

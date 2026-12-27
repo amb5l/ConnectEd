@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from typing import Self, Any, Protocol, runtime_checkable
+from typing            import Self, Any, Protocol, runtime_checkable
+from typing_extensions import override
 
-from PyQt6.QtWidgets import QDialog, QWidget, \
+from PyQt6.QtWidgets import QDialog, QWidget, QMessageBox, \
                             QVBoxLayout, QHBoxLayout, \
                             QLabel, QLineEdit
 
@@ -12,7 +13,8 @@ from .....core.types import NoChange, DataKind
 from ....utils                      import kind2dialogEditor
 
 from ....graphics.properties        import (
-    Property, PropertyPending, PropertyAndLabelsEdit, PropertiesMixin
+    Property, PropertyPending, PropertyAndLabelsEdit, PropertiesMixin,
+    propertyNameError
 )
 
 from ...components.combo.enum       import EnumComboBox
@@ -72,6 +74,15 @@ class PropertyDialog(QDialog):
             else:
                 raise ValueError("Property pending has no owner")
         self._initUI()
+
+    @override
+    def accept(self : Self) -> None:
+        """Stay open if the name cannot be used, and say why."""
+        if not self._name_edit.isReadOnly() \
+        and (error := propertyNameError(self._name_edit.text())) is not None:
+            QMessageBox.warning(self, "Property name", error)
+            return
+        super().accept()
 
     @checked
     def getEdits(self : Self) -> PropertyAndLabelsEdit | None:

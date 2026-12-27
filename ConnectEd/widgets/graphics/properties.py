@@ -22,6 +22,37 @@ if TYPE_CHECKING:
     )
 
 
+# The characters XML allows in a name, less the colon, which marks a namespace,
+# and U+FEFF, which Qt does not read back.
+_NAME_START = (
+    r"A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D"
+    r"\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF"
+    r"\uF900-\uFDCF\uFDF0-\uFEFE\uFF00-\uFFFD"
+)
+_NAME_RE = re.compile(
+    rf"[{_NAME_START}][{_NAME_START}\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*"
+)
+
+
+def propertyNameError(name : str) -> str | None:
+    """Why a custom property cannot have a name, or None if it can.
+
+    A property is saved as an XML attribute, with its spaces written as
+    underscores. A name that XML does not allow would make the file
+    unreadable, and one with an underscore would come back with a space.
+    """
+    if name == "":
+        return "A property needs a name"
+    if "_" in name:
+        return f"Property name '{name}' has an underscore: use a space instead"
+    if name == "xmlns" or _NAME_RE.fullmatch(name.replace(" ", "_")) is None:
+        return (
+            f"Property name '{name}' cannot be saved: use letters, digits, "
+            "spaces, '-' and '.', and do not start with a digit, '-' or '.'"
+        )
+    return None
+
+
 class PropertyNotifier(QObject):
     changed = pyqtSignal()
 
@@ -387,6 +418,10 @@ class PropertiesMixin:
         if name in self.properties:
             logger().error(f"Property '{name}' already exists")
             return None
+        # check name
+        if (error := propertyNameError(name)) is not None:
+            logger().error(error)
+            return None
         # check kind
         if kind not in (DataKind.STR, DataKind.TEXT):
             logger().error(f"Invalid property kind: {kind}")
@@ -413,6 +448,10 @@ class PropertiesMixin:
         # check for clash with existing property
         if new_name in self.properties:
             logger().error(f"Property '{new_name}' already exists")
+            return False
+        # check name
+        if (error := propertyNameError(new_name)) is not None:
+            logger().error(error)
             return False
         # get property instance
         property = self.properties[old_name]

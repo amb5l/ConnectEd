@@ -1,14 +1,16 @@
 from __future__ import annotations
 
-from typing          import Self
-from collections.abc import Sequence
+from typing            import Self
+from typing_extensions import override
+from collections.abc   import Sequence
 
-from PyQt6.QtWidgets import QWidget, QDialog, QVBoxLayout
+from PyQt6.QtWidgets import QWidget, QDialog, QMessageBox, QVBoxLayout
 
 from ....core.check import checked
 
 from ...graphics.properties import (
-    PropertyPending, PropertyAndLabelsEdit, PropertiesMixin
+    PropertyPending, PropertyAndLabelsEdit, PropertyAdd, PropertyChange,
+    PropertiesMixin, propertyNameError
 )
 
 from ...graphics.items.label import LabelItem
@@ -90,6 +92,22 @@ class PropertiesDialog(QDialog):
         layout.addWidget(self._main_widget)
         layout.addLayout(ok_cancel_layout)
         self.setLayout(layout)
+
+    @override
+    def accept(self : Self) -> None:
+        """Stay open if a new name cannot be used, and say why."""
+        for edit in self.getEdits():
+            if isinstance(edit.edit, PropertyAdd):
+                name = edit.edit.state.name
+            elif isinstance(edit.edit, PropertyChange):
+                name = edit.edit.name
+            else:
+                continue
+            if isinstance(name, str) \
+            and (error := propertyNameError(name)) is not None:
+                QMessageBox.warning(self, "Property name", error)
+                return
+        super().accept()
 
     @checked
     def getEdits(self : Self) -> list[PropertyAndLabelsEdit]:
