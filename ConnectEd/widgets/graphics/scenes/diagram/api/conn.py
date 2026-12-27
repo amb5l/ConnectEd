@@ -304,6 +304,49 @@ class DiagramSceneApiConnMixin:
         with maybeUndoMacro(host.undo_stack, "addSegment", undoable):
             self._addSegment(p1_or_node1, p2_or_node2, undoable)
 
+    def _nodesOnLine(self : Self, p1 : QPointF, p2 : QPointF) -> list[NodeItem]:
+        """The nodes along a line, in no particular order."""
+        host = asDiagramScene(self)
+        line_path = QPainterPath()
+        line_path.moveTo(p1)
+        line_path.lineTo(p2)
+        stroker = QPainterPathStroker()
+        stroker.setWidth(1.0)  # hit tolerance in scene units
+        stroker.setCapStyle(Qt.PenCapStyle.FlatCap)  # don't extend beyond endpoints
+        return [
+            item for item in host.items(stroker.createStroke(line_path))
+            if isinstance(item, NodeItem)
+        ]
+
+    @checked
+    def connectSegments(
+        self     : Self,
+        segments : Sequence[SegmentItem],
+        undoable : bool = False
+    ) -> None:
+        """Connect wires that have changed shape to any nodes that they now run
+        over, as drawing them there would."""
+        host = asDiagramScene(self)
+        for segment in segments:
+            node1, node2 = segment.node1(), segment.node2()
+            if segment.scene() is not host or segment.isLink() \
+            or node1 is None or node2 is None:
+                continue
+            line = segment.sceneLine()
+            if any(
+                not samePos(node, node1) and not samePos(node, node2)
+                for node in self._nodesOnLine(line.p1(), line.p2())
+            ):
+                # drawn again: a free end goes with the wire, a pin stays
+                host.removeSegment(segment, undoable)
+                host.addSegment(
+                    node1 if node1.scene() is host else line.p1(),
+                    node2 if node2.scene() is host else line.p2(),
+                    undoable
+                )
+            else:
+                host.cullRedundantNodes([node1, node2], undoable)
+
     def _addSegment(
         self        : Self,
         p1_or_node1 : QPointF | NodeItem,
@@ -336,18 +379,7 @@ class DiagramSceneApiConnMixin:
         if p1 == p2 and node1 != node2:
             cmdExec(host, CmdAddSegment(host, node1, node2), undoable)
             return
-        # get vertices items along line from p1 to p2
-        line_path = QPainterPath()
-        line_path.moveTo(p1)
-        line_path.lineTo(p2)
-        stroker = QPainterPathStroker()
-        stroker.setWidth(1.0)  # hit tolerance in scene units
-        stroker.setCapStyle(Qt.PenCapStyle.FlatCap)  # don't extend beyond endpoints
-        stroker_path = stroker.createStroke(line_path)
-        nodes = [
-            item for item in host.items(stroker_path) \
-                if isinstance(item, NodeItem)
-        ]
+        nodes = self._nodesOnLine(p1, p2)
         # sort by distance from p1. Of pins that are on each other, one that was
         # asked for goes first.
         nodes.sort(key=lambda v: v is not node1 and v is not node2)

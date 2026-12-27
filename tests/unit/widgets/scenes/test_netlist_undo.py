@@ -216,12 +216,11 @@ def test_random_edits_are_the_same_when_reopened(
     seed     : int,
     tmp_path : Path,
 ) -> None:
-    """Without two edits that are not the same yet: moving a port whose wires
-    stretch across others, and removing a wire from a junction, which can leave
-    a point part way along a straight wire."""
+    """Without one edit that is not the same yet: removing a wire from a
+    junction, which can leave a point part way along a straight wire."""
     scene = doc._object
     rng   = random.Random(seed)
-    edits = [edit for edit in EDITS if edit not in ("move", "unwire")]
+    edits = [edit for edit in EDITS if edit != "unwire"]
     path  = str(tmp_path / "top.sch.hdl.ce")
     log   : list[str] = []
     for _ in range(20):

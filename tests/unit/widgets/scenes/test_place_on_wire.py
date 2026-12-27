@@ -373,3 +373,45 @@ def test_a_new_name_is_still_one_undo_step(doc : HdlSchematicDiagramDoc) -> None
     scene.editProperty(port, port.properties["Name"], value="rst", undoable=True)
     assert scene.undo_stack.index() == index + 1
     assert port.node().degree() == 1
+
+
+@pytest.mark.parametrize("other", ["wire", "port", "corner"])
+def test_a_wire_stretched_across_a_node_connects(
+    doc      : HdlSchematicDiagramDoc,
+    other    : str,
+    tmp_path : Path,
+) -> None:
+    """The move_items tool stretches the wires of what it moves. One that then
+    ran over the end of another wire, a pin or a corner was not connected
+    there until the file was reopened (found after review December #39)."""
+    scene = doc._object
+    port  = PortItem()
+    port.setName("a")
+    port.setPos(0, 400)
+    scene.addItems([port], undoable=True)
+    scene.addSegment(port.node(), QPointF(100, 400), undoable=True)
+    target = QPointF(300, 400)
+    if other == "port":
+        pin = PortItem()
+        pin.setName("b")
+        pin.setPos(target)
+        scene.addItems([pin], undoable=True)
+    else:
+        scene.addSegment(target, QPointF(300, 600), undoable=True)
+        if other == "corner":
+            scene.addSegment(target, QPointF(320, 300), undoable=True)
+    before = _netlist(scene)
+    index  = scene.undo_stack.index()
+
+    scene.editMove([port], QPointF(500, 0), undoable=True)
+
+    subnet = scene.netlist.nodeSubnet(port.node())
+    assert subnet is not None
+    assert target in [node.scenePos() for node in subnet.nodes]
+    _assertSameWhenReopened(doc, tmp_path)
+    assert scene.undo_stack.index() == index + 1, "one undo step"
+    after = _netlist(scene)
+    scene.undo_stack.undo()
+    assert _netlist(scene) == before
+    scene.undo_stack.redo()
+    assert _netlist(scene) == after

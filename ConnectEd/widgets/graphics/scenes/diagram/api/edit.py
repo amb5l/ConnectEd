@@ -52,17 +52,22 @@ class DiagramSceneApiEditMixin:
     ) -> None:
         """Run a command that moves items, then connect their pins to any
         wires and pins they are now on, and no longer to pins they have left.
-        When undoable, this is one undo step."""
+        Wires that stretch connect to what they now run over. When undoable, this is one undo step."""
         host = asDiagramScene(self)
         nodes = [node for item in items for node in fixedNodes(item)]
         if not nodes:
             cmdExec(host, cmd, undoable)
             return
         links = host.links(nodes)
+        wires = list(dict.fromkeys(
+            segment for node in nodes for segment in node.segments()
+            if segment not in links
+        ))
         with maybeUndoMacro(host.undo_stack, cmd.text(), undoable):
             cmdExec(host, cmd, undoable)
             host.removeBrokenLinks(links, undoable)
             host.connectFixedNodes(nodes, undoable)
+            host.connectSegments(wires, undoable)
 
     @checked
     def editSelectAll(self : Self) -> None:
