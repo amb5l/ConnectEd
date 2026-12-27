@@ -208,3 +208,46 @@ def test_undo_still_works_after_a_refresh(scene : DiagramScene) -> None:
     first = _instances(scene)[0]
     assert _wire(scene, "b") in _pins(first)["b"].node().segments()
     assert _far_end(scene, "b") == _pins(first)["b"].node().scenePos()
+
+
+def _drawn(scene : DiagramScene) -> int:
+    """How many wires are drawn. A link between touching pins is hidden."""
+    return sum(
+        isinstance(item, SegmentItem) and item.isVisible() for item in scene.items()
+    )
+
+
+def _touch(scene : DiagramScene, name : str) -> PortItem:
+    """A port put directly on a pin of the second instance, which has no wires."""
+    node = _pins(_instances(scene)[1])[name].node()
+    port = PortItem()
+    port.setName(f"t_{name}")
+    port.setPos(node.scenePos())
+    scene.addItems([port], undoable=True)
+    assert scene.netlist.hasSegment(port.node(), node), "connected (#42)"
+    return port
+
+
+@pytest.mark.parametrize("gone", [False, True], ids=["moved", "removed"])
+def test_a_pin_that_leaves_one_it_was_on_is_disconnected(
+    scene : DiagramScene, gone : bool
+) -> None:
+    """Pins on each other are connected only while they touch (review December
+    #42). One that the edit leaves alone stays connected."""
+    left, kept = _touch(scene, "b"), _touch(scene, "a")
+    pins  = _pins(_instances(scene)[1])
+    wires = _drawn(scene)
+
+    def edit(editor : SymbolScene, edited : SymbolDefinitionItem) -> None:
+        pin = _pins(edited)["b"]
+        if gone:
+            pin.setParentItem(None)
+            editor.removeItem(pin)
+        else:
+            pin.setLoc(EdgeLoc(Edge.LEFT, 50.0))
+
+    _commit(scene, edit)
+    assert left.node().degree() == 0
+    assert pins["b"].node().degree() == 0
+    assert scene.netlist.hasSegment(kept.node(), pins["a"].node())
+    assert _drawn(scene) == wires, "no wire is drawn in its place"
