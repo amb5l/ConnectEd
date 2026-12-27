@@ -105,6 +105,10 @@ class Marquee:
         self.rubber_band.hide()
         self.point1 = None
 
+    def cancel(self : Self) -> None:
+        self.rubber_band.hide()
+        self.point1 = None
+
     def rect(self : Self) -> QRectF:
         prect = self.rubber_band.geometry().normalized() # physical coords
         return QRectF(

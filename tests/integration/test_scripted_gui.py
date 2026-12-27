@@ -18,6 +18,7 @@ from integration.gui.validators import (
     validateMainWindow,
     validateMainWidgets,
     validateMenus,
+    validateMouse,
     validateProperties,
     validateQuery,
     validateUnsavedClose,
@@ -41,6 +42,7 @@ def test(app : cs.App) -> None:
     validateGroupRotate(window)
     validateGripMenus(window)
     validateDuplicate(window)
+    validateMouse(window)
     validateProperties(window)
     validateQuery(window)
     validateLibraryMenus(window)

@@ -47,6 +47,10 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - **Query** (Ctrl+Q and the Edit menu) now works with items selected: it shows their properties in a small window. Before, it failed with an error.
 - **Save** and **Save As** now work when a library window is active, and so does **Theme**. Commands that need a diagram, such as **Select All** and **Properties**, are greyed out there. Before, they failed with an error.
 - Changing the theme now repaints every open window at once.
+- Pressing Esc while you drag out a selection or zoom rectangle, or pan, now removes the rectangle or the hand cursor.
+- Dragging a selection rectangle with Shift now adds to the selection, and with Ctrl toggles the items inside it. Before, both dropped the existing selection first.
+- Alt+click, where items overlap, now lets you choose which one to select. Before, choosing one failed with an error. Pressing Esc leaves the selection as it was.
+- **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - The log file no longer grows without limit, and is no longer written to whatever folder ConnectEd was started from. It is now kept with your other ConnectEd data (on Windows, `%LOCALAPPDATA%\ConnectEd\ConnectEd.log`), is capped at 1 MB, and keeps the three files before it. A `ConnectEd.log` left in another folder by an earlier version can be deleted.
 - Committing a change to a symbol in a diagram now updates the instances already placed there. A wire stays connected if the symbol still has a pin of that name, and follows the pin if it moved. A wire on a pin that was removed or renamed stays where it is, ending in free space where the pin was. Before, instances kept the old outline and pins until the diagram was reopened.
 - A saved symbol library now opens with its name and its symbols. Before, it opened empty and untitled.

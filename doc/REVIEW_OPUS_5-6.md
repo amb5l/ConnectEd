@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31 to #36, #38 to #52, #58, #59, #61, #63, #64, #65, #69, #72 and #73 are fixed, and #37, #53 and #60 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-27).** #31 to #36, #38 to #52, #58 to #61, #63, #64, #65, #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -89,7 +89,7 @@ I reproduced these by script, using a real window on Qt's offscreen platform. Bu
 | 57† | [views/diagram/\_\_init\_\_.py:91](../ConnectEd/widgets/graphics/views/diagram/__init__.py#L91) | Zoom and pan are reset each time a window is shown again, including after switching windows. Worth confirming on a real desktop. |
 | 58† | `graphics/query.py:106` | Edit > Query raises when an item is selected. **Fixed.** Every kind of value is shown as text, as in the Properties dialog, and the window is read-only. A second error, raised when a diagram was closed after using Query, is fixed too. |
 | 59† | `menu_bar/slots.py` | With a library window active, Select All, Properties, Query, Rotate and Theme are enabled but raise. Save is disabled. **Fixed:** Save, Save As, Close and Theme work with a library window active. Commands that need a diagram are greyed out, including Undo, Cut, Copy and Delete, which kept the last diagram's state. Changing the theme repaints every open window. |
-| 60† | `views/diagram/private.py`, `interaction/place.py:210` | Smaller faults: Esc leaves the marquee and the pan cursor behind. Esc after a polyline's first click leaves an invisible polyline that is saved. Shift+marquee drops the existing selection. The Alt+click chooser raises. Zoom Area with no area zooms to 1%. **Partly fixed:** Esc after a polyline's first click leaves nothing. |
+| 60† | `views/diagram/private.py`, `interaction/place.py:210` | Smaller faults: Esc leaves the marquee and the pan cursor behind. Esc after a polyline's first click leaves an invisible polyline that is saved. Shift+marquee drops the existing selection. The Alt+click chooser raises. Zoom Area with no area zooms to 1%. **Fixed.** Esc, or starting another command, clears the marquee and the pan cursor. A marquee with Shift adds to the selection and with Ctrl toggles; Ctrl dropped the selection too. Dismissing the Alt+click chooser leaves the selection as it was. Zoom Area with no area does nothing. |
 
 These navigator entries raise `NotImplementedError`: New Symbol, New Block, Duplicate and Delete on a library; Duplicate, Refresh, Replace and Delete on a diagram's symbol; and Copy and Paste with the navigator focused. The New and Delete buttons in the library window are not connected.†
 

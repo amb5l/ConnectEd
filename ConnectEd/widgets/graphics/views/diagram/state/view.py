@@ -27,6 +27,11 @@ class DiagramViewStateViewPan2(DiagramViewState):
     STATUS = "Pan: pick the second point"
 
     @override
+    def exit(self : Self) -> None:
+        self.view._pan_pos = None
+        self.view.unsetCursor()
+
+    @override
     def mouseLeftClick(
         self      : Self,
         vpos      : QPoint,
@@ -46,8 +51,6 @@ class DiagramViewStateViewPan2(DiagramViewState):
         vertical_scroll_bar.setValue(
             vertical_scroll_bar.value() - delta.y()
         )
-        self.view._pan_pos = None
-        self.view.setCursor(Qt.CursorShape.ArrowCursor)
         self.view.state.go(self.view.stateIdle)
 
     @override
@@ -136,13 +139,19 @@ class DiagramViewStateViewZoomArea2(DiagramViewState):
     STATUS = "Zoom Window: pick the second point"
 
     @override
+    def exit(self : Self) -> None:
+        self.view.marquee.cancel()
+
+    @override
     def mouseLeftClick(self : Self,
         vpos      : QPoint,
         spos      : QPointF,
         modifiers : MouseModifier
     ) -> None:
         self.view.marquee.end(vpos)
-        self.view._zoomRect(self.view.marquee.rect())
+        rect = self.view.marquee.rect()
+        if rect.width() > 0 and rect.height() > 0:
+            self.view._zoomRect(rect)
         self.view.state.go(self.view.stateIdle)
 
     @override

@@ -72,6 +72,11 @@ class DiagramViewState:
         """Override when the state needs setup beyond go()'s interaction install."""
         pass
 
+    def exit(self : Self) -> None:
+        """Override when the state leaves something to clear up, however it
+        ends: finished, cancelled, or replaced by another command."""
+        pass
+
     @checked
     def go(
         self        : Self,
@@ -84,6 +89,7 @@ class DiagramViewState:
         elif isinstance(items, QGraphicsItem):
             items = [items]
         self._setInteraction(interaction)
+        self.view.state.exit()
         self.view.state = state
         window().statusBar().status.setText(
             statusText(state.STATUS, items, self.scene)

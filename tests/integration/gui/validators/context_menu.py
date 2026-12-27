@@ -38,7 +38,6 @@ def _newDiagramView(window : Window) -> tuple[HdlSchematicDiagramDoc, DiagramVie
 def _contextMenuAction(view : DiagramView, spos : QPointF, text : str) -> None:
     """Open the view's context menu at a scene point and trigger an action."""
     menus : list[Menu] = []
-    exec_ = Menu.exec
     Menu.exec = lambda self, *args, **kwargs: menus.append(self)  # type: ignore[method-assign, assignment, misc]
     try:
         vpos = view.mapFromScene(spos)
@@ -48,7 +47,7 @@ def _contextMenuAction(view : DiagramView, spos : QPointF, text : str) -> None:
             QContextMenuEvent.Reason.Mouse, vpos, viewport.mapToGlobal(vpos)
         ))
     finally:
-        Menu.exec = exec_  # type: ignore[method-assign]
+        del Menu.exec  # uncovers QMenu's; assigning that here would unbind it
     assert len(menus) == 1, "the context menu was not shown"
     actions = [a for a in menus[0].actions() if a.text() == text]
     assert len(actions) == 1, (

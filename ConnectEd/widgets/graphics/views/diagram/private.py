@@ -235,22 +235,30 @@ class DiagramViewPrivateMixin:
         fresh = modifiers == MouseModifier.NONE
         toggle = modifiers & MouseModifier.CTRL
         # helper function
-        def _selectItem(
-            item : QGraphicsItem,
-            prev : bool | None = None  # initial selection state if known
-        ) -> None:
-            prev = prev or item.isSelected()
+        def _selectItem(item : QGraphicsItem) -> None:
             if fresh:
                 if [item] != selected_items:
                     scene.clearSelection()
                 elif isinstance(item, ItemSelectMixin) and item.isSelected():
                     item.cycleSelectMode()
                     return
-            item.setSelected(not prev if toggle else True)
+            item.setSelected(not item.isSelected() if toggle else True)
         # perform selection
         if len(items) > 1 and choice: # multiple choice case
-            # record initial selection state
-            init_sel = {item: item.isSelected() for item in items}
+            # The item under the pointer in the menu is shown selected, so
+            # start each time from the selection as it was.
+            modes = {
+                item: item.selectMode() for item in selected_items
+                if isinstance(item, ItemSelectMixin)
+            }
+            def _restore() -> None:
+                for item in scene.selectedItems():
+                    if item not in selected_items:
+                        item.setSelected(False)
+                for item in selected_items:
+                    item.setSelected(True)
+                for item, mode in modes.items():
+                    item.setSelectMode(mode)
             # build and display selection choices menu (top down item order)
             menu = Menu(host)
             menu.setStyleSheet("""
@@ -265,25 +273,22 @@ class DiagramViewPrivateMixin:
                     color: palette(highlighted-text);
                 }
             """)
-            def _onHover(action):
-                for item in items:
-                    item.setSelected(init_sel[item])
-                item = action.data() if action else None
-                if item:
-                    _selectItem(item, init_sel[item])
+            def _onHover(action : QAction) -> None:
+                _restore()
+                _selectItem(action.data())
             for item in items:
                 text = f"{item.__class__.__name__.replace('Item', '')}"
-                action = QAction(text, host)
+                action = QAction(text, menu)
                 action.setData(item)
-                action.triggered.connect(
-                    lambda checked, item, prev=init_sel[item]:
-                    _selectItem(item, prev)
-                )
                 menu.addAction(action)
             menu.hovered.connect(_onHover)
             menu.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             menu.setFocus()
-            menu.exec(host.mapToGlobal(host.mapFromScene(pos)))
+            chosen = menu.exec(host.mapToGlobal(host.mapFromScene(pos)))
+            _restore()
+            if chosen is not None:
+                _selectItem(chosen.data())
+            menu.deleteLater()
         elif items: # single or top item case
             _selectItem(items[0])
         elif fresh:
@@ -316,7 +321,9 @@ class DiagramViewPrivateMixin:
                 scene.clearSelection()
             item.setSelected(True)
             return True
-        scene.clearSelection()
+        # a marquee with shift adds to the selection, and with ctrl toggles
+        if not modifiers & (MouseModifier.CTRL | MouseModifier.SHIFT):
+            scene.clearSelection()
         return False
 
     @checked

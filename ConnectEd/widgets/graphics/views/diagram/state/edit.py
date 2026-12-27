@@ -60,6 +60,10 @@ class DiagramViewStateEditSelectArea2(DiagramViewState):
     STATUS = "Select: complete the marquee selection"
 
     @override
+    def exit(self : Self) -> None:
+        self.view.marquee.cancel()
+
+    @override
     def mouseLeftClick(
         self      : Self,
         vpos      : QPoint,
@@ -67,7 +71,7 @@ class DiagramViewStateEditSelectArea2(DiagramViewState):
         modifiers : MouseModifier
     ) -> None:
         self.view.marquee.end(vpos)
-        self.view._selectRect(self.view.marquee.rect(), modifiers & MouseModifier.CTRL)
+        self.view._selectRect(self.view.marquee.rect(), modifiers)
         self.view.state.go(self.view.stateIdle)
 
     @override
