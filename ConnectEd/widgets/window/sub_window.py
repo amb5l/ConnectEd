@@ -1,5 +1,6 @@
 from typing import Self
 
+from PyQt6.QtCore    import Qt
 from PyQt6.QtWidgets import QMdiSubWindow, QWidget
 from PyQt6.QtGui     import QCloseEvent
 
@@ -20,6 +21,8 @@ class DocSubWindow(QMdiSubWindow):
 
     ) -> None:
         super().__init__(parent)
+        # A window that is only hidden still counts as open
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self._binding = binding
 
     def closeEvent(self : Self, closeEvent : QCloseEvent | None) -> None:  # noqa: N803
@@ -38,8 +41,12 @@ class DocSubWindow(QMdiSubWindow):
             return
         # allow doc to clean up (after accepted, before destruction)
         doc.onSubWindowClosed(self)
-        # done
+        # done: it is deleted later, but is no longer one of the open windows
+        from .mdi_area import MdiArea
+        mdi_area = self.mdiArea()
         super().closeEvent(closeEvent)
+        if isinstance(mdi_area, MdiArea):
+            mdi_area.forgetSubWindow(self)
 
     def docBinding(self : Self) -> DocBinding | None:
         return self._binding

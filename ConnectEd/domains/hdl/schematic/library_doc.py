@@ -48,7 +48,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
 
     # instance attributes
     _scenes   : dict[SymbolDefinitionItem, SymbolScene]
-    _modified : set[SymbolDefinitionItem]
+    _modified : set[SymbolDefinitionItem]  # committed or renamed, not yet saved
 
     def __init__(self : Self, name : str | None = None) -> None:
         self._path     = ""
@@ -333,8 +333,9 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
                 if isinstance(subject, SymbolDefinitionItem) \
                 and subject in self._scenes:
                     scene = self._scenes[subject]
-                    if not scene.undo_stack.isClean():
-                        self._modified.add(subject)
+                    # commands left in a scene's stack abort the process when
+                    # the scene is freed
+                    scene.undo_stack.clear()
                     del self._scenes[subject]
         # clean up display labels
         window().mdiArea().onSubWindowsChanged()
@@ -360,8 +361,8 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
             self._object.commitSymbolAndTell(subject, scene)
         else:
             raise RuntimeError("Bad subject")
-        scene.undo_stack.setClean()
         self._modified.add(subject)
+        scene.undo_stack.setClean()
 
     @override
     @checked
@@ -433,12 +434,8 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         from ....widgets.graphics.items.symbol import SymbolDefinitionItem
         if not isinstance(subject, SymbolDefinitionItem):
             raise TypeError("Bad subject")
-        if not clean:
-            if subject not in self._modified:
-                self._modified.add(subject)
-        else:
-            if subject in self._modified:
-                self._modified.remove(subject)
+        # An editor's own changes are in its undo stack. They are not added to
+        # _modified: discarding them must not forget an earlier commit.
         self.onChanged()
 
 

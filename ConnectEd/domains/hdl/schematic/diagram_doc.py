@@ -322,8 +322,9 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
                 if isinstance(subject, SymbolDefinitionItem) \
                 and subject in self._scenes:
                     scene = self._scenes[subject]
-                    if not scene.undo_stack.isClean():
-                        self._modified.append(subject)
+                    # commands left in a scene's stack abort the process when
+                    # the scene is freed
+                    scene.undo_stack.clear()
                     del self._scenes[subject]
         # clean up display labels
         window().mdiArea().onSubWindowsChanged()

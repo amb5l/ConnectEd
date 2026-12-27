@@ -28,6 +28,7 @@ def _answer(choice : str) -> Callable[[], None]:
         )
         button = {
             "save"    : modal._commit_button,
+            "commit"  : modal._commit_button,
             "discard" : modal._discard_button,
             "cancel"  : modal._cancel_button,
         }[choice]

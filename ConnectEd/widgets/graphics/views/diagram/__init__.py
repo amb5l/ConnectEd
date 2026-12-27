@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from typing            import Self
-from typing_extensions import override
-from math              import ceil
+from typing import Self
+from math   import ceil
 
 from PyQt6.QtCore    import Qt, QPoint, QPointF, QRectF
 from PyQt6.QtWidgets import QGraphicsView, QGraphicsTextItem
 from PyQt6.QtGui     import QPen, QPainter, \
-                            QKeyEvent, QShowEvent, QResizeEvent, QCloseEvent
+                            QKeyEvent, QShowEvent, QResizeEvent
 
 from .....app                     import logger, settings
 
@@ -181,20 +180,3 @@ class DiagramSubWindow(DocSubWindow):
         binding : DocBinding | None = None,
     ) -> None:
         super().__init__(parent, binding)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-
-    @override
-    def closeEvent(self : Self, closeEvent : QCloseEvent | None) -> None:  # noqa: N803
-        if closeEvent is None:
-            logger().warning("No close event")
-            return
-        super().closeEvent(closeEvent)
-        if isinstance(widget := self.widget(), DiagramView):
-            scene = widget.scene()
-            if scene and scene.undo_stack:
-                try:
-                    scene.undo_stack.canUndoChanged.disconnect()
-                    scene.undo_stack.canRedoChanged.disconnect()
-                    scene.selectionChanged.disconnect()
-                except TypeError: # workaround for Qt cleanup
-                    pass

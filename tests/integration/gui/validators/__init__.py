@@ -10,6 +10,7 @@ from .main_widgets import validateMainWidgets
 from .menus        import validateMenus
 from .rotate       import validateGroupRotate
 from .unsupported  import validateUnsupportedDocs
+from .windows      import validateWindows
 
 __all__ = [
     "validateContextRotate",
@@ -23,4 +24,5 @@ __all__ = [
     "validateMenus",
     "validateUnsavedClose",
     "validateUnsupportedDocs",
+    "validateWindows",
 ]

@@ -18,6 +18,7 @@ from integration.gui.validators import (
     validateMenus,
     validateUnsavedClose,
     validateUnsupportedDocs,
+    validateWindows,
 )
 
 
@@ -38,6 +39,7 @@ def test(app : cs.App) -> None:
     validateErrorRecovery(window)
     validateUnsupportedDocs(window)
     validateUnsavedClose(window)
+    validateWindows(window)
 
     print("test finished")
 

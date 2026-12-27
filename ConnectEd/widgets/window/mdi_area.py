@@ -4,6 +4,7 @@ from typing import Self
 
 from PyQt6.QtCore    import Qt
 from PyQt6.QtWidgets import QMdiArea, QWidget
+from PyQt6           import sip
 
 from ...app        import window
 
@@ -114,6 +115,13 @@ class MdiArea(QMdiArea):
             self._mru.append(widget)
         self.onSubWindowsChanged()
 
+    @checked
+    def forgetSubWindow(self : Self, subwindow : DocSubWindow) -> None:
+        """Drop a subwindow that has closed and is about to be deleted."""
+        if subwindow in self._mru:
+            self._mru.remove(subwindow)
+        self.onSubWindowsChanged()
+
     def nextSubWindow(self : Self) -> None:
         self._activateSubWindowIndexOffset(1)
 
@@ -151,18 +159,12 @@ class MdiArea(QMdiArea):
     ) -> None:
         if not isinstance(subwindow, DocSubWindow):
             return
-        try:
-            self._mru.remove(subwindow)
-        except ValueError:
-            pass
+        if subwindow not in self._mru:
+            return  # being added or closed
+        self._mru.remove(subwindow)
         self._mru.insert(0, subwindow)
 
-    def _onSubWindowDestroyed(
-        self      : Self,
-        subwindow : DocSubWindow
-    ) -> None:
-        try:
-            self._mru.remove(subwindow)
-        except ValueError:
-            pass
+    def _onSubWindowDestroyed(self : Self) -> None:
+        # for one that was deleted without being closed
+        self._mru = [window for window in self._mru if not sip.isdeleted(window)]
         self.onSubWindowsChanged()
