@@ -109,3 +109,15 @@ def test_session_save_reports_result(
     assert not session.save(doc), "no path yet: nothing to save to"
     assert session.saveAs(doc, str(tmp_path / "s.sch.hdl.ce"))
     assert session.save(doc)
+
+
+def test_an_empty_diagram_can_be_reopened(
+    connect_ed_app : ConnectEdApp,
+    tmp_path       : Path,
+) -> None:
+    """It was saved without its scene element (review December #33)."""
+    path = str(tmp_path / "empty.sch.hdl.ce")
+    assert _newDoc(with_rects=0).save(path)
+    loaded = HdlSchematicDiagramDoc.load(path)
+    assert loaded is not None
+    assert loaded.name() == "FileTest"

@@ -83,7 +83,7 @@ class DiagramSceneXmlMixin:
             items = [items]
         # filter out unparented items
         items = [item for item in items if item.parentItem() is None]
-        if not items:
+        if not items and not full_scene:
             return
         # output
         token    = None
