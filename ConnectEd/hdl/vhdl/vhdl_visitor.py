@@ -202,30 +202,28 @@ class VhdlVisitor(ParseTreeVisitor):
         """Extract generics from generic clause."""
         generics : list[VhdlGeneric] = []
         for element_ctx in ctx.rule_InterfaceElement():
-            generic = self.visitInterfaceElement(element_ctx)
-            if generic is not None:
-                generics.append(generic)
+            generics.extend(self.visitInterfaceElement(element_ctx))
         return generics
 
     def visitInterfaceElement(
         self : Self,
         ctx  : vhp.Rule_InterfaceElementContext
-    ) -> VhdlGeneric | None:
-        """Extract generic."""
+    ) -> list[VhdlGeneric]:
+        """Extract the generics of one declaration, which may name several."""
         from .vhdl_model import VhdlGeneric
 
         declaration = ctx.rule_InterfaceDeclaration()
         if declaration is None:
-            return None
+            return []
         constant = declaration.rule_InterfaceConstantDeclaration()
         if constant is None:
-            return None
+            return []
         identifiers = self.extractIdentifierList(constant.constantNames)
-        type_ = self.extractSubtypeIndication(constant.subtypeIndication)
+        type_ = self.extractSource(constant.subtypeIndication)
         default = ""
         if constant.defaultValue:
             default = self.extractExpression(constant.defaultValue)
-        return VhdlGeneric(identifiers[0], type_, default)
+        return [VhdlGeneric(name, type_, default) for name in identifiers]
 
     def visitPortClause(
         self : Self,
@@ -239,7 +237,7 @@ class VhdlVisitor(ParseTreeVisitor):
         port_declarations = ctx.rule_InterfaceSignalDeclaration()
         prev_end_line = None
         for i, port_ctx in enumerate(port_declarations):
-            port = self.visitInterfaceSignalDeclaration(port_ctx)
+            ports = self.visitInterfaceSignalDeclaration(port_ctx)
             current_start_line = port_ctx.start.line
             current_end_line = port_ctx.stop.line
             group_boundary = False
@@ -250,7 +248,7 @@ class VhdlVisitor(ParseTreeVisitor):
                 group_name = f"Group {len(port_groups) + 1}"
                 port_groups.append(VhdlPortGroup(group_name, current_group))
                 current_group = []
-            current_group.append(port)
+            current_group.extend(ports)
             prev_end_line = current_end_line
             is_last = (i == len(port_declarations) - 1)
             if is_last and current_group:
@@ -264,24 +262,26 @@ class VhdlVisitor(ParseTreeVisitor):
     def visitInterfaceSignalDeclaration(
         self : Self,
         ctx  : vhp.Rule_InterfaceSignalDeclarationContext
-    ) -> VhdlPort:
-        """Extract port from interface signal declaration."""
+    ) -> list[VhdlPort]:
+        """Extract the ports of one declaration, which may name several."""
         from .vhdl_model import VhdlPort
 
         identifiers = self.extractIdentifierList(ctx.rule_IdentifierList())
-        mctx = ctx.getChild(2)  # Based on grammar structure
-        simple_mode = mctx.rule_SimpleModeIndication()
-        mctx = simple_mode.rule_Mode()
-        mode = mctx.name.text.lower()
-        type_indication = simple_mode.rule_InterfaceTypeIndication()
-        datatype = self.extractSubtypeIndication(type_indication.rule_SubtypeIndication())
-
-        # Extract default value if present
-        default = ""
-        if simple_mode.defaultValue:
-            default = self.extractExpression(simple_mode.defaultValue)
-
-        return VhdlPort(identifiers[0], mode, datatype, default)
+        default     = ""
+        simple_mode = ctx.modeName.rule_SimpleModeIndication()
+        if simple_mode is None:
+            # VHDL-2019 mode view: "view <name> [of <subtype>]"
+            view     = self.extractSource(ctx.modeName)
+            mode     = "view"
+            datatype = view[len(mode):].strip()
+        else:
+            mode_ctx = simple_mode.rule_Mode()
+            # the mode is optional, and is "in" if it is left out
+            mode     = "in" if mode_ctx is None else mode_ctx.name.text.lower()
+            datatype = self.extractSource(simple_mode.rule_InterfaceTypeIndication())
+            if simple_mode.defaultValue:
+                default = self.extractExpression(simple_mode.defaultValue)
+        return [VhdlPort(name, mode, datatype, default) for name in identifiers]
 
     def extractIdentifierList(
         self : Self,
@@ -291,11 +291,11 @@ class VhdlVisitor(ParseTreeVisitor):
         tokens = ctx.LIT_IDENTIFIER()
         return [token.getText() for token in tokens] if tokens else []
 
-    def extractSubtypeIndication(
+    def extractSource(
         self : Self,
-        ctx  : vhp.Rule_SubtypeIndicationContext
+        ctx  : ParserRuleContext
     ) -> str:
-        """Extract subtype indication string preserving whitespace."""
+        """The source text of a construct, whitespace preserved."""
         # Use the source interval to preserve whitespace
         input_stream = ctx.start.getInputStream()
         start_index = ctx.start.start

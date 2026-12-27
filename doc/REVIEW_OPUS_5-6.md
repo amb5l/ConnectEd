@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31, #33, #34, #51, #61, #63, #64, #65 and #69 are fixed, and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-27).** #31, #33, #34, #51, #61, #63, #64, #65, #69, #72 and #73 are fixed, and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -40,7 +40,7 @@ In order. Steps 1 to 3 come before any FSM work on the canvas.
 7. **FSM Phase 0 and 1b** (parameters, signals, canvas items), once steps 1 to 3 are done.
 8. **Reword the README now.** It still claims Verilog support, HDL export and HDL parsing, and the app has none of them.
 
-If you want a visible HDL feature sooner, creating a block from a VHDL entity is the closest, because the parser exists. Fix #72 first: it silently drops ports.
+If you want a visible HDL feature sooner, creating a block from a VHDL entity is the closest, because the parser exists. (#72, which silently dropped ports, is fixed.)
 
 ## 3. New bugs
 
@@ -113,8 +113,8 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 |---|---|---|
 | 70† | [items/segment.py:154](../ConnectEd/widgets/graphics/items/segment.py#L154), `netlist.py:308` | **Labelled wires scale very badly.** With 200 labelled wires, Select All took 1 s and deselecting took 110 s. With 400, loading took 28 s. Every label lookup scans the whole scene. The `jarv` example (35 wires) is fine. Times are approximate, as the machine was busy. |
 | 71† | `scenes/diagram/xml.py` | Saving an unchanged file reorders its items, defaults and netlist, so version-control diffs are noisy. Undoing a delete can also change the stacking order. |
-| 72 | [vhdl_visitor.py:228, 284](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L228) | **The VHDL parser keeps only the first name in a list.** `clk, rst : in std_logic` gives `clk` and drops `rst`, with no error. Generics have the same fault. |
-| 73 | [vhdl_visitor.py:275](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L275) | A port with no mode (`a : bit`, legal VHDL) makes the whole entity vanish, with only a printed warning. |
+| 72 | [vhdl_visitor.py:228, 284](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L228) | **The VHDL parser keeps only the first name in a list.** `clk, rst : in std_logic` gives `clk` and drops `rst`, with no error. Generics have the same fault. **Fixed:** each name is a port or generic, in the same group. |
+| 73 | [vhdl_visitor.py:275](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L275) | A port with no mode (`a : bit`, legal VHDL) makes the whole entity vanish, with only a printed warning. **Fixed:** it is an input, as the language says. `signal a : in bit` and VHDL-2019 mode views (`a : view master of bus_t`, read as mode `view`) lost the entity too, and are read now. |
 
 ## 4. Project health
 
