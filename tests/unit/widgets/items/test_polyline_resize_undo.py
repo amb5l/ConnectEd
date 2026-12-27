@@ -10,11 +10,11 @@ from PyQt6.QtCore import QPointF
 
 from ConnectEd.app import ConnectEdApp
 
-from ConnectEd.widgets.graphics.items.grip      import HandleGripItem, MoveGripItem, \
-                                                       ResizeGripItem
-from ConnectEd.widgets.graphics.items.polyline  import PolylineItem, PolylineResizeGripItem
-from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
-from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
+from ConnectEd.widgets.graphics.items.block    import BlockItem
+from ConnectEd.widgets.graphics.items.grip     import HandleGripItem, MoveGripItem, \
+                                                      ResizeGripItem
+from ConnectEd.widgets.graphics.items.polyline import PolylineItem, PolylineResizeGripItem
+from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
 
 State = tuple[QPointF, list[QPointF]]
 
@@ -68,10 +68,10 @@ def test_a_polyline_has_its_own_resize_grips(
 
 
 def test_other_items_keep_the_plain_resize_grip(scene : DiagramScene) -> None:
-    rect = RectangleItem(QPointF(0, 0))
-    scene.addItem(rect)
-    rect.setSelected(True)
-    grips = _grips(scene, rect)
+    block = BlockItem(QPointF(0, 0))
+    scene.addItem(block)
+    block.setSelected(True)
+    grips = _grips(scene, block)
     assert type(grips["Bottom Right"]) is ResizeGripItem
     assert type(grips["Middle Center"]) is MoveGripItem
 

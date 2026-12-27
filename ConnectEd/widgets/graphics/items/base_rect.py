@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Self, overload
+from typing            import Self, overload
+from typing_extensions import override
 
 from PyQt6.QtCore    import QPointF, QRectF, QSizeF
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, \
@@ -13,6 +14,8 @@ from ....core.types import RectHandleId, DataKind
 
 from ..properties     import PropertySpec, PropertiesMixin
 
+from .grip import ResizeGripItem
+
 from .mixin.transform import ItemTransformMixin
 from .mixin.handle    import ItemRectHandlesMixin
 from .mixin.primary   import PrimaryItemMixin
@@ -20,6 +23,33 @@ from .mixin.primary   import PrimaryItemMixin
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..views.diagram  import DiagramView
+
+
+class RectResizeGripItem(ResizeGripItem):
+    """Grip for resizing rectangles and ellipses."""
+
+    @override
+    @checked
+    def moveSave(self : Self) -> tuple[QPointF, QRectF]:  # pyright: ignore[reportIncompatibleMethodOverride]
+        """The item's position and rectangle.
+
+        Moving the grip back does not undo a resize that reached the minimum
+        size or went past the opposite side.
+        """
+        item = self.item()
+        if not isinstance(item, QGraphicsRectItem | QGraphicsEllipseItem):
+            raise TypeError("Bad item")
+        return item.pos(), item.rect()
+
+    @override
+    @checked
+    def moveRestore(self : Self, state : tuple[QPointF, QRectF]) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+        item = self.item()
+        if not isinstance(item, QGraphicsRectItem | QGraphicsEllipseItem):
+            raise TypeError("Bad item")
+        pos, rect = state
+        item.setRect(rect)  # moves the transform origin, so before the position
+        item.setPos(pos)
 
 
 class BaseRectangleMixin(

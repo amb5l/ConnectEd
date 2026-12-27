@@ -13,6 +13,7 @@ from ConnectEd.core.types import Direction, Edge
 from ConnectEd.widgets.menu import Menu
 
 from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
+from ConnectEd.widgets.graphics.items.base_rect  import RectResizeGripItem
 from ConnectEd.widgets.graphics.items.block      import BlockItem
 from ConnectEd.widgets.graphics.items.block_pin  import BlockPinItem
 from ConnectEd.widgets.graphics.items.grip       import GripItem, MoveGripItem, ResizeGripItem
@@ -126,7 +127,7 @@ def validateGripMenus(window : Window) -> None:
     rect.setSelected(True)
 
     # resize grip: Resize changes the size
-    grip = _grip(rect, ResizeGripItem)
+    grip = _grip(rect, RectResizeGripItem)
     size = rect.sceneBoundingRect().size()
     steps = scene.undo_stack.count()
     start = grip.scenePos()
@@ -138,10 +139,10 @@ def validateGripMenus(window : Window) -> None:
 
     # move grips, and the moves a resize grip offers: the item moves
     for cls, text in [
-        (MoveGripItem,   "Slide"),
-        (MoveGripItem,   "Move"),
-        (ResizeGripItem, "Slide"),
-        (ResizeGripItem, "Move"),
+        (MoveGripItem,       "Slide"),
+        (MoveGripItem,       "Move"),
+        (RectResizeGripItem, "Slide"),
+        (RectResizeGripItem, "Move"),
     ]:
         grip = _grip(rect, cls)
         pos  = rect.pos()
