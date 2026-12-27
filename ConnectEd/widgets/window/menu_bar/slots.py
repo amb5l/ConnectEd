@@ -5,7 +5,8 @@ import functools
 from typing          import Self, TypeVar, cast
 from collections.abc import Callable
 
-from PyQt6.QtWidgets import QApplication, QMdiSubWindow, QMessageBox, QWidget
+from PyQt6.QtWidgets import QApplication, QGraphicsView, QMdiSubWindow, \
+                            QMessageBox, QWidget
 
 from ....app                            import logger, settings, window
 
@@ -288,17 +289,19 @@ class Slots:
     def viewGridSnap(self : Self, view : DiagramView, checked : bool) -> None:
         view.viewGridSnap(checked)
 
-    @withMdiWidget(DiagramView)
-    def viewThemeDark(self : Self, view : DiagramView) -> None:
-        settings().set("display/theme", "dark")
-        if (scene := view.scene()) is not None:
-            scene.update()
+    def viewThemeDark(self : Self) -> None:
+        self._setTheme("dark")
 
-    @withMdiWidget(DiagramView)
-    def viewThemeLightMono(self : Self, view : DiagramView) -> None:
-        settings().set("display/theme", "light_mono")
-        if (scene := view.scene()) is not None:
-            scene.update()
+    def viewThemeLightMono(self : Self) -> None:
+        self._setTheme("light_mono")
+
+    @staticmethod
+    def _setTheme(theme : str) -> None:
+        settings().set("display/theme", theme)
+        # items follow the setting themselves, but a view's background does not
+        for view in window().findChildren(QGraphicsView):
+            if (viewport := view.viewport()) is not None:
+                viewport.update()
 
     @withMdiWidget(DiagramView)
     def placePort(self : Self, view : DiagramView) -> None:

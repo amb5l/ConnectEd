@@ -5,6 +5,7 @@ from .close        import validateUnsavedClose
 from .context_menu import validateContextRotate, validateDuplicate, validateGripMenus
 from .diagram      import validateDiagram
 from .errors       import validateErrorRecovery
+from .library      import validateLibraryMenus
 from .main_window  import validateMainWindow
 from .main_widgets import validateMainWidgets
 from .menus        import validateMenus
@@ -22,6 +23,7 @@ __all__ = [
     "validateGripMenus",
     "validateGroupRotate",
     "validateHelpAbout",
+    "validateLibraryMenus",
     "validateMainWindow",
     "validateMainWidgets",
     "validateMenus",

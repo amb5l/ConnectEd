@@ -184,30 +184,32 @@ class Actions:
                 s.undo_stack.canRedoChanged.disconnect(self.onCanRedoChanged)
             except RuntimeError: # workaround for Qt cleanup
                 pass
+        # a library window has a document, but no diagram
+        has_doc = isinstance(subwindow, DocSubWindow) \
+            and subwindow.docBinding() is not None
+        self.fileSave        .setEnabled(has_doc)
+        self.fileSaveAs      .setEnabled(has_doc)
+        self.fileClose       .setEnabled(isinstance(subwindow, DocSubWindow))
         scene = None
-        if isinstance(subwindow, DocSubWindow):
-            if isinstance(widget := subwindow.widget(), DiagramView):
-                scene = widget.scene()
-                if isinstance(scene, DiagramScene):
-                    self._scene = scene
-                    self.onCanUndoChanged(scene.undo_stack.canUndo())
-                    self.onCanRedoChanged(scene.undo_stack.canRedo())
-                    self.onSelectionChanged()
-                    self.onClipboardDataChanged()
-                    # each view has its own grid
-                    self.viewGridDisplay.setChecked(widget.grid.display)
-                    self.viewGridSnap.setChecked(widget.grid.snap)
-                else:
-                    logger().warning("Bad scene")
-                    self._scene = None
+        if isinstance(subwindow, DocSubWindow) \
+        and isinstance(widget := subwindow.widget(), DiagramView):
+            if isinstance(view_scene := widget.scene(), DiagramScene):
+                scene = view_scene
+                # each view has its own grid
+                self.viewGridDisplay.setChecked(widget.grid.display)
+                self.viewGridSnap.setChecked(widget.grid.snap)
             else:
-                logger().warning("Bad widget")
-                self._scene = None
+                logger().warning("Bad scene")
+        self._scene = scene
+        # the rest need a diagram
         en = scene is not None
-        self.fileSave        .setEnabled(en)
-        self.fileSaveAs      .setEnabled(en)
-        self.editDuplicate   .setEnabled(en)
-        self.editAppearance  .setEnabled(en)
+        self.editCancel      .setEnabled(en)
+        self.editSelectArea  .setEnabled(en)
+        self.editSelectAll   .setEnabled(en)
+        self.editProperties  .setEnabled(en)
+        self.editQuery       .setEnabled(en)
+        self.editRotateCW    .setEnabled(en)
+        self.editRotateCCW   .setEnabled(en)
         self.viewZoomAll     .setEnabled(en)
         self.viewZoomSheet   .setEnabled(en)
         self.viewZoomArea    .setEnabled(en)
@@ -220,17 +222,28 @@ class Actions:
         self.viewPanRight    .setEnabled(en)
         self.viewGridDisplay .setEnabled(en)
         self.viewGridSnap    .setEnabled(en)
+        self.placePort       .setEnabled(en)
+        self.placeGate       .setEnabled(en)
         self.placeBlock      .setEnabled(en)
+        self.placeBlockPin   .setEnabled(en)
+        self.placeSymbolPin  .setEnabled(en)
+        self.placeConnection .setEnabled(en)
+        self.placeTap        .setEnabled(en)
+        self.placeNetLabel   .setEnabled(en)
+        self.placeLine       .setEnabled(en)
         self.placeRectangle  .setEnabled(en)
+        self.placeEllipse    .setEnabled(en)
+        self.placePolyline   .setEnabled(en)
         self.placeText       .setEnabled(en)
+        self.onCanUndoChanged(scene is not None and scene.undo_stack.canUndo())
+        self.onCanRedoChanged(scene is not None and scene.undo_stack.canRedo())
+        self.onSelectionChanged()
+        self.onClipboardDataChanged()
         if scene is not None:
             # connect signals
             scene.selectionChanged.connect(self.onSelectionChanged)
             scene.undo_stack.canUndoChanged.connect(self.onCanUndoChanged)
             scene.undo_stack.canRedoChanged.connect(self.onCanRedoChanged)
-            self.onClipboardDataChanged()
-            self.onSelectionChanged()
-        self._scene = scene
 
     def onSelectionChanged(self : Self) -> None:
         try:
@@ -249,7 +262,9 @@ class Actions:
             raise RuntimeError("No clipboard")
         mime_data = clipboard.mimeData()
         self.editPaste.setEnabled(
-            mime_data is not None and mime_data.hasFormat(MIME_TYPE)
+            self._scene is not None
+            and mime_data is not None
+            and mime_data.hasFormat(MIME_TYPE)
         )
 
     def onCanUndoChanged(self : Self, canUndo : bool) -> None:  # noqa E803
