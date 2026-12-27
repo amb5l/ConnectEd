@@ -1,0 +1,201 @@
+# ConnectEd review, December 2026
+
+Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, `EXPRESSIONS.md` and `PARAMETERS.md`. This follows on from [REVIEW.md](REVIEW.md). Bug numbers continue from its §3, so #1 to #30 are there and #31 onwards are here.
+
+## 1. Summary
+
+> **Status (2026-12-27).** #31, #33, #34, #51, #61, #64, #65 and #69 are fixed, and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+
+ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
+
+**It is not yet safe for real work, though.** This review found 43 further bugs. The worst of them lose work or silently change the circuit:
+
+- **Symbol edits made in a diagram cannot be saved.** Commit raises `NameError` and the edits are lost. (#31)
+- **Saving during a move writes a file without the moved wires**, and marks the document clean. (#32)
+- **An empty diagram saves "successfully" to a file that cannot be opened.** (#33)
+- **Undoing a wire drawn over another wire can disconnect a port.** (#38)
+- **A port placed on a wire looks connected but is not**, until the file is saved and reopened. (#39)
+
+Most of them share three causes:
+
+1. **Tests call the inner functions, not the UI.** `commitSymbol` is tested and correct; the menu path to it fails before reaching it.
+2. **The netlist is updated by some operations and not others.** Loading rebuilds it from positions, so reopening a file can give a different circuit from the one on screen.
+3. **Nothing owns an interaction in progress.** Save, close, undo and delete all act on a half-finished preview.
+
+**The FSM plan is good, but should wait.** It builds on the netlist, the Properties dialog and the document code, which is where these bugs are. `EXPRESSIONS.md` also has rules that simulate differently in VHDL and Verilog (§5).
+
+## 2. Recommended next steps
+
+In order. Steps 1 to 3 come before any FSM work on the canvas.
+
+1. **Stop losing work.** Fix #31 to #37. Most are small: a missing import, an early `return`, a window attribute, an off-by-one index.
+2. **Make the netlist trustworthy.** Fix #38 to #46. Add one invariant test: after any edit, the live netlist must equal the netlist after save and reload. That test would have found most of this group.
+3. **Close the test gap that let these through.**
+   - Trigger every menu action, context-menu entry and navigator entry on a small diagram, a symbol editor and a library, and assert that nothing raises. REVIEW.md §9 already recommends this.
+   - **Done:** Turn on ruff rule `TC004`. It flags the imports behind #31 and #53 today, plus a dormant copy of the same fault in `updateViewMenu`.
+   - Turn CI back on. `5b57fa61` left the workflow manual-only.
+4. **Repair the everyday editing commands** in §3.3, starting with the Properties dialog (#47).
+5. **Correct `EXPRESSIONS.md` (§5.1), and settle the open FSM semantics (§5.2).** This is document work and can happen at any time.
+6. **Start FSM Phase 1a**, the Qt-free `hdl/expr`, `hdl/fsm` and `hdl/unit` packages. It touches none of the code above, so it can run alongside steps 1 to 4. Check its output in NVC and Questa from the first day; both are installed on this machine.
+7. **FSM Phase 0 and 1b** (parameters, signals, canvas items), once steps 1 to 3 are done.
+8. **Reword the README now.** It still claims Verilog support, HDL export and HDL parsing, and the app has none of them.
+
+If you want a visible HDL feature sooner, creating a block from a VHDL entity is the closest, because the parser exists. Fix #72 first: it silently drops ports.
+
+## 3. New bugs
+
+I reproduced these by script, using a real window on Qt's offscreen platform. Bugs marked † were reproduced by one of the three review agents I used, and I did not re-run them myself. Paths are under `ConnectEd/`.
+
+### 3.1 Losing work
+
+| # | Where | Problem | Fix |
+|---|---|---|---|
+| 31 | [diagram_doc.py:338](../ConnectEd/domains/hdl/schematic/diagram_doc.py#L338), `:301` | **Symbols edited from a diagram cannot be saved.** Commit raises `NameError` (`SymbolScene` is imported only for type checking); the editor closes and the edits are gone. Discard is treated as Cancel, so the editor stays open. Ctrl+S saves the file without the edits and says nothing. | Import it at run time. Handle Discard as `library_doc.py` does. Commit open symbol editors on save, and mark the diagram modified after a commit. **Fixed:** The editor commits, Discard closes it without the edits, saving the diagram commits open symbol editors, and a commit marks the diagram modified. |
+| 32 | [interaction/move.py](../ConnectEd/widgets/graphics/views/diagram/interaction/move.py), [views/diagram/\_\_init\_\_.py:187](../ConnectEd/widgets/graphics/views/diagram/__init__.py#L187) | **Saving or closing the window during a Slide loses wires.** The preview takes the real wires out of the scene. Saving then wrote 0 of 2 wires and marked the document clean. Closing the window leaves them out for good. | Cancel live interactions on every view of the scene before saving or closing. |
+| 33 | [scenes/diagram/xml.py:86](../ConnectEd/widgets/graphics/scenes/diagram/xml.py#L86) | **An empty diagram saves as `<ConnectEd/>`**, which will not reopen. Its name and sheet settings are lost. Deleting everything and saving takes the same path. | Return early only when given a list of items (a copy), not for a whole scene. **Fixed:** Only copying an empty list of items writes nothing. |
+| 34 | [items/polyline.py:532](../ConnectEd/widgets/graphics/items/polyline.py#L532) | **Polyline arcs move to another segment on each save and reload**: `[90, –, –]` becomes `[–, 90, –]`, then `[–, –, 90]`. A closed polyline's closing arc is not saved, and cloning one drops all its arcs.† | Use `_segments[i]`, save the closing arc, and clone from local positions. **Fixed:** Loading and cloning had a second fault: `Closed` was applied before there were vertices to close, which shifted the arcs of a closed polyline. The closing arc is saved as a `ClosingSegment` element. Arcs that had already moved in a saved file stay where they are. |
+| 35 | [mdi_area.py:170](../ConnectEd/widgets/window/mdi_area.py#L170), [views/diagram/\_\_init\_\_.py:196](../ConnectEd/widgets/graphics/views/diagram/__init__.py#L196) | **A closed editor window cannot be reopened** from the navigator: `RuntimeError: wrapped C/C++ object … has been deleted`. The dead window is never removed from `_mru`. For the same reason, a symbol open in two windows closes without asking about changes. Closing one of two views also disconnects the scene's own selection handling, which breaks the other view.† | Remove the window in `closeEvent`. Disconnect only the view's own slots. |
+| 36 | [library/sub_window.py](../ConnectEd/widgets/library/sub_window.py), [library_doc.py:425](../ConnectEd/domains/hdl/schematic/library_doc.py#L425) | **An open library cannot be closed**, and it blocks File > Exit.† The closed window is only hidden, so it counts as a veto. Separately, committing a symbol, editing it again and choosing Discard marks the library clean, so the committed edit can be lost without a prompt. | Set `WA_DeleteOnClose` in `DocSubWindow`. Track "committed but not saved" separately from "editor modified". |
+| 37 | [graphics/xml.py:144](../ConnectEd/widgets/graphics/xml.py#L144) | **Some custom property names make the saved file unreadable.** Names such as `a&b`, `2nd` or `a:b` save "successfully", and the file then will not load. `MY_PARAM` comes back as `MY PARAM`. The MCP `set_properties` tool accepts any name. | Write custom properties as child elements with a name attribute. Until then, refuse invalid names. |
+
+### 3.2 The circuit is not what is on screen
+
+| # | Where | Problem | Fix |
+|---|---|---|---|
+| 38 | [cmd/conn.py:393](../ConnectEd/widgets/graphics/scenes/diagram/cmd/conn.py#L393) | **Undoing a wire drawn over an existing wire damages the existing one.** With `clk` wired from (0,0) to (200,0), add a wire from (50,0) to (100,0) and undo: `clk` is disconnected. In random testing, 18 of 1338 undos went wrong.† | Restore the original node order of the second segment. |
+| 39 | [interaction/place.py:86](../ConnectEd/widgets/graphics/views/diagram/interaction/place.py#L86), [api/add.py:39](../ConnectEd/widgets/graphics/scenes/diagram/api/add.py#L39) | **Placing or pasting a port or tap on a wire does not connect it.** After save and reload it is connected. Gates and blocks use the same code. | Call `connectFixedNodes` in the same undo step. |
+| 40 | [items/port_pin.py:171](../ConnectEd/widgets/graphics/items/port_pin.py#L171), `items/part.py:49` | **Renaming a port, pin or block reference leaves the old net name** in the netlist, the MCP results and the saved file, until reload. | Re-resolve the affected nets in the setters, as net labels do. |
+| 41 | [cmd/conn.py:124](../ConnectEd/widgets/graphics/scenes/diagram/cmd/conn.py#L124) | **Deleting a pin with several wires splits the net.** Three wires become three nets; reload joins them again. | Detach all of a pin's wires onto one shared node. |
+| 42† | [api/conn.py:175](../ConnectEd/widgets/graphics/scenes/diagram/api/conn.py#L175) | Two pins placed on each other never connect. | Pass the nodes instead of positions, and make loading handle zero-length links. |
+| 43† | [api/edit.py:252](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L252) | Deleting a selected junction dot leaves a node in the netlist that is in no scene. | Leave free nodes out of the delete. |
+| 44† | [netlist.py:492](../ConnectEd/widgets/graphics/scenes/diagram/netlist.py#L492) | Blank names merge unrelated nets. Two blocks with no Reference (the default), each with a pin `clk`, share one net `_clk`. | Ignore blank names. |
+| 45† | [netlist.py:495](../ConnectEd/widgets/graphics/scenes/diagram/netlist.py#L495) | A net with two names gets either one, varying from run to run, with no warning. | Sort the candidates and report the conflict. |
+| 46† | [items/tap.py:35](../ConnectEd/widgets/graphics/items/tap.py#L35), `netlist.py:211` | Taps lose their suffix label on load. Bits `[3]` and `[4]` of `data` both resolve to plain `data`. | Read `Label` and the tap nodes back, and use the suffix in the net name. |
+
+### 3.3 Everyday commands that fail
+
+| # | Where | Problem |
+|---|---|---|
+| 47 | [dialogs/properties/delegate.py:51](../ConnectEd/widgets/dialogs/properties/delegate.py#L51) | **The Properties dialog can change only text values.** X, Rotation, Line Width, colours and Origin all raise a type error, leave the value unchanged, and still add an undo step. `PropertiesDelegate` exists but is never installed. The mirror check boxes also do nothing.† |
+| 48 | [api/edit.py:42](../ConnectEd/widgets/graphics/views/diagram/api/edit.py#L42) | Undo and Delete work during an interaction and corrupt it. Undo in the middle of a Slide, then click: wires are replaced by wrong ones, and undoing everything leaves a stray wire. |
+| 49 | [views/diagram/menu.py:100](../ConnectEd/widgets/graphics/views/diagram/menu.py#L100) | Cut, Copy, Delete and Duplicate on the context menu act on the selection, not the item clicked. Right-clicking r2 and choosing Delete deleted the selected r1. |
+| 50 | [views/diagram/menu.py:85](../ConnectEd/widgets/graphics/views/diagram/menu.py#L85) | Slide and Move on the context menu put items off the grid with snap on: (330, 130) went to (427, 233). |
+| 51 | [menu_bar/slots.py:102](../ConnectEd/widgets/window/menu_bar/slots.py#L102), `actions.py:68` | View > Grid Display and Grid Snap always raise. Ctrl+G is bound to both Grid Display and Place Gate, so it does neither. **Fixed:** The ticks follow the active view. Grid Display is now `G`; Place Gate keeps Ctrl+G. |
+| 52† | [api/edit.py:84](../ConnectEd/widgets/graphics/views/diagram/api/edit.py#L84) | Duplicate (menu and Ctrl+D) does nothing and leaves the view swallowing clicks until Esc. Ctrl+drag raises if the selection includes a label. |
+| 53† | [menu_bar/\_\_init\_\_.py:185](../ConnectEd/widgets/window/menu_bar/__init__.py#L185), `state/place.py:339`, [symbol_pin.py:81](../ConnectEd/widgets/graphics/items/symbol_pin.py#L81) | **No pin can be added to a symbol.** The symbol editor shows the diagram's Place menu, the Pin action raises if triggered directly, and right-clicking an existing pin raises `NameError`. **Partly fixed:** the symbol editor has its own Place menu, and right-clicking a pin works. Placing a pin still raises: it needs an interaction like the block pin's. |
+| 54 | (missing) | **No symbol can be placed from the UI or over MCP.** Instances come only from loading or pasting. REVIEW.md says this "appears to be missing"; it is. |
+| 55† | [interaction/move.py:588](../ConnectEd/widgets/graphics/views/diagram/interaction/move.py#L588) | Dragging a label on a rotated item previews in the wrong direction. This affects every input port, since they are placed at 180°. On a mirrored item it also lands wrongly. |
+| 56† | `items/mixin/handle.py` | Rotated rectangles cannot be resized correctly from their handles. Ellipses use the same code. |
+| 57† | [views/diagram/\_\_init\_\_.py:91](../ConnectEd/widgets/graphics/views/diagram/__init__.py#L91) | Zoom and pan are reset each time a window is shown again, including after switching windows. Worth confirming on a real desktop. |
+| 58† | `graphics/query.py:106` | Edit > Query raises when an item is selected. |
+| 59† | `menu_bar/slots.py` | With a library window active, Select All, Properties, Query, Rotate and Theme are enabled but raise. Save is disabled. |
+| 60† | `views/diagram/private.py`, `interaction/place.py:210` | Smaller faults: Esc leaves the marquee and the pan cursor behind. Esc after a polyline's first click leaves an invisible polyline that is saved. Shift+marquee drops the existing selection. The Alt+click chooser raises. Zoom Area with no area zooms to 1%. |
+
+These navigator entries raise `NotImplementedError`: New Symbol, New Block, Duplicate and Delete on a library; Duplicate, Refresh, Replace and Delete on a diagram's symbol; and Copy and Paste with the navigator focused. The New and Delete buttons in the library window are not connected.†
+
+### 3.4 Files, settings and start-up
+
+| # | Where | Problem |
+|---|---|---|
+| 61 | [core/settings.py:331](../ConnectEd/core/settings.py#L331) | One bad stored setting stops the app starting every time, with no window or message. `mcp/port=auto` and `display/font_size=10.5` both do it. Only `--reset` recovers. **Fixed:** The bad value is logged and the default used. |
+| 62 | [core/xml.py:64](../ConnectEd/core/xml.py#L64) | Unknown elements are dropped with only a log line, and the next save deletes them from the file. This matters as soon as FSM items exist: an older ConnectEd would strip them. Add the `Version` attribute that `FSM.md` proposes. |
+| 63 | [core/session.py](../ConnectEd/core/session.py) `saveAs` | Save As onto a file that is open as another document is allowed. The two documents then overwrite each other. |
+| 64 | [core/utils.py:66](../ConnectEd/core/utils.py#L66) | File names are lower-cased on Windows: saving `MyDesign.sch.hdl.ce` creates `mydesign.sch.hdl.ce`. Use `normcase` for comparing paths only. **Fixed:** Case is ignored only when comparing paths (`samePath`). A file is opened under its name on disk, because saving renames it to the case it is saved with. |
+| 65 | [diagram_doc.py:85, 111](../ConnectEd/domains/hdl/schematic/diagram_doc.py#L85) | Modified markers are wrong. A diagram loaded from a file never shows its asterisk, and an unopened symbol always shows one (an inverted test). **Fixed:** Both markers are right. |
+| 66† | `diagram_doc.py:161`, `library_doc.py:85, 174` | Renaming in the navigator does not mark the document modified, so the new name can be lost. A saved library still shows as "Untitled". |
+| 67† | `core/args.py`, `main.py` | A file name on the command line is ignored, as are mistyped options. `--mcp-port 99999` stops start-up with a traceback. |
+| 68 | `core/xml.py` | Text containing a control character, such as a form feed, makes every save fail with "Unknown error" and does not say which item is at fault. The old file is kept. |
+| 69 | `ai/tools/place.py` | The placing tools accept infinite and NaN coordinates (JSON `1e999` parses as infinity). Reject them in `_checkArg`. **Fixed:** Also integers too large for a float. |
+
+### 3.5 Performance, saved files and the VHDL parser
+
+| # | Where | Problem |
+|---|---|---|
+| 70† | [items/segment.py:154](../ConnectEd/widgets/graphics/items/segment.py#L154), `netlist.py:308` | **Labelled wires scale very badly.** With 200 labelled wires, Select All took 1 s and deselecting took 110 s. With 400, loading took 28 s. Every label lookup scans the whole scene. The `jarv` example (35 wires) is fine. Times are approximate, as the machine was busy. |
+| 71† | `scenes/diagram/xml.py` | Saving an unchanged file reorders its items, defaults and netlist, so version-control diffs are noisy. Undoing a delete can also change the stacking order. |
+| 72 | [vhdl_visitor.py:228, 284](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L228) | **The VHDL parser keeps only the first name in a list.** `clk, rst : in std_logic` gives `clk` and drops `rst`, with no error. Generics have the same fault. |
+| 73 | [vhdl_visitor.py:275](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L275) | A port with no mode (`a : bit`, legal VHDL) makes the whole entity vanish, with only a printed warning. |
+
+## 4. Project health
+
+| Check | Result on 2026-12-22 |
+|---|---|
+| `pytest` | 357 passed in 56 s, 3 slow tests deselected (not run) |
+| `ruff`, `coding_style.py` | Clean |
+| `mypy` | 179 errors in 68 files. Not in CI. |
+| `cruft.py` | 25 unused names. One is `PropertiesDelegate`: unused because of bug #47, not because it is dead. Check the list before deleting from it. |
+| CI | **Manual only** since 5 December (`5b57fa61`) |
+
+**What is good:**
+- Undo of property edits is reliable: 1378 edit-and-undo checks found only rounding noise.†
+- Failed and truncated files are handled properly.
+- The MCP server is careful about threads, tokens, argument checks and user confirmation.
+
+**Housekeeping:**
+- The old 162 MB `ConnectEd.log` is still in the repo root and can be deleted.
+- `TODO.md` has not kept up; this list and REVIEW.md are the real backlog.
+
+### Corrections to REVIEW.md
+
+| REVIEW.md says | Now |
+|---|---|
+| CI runs the checks (status notes, §1, §2) | The workflow is disabled except by hand. |
+| #1 Properties fixed | It opens, but edits only text (#47). That also limits #24. |
+| #10 Duplicate fixed | Only Ctrl+drag works, and only without labels (#52). |
+| #21, #26 polylines fixed | Arcs still move or disappear (#34). |
+| #27, #28, #30 symbol commit fixed | True in a library. In a diagram, the UI fails before reaching the fix (#31). |
+| #29 library name fixed | The file is right; the navigator still shows "Untitled" (#66). |
+| §4 unsaved changes handled on quit | Not for libraries (#36) or symbols edited in a diagram (#31). |
+| §5 "There is no file … access" | The MCP document tools open and save files at any absolute path. Overwriting a different file asks first. |
+
+## 5. The uncommitted design documents
+
+These are thorough and worth committing. Machine fences, assignment-only actions, one shared plan for both languages, and the Qt-free core are all sound choices.
+
+### 5.1 `EXPRESSIONS.md`: rules that break the promise
+
+The document promises that a portable expression means the same in both languages. I ran its printing rules in NVC 1.24 and Questa 2025.2. These do not hold:
+
+| Expression | VHDL | Verilog | Needed |
+|---|---|---|---|
+| `count + STEP == 0`, with `count` = 255 (8 bits) and parameter `STEP` = 1 | true (wraps at 8 bits) | **false** (the 32-bit parameter widens the sum) | Size a parameter to the other operand when it is used in arithmetic. |
+| `s < 5`, with `s` signed and equal to -16 | true | **false** if printed as `8'd5`, which makes the comparison unsigned | Say that literals next to signed values print as `8'sd5`. The table shows only unsigned ones. |
+| `s[7:4] < 0`, with `s` signed | true | **false** (a Verilog slice is always unsigned) | Wrap signed slices in `$signed()`. Concatenations of signed values need the same.‡ |
+| `resize(s, 4)`, with `s` = `10000101` | `1101` (keeps the sign bit) | `0101` if truncated | Define narrowing of signed values, or refuse it. |
+| `resize(v, 16)` on a plain vector | **does not compile** in `numeric_std` | works | Print it through `unsigned`. |
+| parameter `0xFFFFFFFF` | **does not compile** (`integer` is 32-bit signed) | works | State the integer range and check against it. |
+
+‡ From the language rules; I did not simulate it.
+
+Also:
+- **Parentheses.** The checker must reject `a & b == c` but accept `(a & b) == c`, so the parser has to record where parentheses were. The grammar does not say so.
+- **Good candidates for the first tests.** Every row above should become an equivalence test in Phase 1a. `FSM.md` schedules part of that test for Phase 1c, which is too late.
+
+### 5.2 `FSM.md`: gaps to settle first
+
+1. **Counters default to a combinational loop.** An unmarked signal is combinational (§3.5), so an action such as `cnt = cnt + 1` feeds back on itself. Make it an error for a combinational target to read itself.
+2. **Registered outputs disagree at reset.** With the proposed timing (Q16), a registered output shows its reset value until the first clock edge, even if the initial state's action says otherwise. Add a check that the two match.
+3. **Registers without a reset value are only "info" (M005).** In a process with an asynchronous reset, such a register usually gains an unintended enable driven by reset. Make it a warning, or put those registers in a separate process.
+4. **State actions silently override entry actions.** The state block is applied last, so an entry assignment to the same registered target never shows. A008 should be a warning in that case.
+
+**Text that is out of date or contradicts itself:**
+- §3.4 still says action expressions are "verbatim text in the diagram's language", which D3 replaced.
+- `ParameterItem` is used throughout, although §3.5 says the Parameters dialog and table replace it.
+- §2 describes the spreadsheet window, which has been deleted.
+- §2, §4.9 and §5 rely on CI running. It is not.
+
+The document is now 106 KB, with nine drafts of history in it. Before coding starts, split it: a short specification, a decision log, and the tool survey as an appendix. Keep the planned `FSM_SEMANTICS.md` as the part that tests refer to.
+
+### 5.3 `PARAMETERS.md`: too short to build from
+
+It needs answers to these before Phase 0:
+- **Type.** `FSM.md` needs a type for each parameter; the proposed table has no such column.
+- **Definitions and overrides.** A diagram *defines* parameters with defaults; a placed block or symbol *overrides* them. The document treats them as one thing.
+- **Scope and order.** May one parameter's value use another? If so, cycles must be detected.
+- **Storage and undo.** What the file format looks like, and whether a dialog edit is one undo step.
+
+## 6. How this was done
+
+I read the core, MCP, HDL and document code and the design documents, and ran every check in §4. Three review agents each took part of the rest: scenes and netlist; views and items; documents, dialogs and windows. I re-ran their most serious findings before including them.
+
+Not covered: the slow text-geometry tests, Python 3.11, Linux and macOS, and pasting symbols between documents. The new bugs were reproduced offscreen, not by hand on a desktop. No application code was changed.
