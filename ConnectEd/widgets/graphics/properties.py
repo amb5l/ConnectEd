@@ -67,6 +67,7 @@ class Property:
     _setter       : Callable[[PropertiesMixin, Any], None] | None
     _default      : Callable[[PropertiesMixin], Any]       | None
     _worthy       : Callable[[PropertiesMixin], bool]      | None
+    _usable       : Callable[[PropertiesMixin], bool]      | None
     _notifier     : PropertyNotifier                       | None
     _tip          : str                                    | None
 
@@ -79,7 +80,8 @@ class Property:
         setter  : Callable[[PropertiesMixin, Any], None] | None = None,
         default : Callable[[PropertiesMixin], Any]       | None = None,
         worthy  : Callable[[PropertiesMixin], bool]      | None = None,
-        tip     : str                                    | None = None
+        tip     : str                                    | None = None,
+        usable  : Callable[[PropertiesMixin], bool]      | None = None
     ) -> None:
         self._owner        = owner
         self._kind         = kind
@@ -88,6 +90,7 @@ class Property:
         self._setter       = setter
         self._default      = default
         self._worthy       = worthy
+        self._usable       = usable
         self._notifier     = None
         self._tip          = tip
 
@@ -101,7 +104,9 @@ class Property:
         return not self.isInherent()
 
     def writeable(self : Self) -> bool:
-        return self._setter is not None
+        """Whether the value can be changed on this owner."""
+        return self._setter is not None and \
+            (self._usable is None or self._usable(self._owner))
 
     def name(self : Self) -> str:
         name = self._owner.propertyName(self)
@@ -230,7 +235,8 @@ class Property:
             setter  = spec.setter,
             default = spec.default,
             worthy  = spec.worthy,
-            tip     = spec.tip
+            tip     = spec.tip,
+            usable  = spec.usable
         )
 
 
@@ -247,6 +253,7 @@ class PropertySpec(Generic[T]):
     default : Callable[[Any], Any]                 | None = None
     worthy  : Callable[[Any], bool]                | None = None
     tip     : str                                  | None = None
+    usable  : Callable[[Any], bool]                | None = None  # else read-only
 
 
 def propertySpecs(specs : object) -> dict[str, PropertySpec[Any]]:

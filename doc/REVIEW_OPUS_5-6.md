@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31 to #36, #38 to #46, #48 to #52, #61, #63, #64, #65, #69, #72 and #73 are fixed, and #37, #53 and #60 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-27).** #31 to #36, #38 to #52, #61, #63, #64, #65, #69, #72 and #73 are fixed, and #37, #53 and #60 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -76,7 +76,7 @@ I reproduced these by script, using a real window on Qt's offscreen platform. Bu
 
 | # | Where | Problem |
 |---|---|---|
-| 47 | [dialogs/properties/delegate.py:51](../ConnectEd/widgets/dialogs/properties/delegate.py#L51) | **The Properties dialog can change only text values.** X, Rotation, Line Width, colours and Origin all raise a type error, leave the value unchanged, and still add an undo step. `PropertiesDelegate` exists but is never installed. The mirror check boxes also do nothing.† |
+| 47 | [dialogs/properties/delegate.py:51](../ConnectEd/widgets/dialogs/properties/delegate.py#L51) | **The Properties dialog can change only text values.** X, Rotation, Line Width, colours and Origin all raise a type error, leave the value unchanged, and still add an undo step. `PropertiesDelegate` exists but is never installed. The mirror check boxes also do nothing.† **Fixed:** each kind of value has its own editor in the table, which is tested for every property of every kind of item. A value that the item does not use, such as a gate's Line Width, is read-only. The List view and the + and - buttons still do nothing (REVIEW.md #2). |
 | 48 | [api/edit.py:42](../ConnectEd/widgets/graphics/views/diagram/api/edit.py#L42) | Undo and Delete work during an interaction and corrupt it. Undo in the middle of a Slide, then click: wires are replaced by wrong ones, and undoing everything leaves a stray wire. **Fixed:** during an interaction, Undo, Redo, Cut and Delete only cancel it. Testing every interaction this way also found, and fixed, a resize of a rectangle or ellipse past its minimum size that neither Esc nor Undo restored, and polyline guides that all diagrams shared. |
 | 49 | [views/diagram/menu.py:100](../ConnectEd/widgets/graphics/views/diagram/menu.py#L100) | Cut, Copy, Delete and Duplicate on the context menu act on the selection, not the item clicked. Right-clicking r2 and choosing Delete deleted the selected r1. **Fixed:** right-clicking an item that is not selected selects it, and only it. Right-clicking part of a selection keeps the selection. |
 | 50 | [views/diagram/menu.py:85](../ConnectEd/widgets/graphics/views/diagram/menu.py#L85) | Slide and Move on the context menu put items off the grid with snap on: (330, 130) went to (427, 233). **Fixed.** |
@@ -123,7 +123,7 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | `pytest` | 357 passed in 56 s, 3 slow tests deselected (not run) |
 | `ruff`, `coding_style.py` | Clean |
 | `mypy` | 179 errors in 68 files. Not in CI. |
-| `cruft.py` | 25 unused names. One is `PropertiesDelegate`: unused because of bug #47, not because it is dead. Check the list before deleting from it. |
+| `cruft.py` | 25 unused names (`PropertiesDelegate` has been in use since #47 was fixed). Check the list before deleting from it. |
 | CI | **Manual only** since 5 December (`5b57fa61`) |
 
 **What is good:**

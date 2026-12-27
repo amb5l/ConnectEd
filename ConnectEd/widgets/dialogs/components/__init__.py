@@ -5,7 +5,7 @@ from PyQt6.QtCore import QSize
 from ....resources  import getIconPath
 
 from ....core.check import checked
-from ....core.icon  import getDefaultIconSize, SvgIconSingleton
+from ....core.icon  import getDefaultIconSize, CharIconSingleton, SvgIconSingleton
 
 
 _custom_icon_size : QSize | None = None
@@ -15,14 +15,13 @@ def customIconSize() -> QSize:
     global _custom_icon_size
     if _custom_icon_size is None:
         s = getDefaultIconSize()
+        if s == 0:  # there is no application yet: do not keep this size
+            return QSize(0, 0)
         _custom_icon_size = QSize(s * 2, s)
     return _custom_icon_size
 
 
-class BaseIcon(SvgIconSingleton):
-    SIZE = customIconSize()
-
-class NoChangeIcon(BaseIcon):
+class NoChangeIcon(SvgIconSingleton):
     PATH = getIconPath("no_change.svg")
 
     @property
@@ -30,7 +29,7 @@ class NoChangeIcon(BaseIcon):
         return customIconSize()
 
 
-class DefaultIcon(BaseIcon):
+class DefaultIcon(SvgIconSingleton):
     PATH = getIconPath("default.svg")
 
     @property
@@ -38,7 +37,7 @@ class DefaultIcon(BaseIcon):
         return customIconSize()
 
 
-class QueryIcon(BaseIcon):
+class QueryIcon(CharIconSingleton):
     FONT_FAMILY = "Arial"
     CHAR = "?"
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from typing  import Self
-from inspect import signature
+from typing            import Self, Any, Protocol, runtime_checkable
+from typing_extensions import override
 
 from PyQt6.QtCore    import Qt, QEvent, QRect, QSize, QModelIndex, \
                             QAbstractItemModel, pyqtSignal
@@ -12,106 +12,83 @@ from PyQt6.QtGui     import QPainter, QMouseEvent, QStandardItemModel
 from ....core.check import checked
 from ....core.types import DataKind
 
-from ...utils                       import kind2dialogEditor
+from ...utils       import kind2dialogEditor
 
-from ...table.item                  import TableItem
+from ...table.item  import TableItem
+from ...table.model import TableProxy
 
-from ..components.edit              import \
-    StrEditor, TextEditor, IntEditor, FloatEditor, SizeEditor, BoolEditor
+from .item import PropertiesValueItem
 
-from ..components.combo.enum        import EnumComboBox
-from ..components.combo.color       import ColorComboBox
-from ..components.combo.line_width  import LineWidthComboBox
-from ..components.combo.line_style  import LineStyleComboBox
-from ..components.combo.fill_style  import FillStyleComboBox
-from ..components.combo.font_family import FontFamilyComboBox
-from ..components.combo.font_size   import FontSizeComboBox
-from ..components.combo.font_bool   import FontBoolComboBox
 
-from .item                          import PropertiesItem, PropertiesValueItem
-
-EditorType = (
-    StrEditor,
-    TextEditor,
-    IntEditor,
-    FloatEditor,
-    SizeEditor,
-    BoolEditor,
-    EnumComboBox,
-    ColorComboBox,
-    LineStyleComboBox,
-    LineWidthComboBox,
-    FillStyleComboBox,
-    FontFamilyComboBox,
-    FontSizeComboBox,
-    FontBoolComboBox
-)
+@runtime_checkable
+class _ValueEditor(Protocol):
+    def value(self) -> Any: ...
 
 
 class PropertiesDelegate(QStyledItemDelegate):
+    """Edits a property's value with the editor for its kind."""
 
     @checked
     def __init__(self : Self, parent : QWidget | None = None) -> None:
         super().__init__(parent)
 
+    @override
     def createEditor(
         self   : Self,
         parent : QWidget | None,
         option : QStyleOptionViewItem,
         index  : QModelIndex
     ) -> QWidget | None:
-        if not isinstance(model := index.model(), QStandardItemModel):
+        if (item := self._item(index)) is None or not item.isEditable():
             return None
-        if not isinstance(item := model.itemFromIndex(index), PropertiesValueItem):
+        kind = item.kind()
+        # a true or false value is changed with the check box in its cell
+        if kind is None or kind in (DataKind.DUMMY, DataKind.BOOL):
             return None
-        if item.value() is None:
+        # a block pin that is not on a block has no Edge or Offset to change
+        if not isinstance(item.value(), (*kind.types(), int)):
             return None
-        if (kind := item.kind()) is None:
-            return None
-        editor = kind2dialogEditor(kind)
-        args = {
-            "value"  : item.value(),
-            "parent" : parent,
-        }
-        if kind is DataKind.KIND:
-            args["subset"] = [DataKind.STR, DataKind.TEXT]
-        sig_target = getattr(editor, '__origin__', editor)
-        allowed = signature(sig_target).parameters.keys()
-        args = {k: v for k, v in args.items() if k in allowed}
-        return editor(**args)
+        editor = kind2dialogEditor(kind)(value=item.value(), parent=parent)
+        # the cell's own text would show through a line editor
+        editor.setAutoFillBackground(True)
+        return editor
 
-    @checked
+    @override
     def setEditorData(
         self   : Self,
         editor : QWidget | None,
         index  : QModelIndex
     ) -> None:
-        if not isinstance(editor, EditorType):
-            return
-        if not isinstance(model := index.model(), QStandardItemModel):
-            return
-        if isinstance(item := model.itemFromIndex(index), PropertiesItem):
-            if item.initial() is not None:
-                editor.setValue(item.initial())
+        """The editor is made with its value, which it compares with."""
 
-    @checked
+    @override
     def setModelData(
         self   : Self,
         editor : QWidget            | None,
         model  : QAbstractItemModel | None,
         index  : QModelIndex
     ) -> None:
-        if not isinstance(editor, EditorType):
+        if not isinstance(editor, _ValueEditor):
             return
         if isinstance(editor, QLineEdit) and not editor.hasAcceptableInput():
             return
+        if (item := self._item(index)) is None:
+            return
+        value = editor.value()  # NO_CHANGE if it is as it was
+        # None is the default for a colour, say, but a mistake for a number
+        if isinstance(value, item.types()):
+            item.setValue(value)
+
+    def _item(self : Self, index : QModelIndex) -> PropertiesValueItem | None:
+        """The item at an index of the table, which may be transposed."""
+        model = index.model()
+        if isinstance(model, TableProxy):
+            index = model.mapToSource(index)
+            model = index.model()
         if not isinstance(model, QStandardItemModel):
-            return
-        if (value := editor.value()) is None:
-            return
-        if not isinstance(item := model.itemFromIndex(index), PropertiesItem):
-            return
-        item.setValue(value)
+            return None
+        item = model.itemFromIndex(index)
+        return item if isinstance(item, PropertiesValueItem) else None
 
 
 class ExpanderDelegate(QStyledItemDelegate):

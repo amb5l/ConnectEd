@@ -13,6 +13,7 @@ from ...graphics.properties import (
     PropertiesMixin, propertyNameError
 )
 
+from ...graphics.items.gate  import LogicGateItem
 from ...graphics.items.label import LabelItem
 
 from ..components.layout.ok_cancel import OkCancelLayout
@@ -95,12 +96,18 @@ class PropertiesDialog(QDialog):
 
     @override
     def accept(self : Self) -> None:
-        """Stay open if a new name cannot be used, and say why."""
+        """Stay open if a new name or a gate's inputs cannot be used, and say
+        why."""
         for edit in self.getEdits():
             if isinstance(edit.edit, PropertyAdd):
                 name = edit.edit.state.name
             elif isinstance(edit.edit, PropertyChange):
                 name = edit.edit.name
+                if isinstance(edit.owner, LogicGateItem) \
+                and edit.property is edit.owner.properties["Inputs"] \
+                and (error := edit.owner.inputsError(edit.edit.value)) is not None:
+                    QMessageBox.warning(self, "Inputs", error)
+                    return
             else:
                 continue
             if isinstance(name, str) \

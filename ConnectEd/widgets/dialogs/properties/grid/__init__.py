@@ -12,7 +12,8 @@ from ....table.view  import TableView
 
 from ....graphics.items.mixin import ItemMixin
 
-from ..item                   import PropertiesItem, PropertiesValueItem
+from ..item     import PropertiesItem, PropertiesValueItem
+from ..delegate import PropertiesDelegate
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -46,6 +47,7 @@ class PropertiesGridWidget(TableView):
         self._proxy = TableProxy()
         super().__init__(self._model, parent)
         self._proxy.setParent(self)
+        self.setItemDelegate(PropertiesDelegate(self))
         self._proxy.setSourceModel(self._model)
         if (header := self.verticalHeader()) is not None:
             header.setSectionResizeMode(
@@ -128,7 +130,8 @@ class PropertiesGridWidget(TableView):
                     )
                     continue
                 state = draft.state
-                editable = draft.obj is None or draft.obj.writeable()
+                editable = draft.obj is None \
+                    or draft.obj.isCustom() or draft.obj.writeable()
                 row[name] = PropertiesValueItem(
                     state.kind, state.value, state, "value", False, editable
                 )

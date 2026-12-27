@@ -36,21 +36,24 @@ class ItemPresentationMixin(
             worthy  = lambda self: self.lineColor() is not None,
             getter  = lambda self: self.lineColor(),
             setter  = lambda self, value: self.setLineColor(value),
-            default = lambda self: self.themeLineColor()
+            default = lambda self: self.themeLineColor(),
+            usable  = lambda self: self.hasLineColor()
         ),
         "Line Width" : PropertySpec["ItemPresentationMixin"](
             kind    = DataKind.PEN_WIDTH,
             worthy  = lambda self: self.lineWidth() is not None,
             getter  = lambda self: self.lineWidth(),
             setter  = lambda self, value: self.setLineWidth(value),
-            default = lambda self: self.themeLineWidth()
+            default = lambda self: self.themeLineWidth(),
+            usable  = lambda self: self.hasLineWidth()
         ),
         "Line Style" : PropertySpec["ItemPresentationMixin"](
             kind    = DataKind.PEN_STYLE,
             worthy  = lambda self: self.lineStyle() is not None,
             getter  = lambda self: self.lineStyle(),
             setter  = lambda self, value: self.setLineStyle(value),
-            default = lambda self: self.themeLineStyle()
+            default = lambda self: self.themeLineStyle(),
+            usable  = lambda self: self.hasLineStyle()
         )
     }
     _PROPERTIES_FILL = {
@@ -59,14 +62,16 @@ class ItemPresentationMixin(
             worthy  = lambda self: self.fillColor() is not None,
             getter  = lambda self: self.fillColor(),
             setter  = lambda self, value: self.setFillColor(value),
-            default = lambda self: self.themeFillColor()
+            default = lambda self: self.themeFillColor(),
+            usable  = lambda self: self.hasFillColor()
         ),
         "Fill Style" : PropertySpec["ItemPresentationMixin"](
             kind    = DataKind.BRUSH_STYLE,
             worthy  = lambda self: self.fillStyle() is not None,
             getter  = lambda self: self.fillStyle(),
             setter  = lambda self, value: self.setFillStyle(value),
-            default = lambda self: self.themeFillStyle()
+            default = lambda self: self.themeFillStyle(),
+            usable  = lambda self: self.hasFillStyle()
         )
     }
     _PROPERTIES_TYPOGRAPHY = {
@@ -75,42 +80,48 @@ class ItemPresentationMixin(
             worthy  = lambda self: self.textColor() is not None,
             getter  = lambda self: self.textColor(),
             setter  = lambda self, value: self.setTextColor(value),
-            default = lambda self: self.themeTextColor()
+            default = lambda self: self.themeTextColor(),
+            usable  = lambda self: self.hasTextColor()
         ),
         "Text Font" : PropertySpec["ItemPresentationMixin"](
             kind    = DataKind.FONT_FAMILY,
             worthy  = lambda self: self.textFont() is not None,
             getter  = lambda self: self.textFont(),
             setter  = lambda self, value: self.setTextFont(value),
-            default = lambda self: self.themeTextFont()
+            default = lambda self: self.themeTextFont(),
+            usable  = lambda self: self.hasTextFont()
         ),
         "Text Size" : PropertySpec["ItemPresentationMixin"](
             kind    = DataKind.FONT_SIZE,
             worthy  = lambda self: self.textSize() is not None,
             getter  = lambda self: self.textSize(),
             setter  = lambda self, value: self.setTextSize(value),
-            default = lambda self: self.themeTextSize()
+            default = lambda self: self.themeTextSize(),
+            usable  = lambda self: self.hasTextSize()
         ),
         "Text Bold" : PropertySpec["ItemPresentationMixin"](
-            kind    = DataKind.BOOL,
+            kind    = DataKind.FONT_BOOL,
             worthy  = lambda self: self.textBold() is not None,
             getter  = lambda self: self.textBold(),
             setter  = lambda self, value: self.setTextBold(value),
-            default = lambda self: self.themeTextBold()
+            default = lambda self: self.themeTextBold(),
+            usable  = lambda self: self.hasTextBold()
         ),
         "Text Italic" : PropertySpec["ItemPresentationMixin"](
-            kind    = DataKind.BOOL,
+            kind    = DataKind.FONT_BOOL,
             worthy  = lambda self: self.textItalic() is not None,
             getter  = lambda self: self.textItalic(),
             setter  = lambda self, value: self.setTextItalic(value),
-            default = lambda self: self.themeTextItalic()
+            default = lambda self: self.themeTextItalic(),
+            usable  = lambda self: self.hasTextItalic()
         ),
         "Text Underline" : PropertySpec["ItemPresentationMixin"](
-            kind    = DataKind.BOOL,
+            kind    = DataKind.FONT_BOOL,
             worthy  = lambda self: self.textUnderline() is not None,
             getter  = lambda self: self.textUnderline(),
             setter  = lambda self, value: self.setTextUnderline(value),
-            default = lambda self: self.themeTextUnderline()
+            default = lambda self: self.themeTextUnderline(),
+            usable  = lambda self: self.hasTextUnderline()
         )
     }
 

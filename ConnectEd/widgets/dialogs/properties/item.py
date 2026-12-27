@@ -43,15 +43,15 @@ class PropertiesItem(TableItem):
         role  : int = Qt.ItemDataRole.UserRole
     ) -> None:
         # handle checkbox presentation
-        if role == Qt.ItemDataRole.CheckStateRole \
-        and isinstance(self.value(), bool):
+        if role == Qt.ItemDataRole.CheckStateRole and self._hasCheckBox():
             if self._updating_presentation:
                 super().setData(value, role)
                 return
             if not self.isEditable() or not self.isEnabled():
                 return
             super().setData(value, role)
-            bool_val = value == Qt.CheckState.Checked
+            # a click on the check box gives a number, not a CheckState
+            bool_val = Qt.CheckState(value) == Qt.CheckState.Checked
             if self.value() is not bool_val:
                 self.setValue(bool_val)
             return
@@ -101,11 +101,18 @@ class PropertiesItem(TableItem):
     def setAttr(self : Self, value : str | None) -> None:
         self.setData(value, Qt.ItemDataRole.UserRole + self._IDX_ATTR)
 
+    def _hasCheckBox(self : Self) -> bool:
+        """Whether the value is shown and changed with a check box."""
+        return isinstance(self.value(), bool)
+
+    def _valueText(self : Self, value : Any) -> str:
+        return val2str(value)
+
     def _updatePresentation(self : Self) -> None:
         self._updating_presentation = True
         try:
             value = self.value()
-            if isinstance(value, bool):
+            if self._hasCheckBox():
                 super().setText("")
                 self.setCheckable(self.isEditable() and self.isEnabled())
                 state = Qt.CheckState.Checked if value \
@@ -117,7 +124,7 @@ class PropertiesItem(TableItem):
             if not self.isEnabled() or value is None:
                 super().setText("")
             else:
-                super().setText(val2str(value))
+                super().setText(self._valueText(value))
         finally:
             self._updating_presentation = False
 
@@ -140,6 +147,18 @@ class PropertiesValueItem(PropertiesItem):
     ) -> None:
         super().__init__(value, ref, attr, new, editable, enabled)
         self.setKind(kind)
+        self._updatePresentation()
+
+    @override
+    def _hasCheckBox(self : Self) -> bool:
+        # a font's Bold, say, is on, off or the default, so not a check box
+        return super()._hasCheckBox() and self.kind() is not DataKind.FONT_BOOL
+
+    @override
+    def _valueText(self : Self, value : Any) -> str:
+        if self.kind() is DataKind.FONT_BOOL:
+            return "On" if value else "Off"
+        return super()._valueText(value)
 
     @checked
     def kind(self : Self) -> DataKind | None:

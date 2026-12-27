@@ -31,6 +31,8 @@ class EnumComboBox(QComboBox, Generic[T]):
         for member in self._type:
             if subset is not None and member not in subset:
                 continue
+            if member.value is None:  # Direction.NONE has no text to save
+                continue
             self.addItem(val2str(member), member)
             if value == member:
                 self.setCurrentIndex(self.count() - 1)
