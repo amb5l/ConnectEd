@@ -129,12 +129,32 @@ def test_a_pin_deleted_from_a_straight_wire_leaves_one_wire(doc : HdlSchematicDi
     assert _state(scene) == before
 
 
+def test_a_wire_deleted_from_a_junction_leaves_one_straight_wire(
+    doc : HdlSchematicDiagramDoc
+) -> None:
+    """It left a point part way along, until the file was reopened."""
+    scene = doc._object
+    scene.addSegment(QPointF(0, 0), QPointF(200, 0), undoable=True)
+    straight = _state(scene)
+    scene.addSegment(QPointF(100, 0), QPointF(100, 100), undoable=True)
+    before = _state(scene)
+    index  = scene.undo_stack.index()
+    (stem,) = [w for w in scene.netlist.segments() if w.sceneLine().dx() == 0]
+    scene.editDelete([stem], undoable=True)
+    assert _state(scene) == straight
+    assert scene.undo_stack.index() == index + 1, "one undo step"
+    scene.undo_stack.undo()
+    assert _state(scene) == before
+    scene.undo_stack.redo()
+    assert _state(scene) == straight
+
+
 EDITS = ["wire"] * 4 + ["port", "move", "rotate", "unwire", "delete", "rename"]
 NAMES = ["", "a", "b", "b[7:0]", "b[15:8]", "c[3]"]
 DIRS  = [Direction.IN, Direction.BI, Direction.OUT]
 
 
-def _edit(scene : DiagramScene, rng : random.Random, edits : list[str]) -> str:
+def _edit(scene : DiagramScene, rng : random.Random) -> str:
     """One random edit on a small grid, so that things often land on others."""
     def point() -> QPointF:
         return QPointF(10 * rng.randrange(6), 10 * rng.randrange(6))
@@ -146,7 +166,7 @@ def _edit(scene : DiagramScene, rng : random.Random, edits : list[str]) -> str:
     links = scene.links([port.node() for port in ports])
     wires = [wire for wire in scene.netlist.segments() if wire not in links]
     wires.sort(key=lambda w : (_at(w.node1()), _at(w.node2())))
-    match rng.choice(edits):
+    match rng.choice(EDITS):
         case "port":
             name, direction = rng.choice(NAMES), rng.choice(DIRS)
             _port(scene, pos.x(), pos.y(), name, direction)
@@ -195,7 +215,7 @@ def test_random_edits_undo_and_redo(
     states = [_state(scene)]
     log    : list[str] = []
     for _ in range(20):
-        log.append(_edit(scene, rng, EDITS))
+        log.append(_edit(scene, rng))
         states.append(_state(scene))
         scene.undo_stack.undo()
         assert _state(scene) == states[-2], f"undo: {log}"
@@ -216,15 +236,12 @@ def test_random_edits_are_the_same_when_reopened(
     seed     : int,
     tmp_path : Path,
 ) -> None:
-    """Without one edit that is not the same yet: removing a wire from a
-    junction, which can leave a point part way along a straight wire."""
     scene = doc._object
     rng   = random.Random(seed)
-    edits = [edit for edit in EDITS if edit != "unwire"]
     path  = str(tmp_path / "top.sch.hdl.ce")
     log   : list[str] = []
     for _ in range(20):
-        log.append(_edit(scene, rng, edits))
+        log.append(_edit(scene, rng))
         assert doc.save(path)
         loaded = HdlSchematicDiagramDoc.load(path)
         assert loaded is not None

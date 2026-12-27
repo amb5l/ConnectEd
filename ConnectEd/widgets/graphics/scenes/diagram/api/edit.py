@@ -23,7 +23,7 @@ from ....items.symbol_pin import SymbolPinItem
 from ....items.block      import BlockItem
 from ....items.label      import LabelItem
 from ....items.segment    import SegmentItem
-from ....items.node       import FreeNodeItem, fixedNodes
+from ....items.node       import NodeItem, FreeNodeItem, fixedNodes
 from ....items.mixin      import ItemMixin
 
 from ....items.mixin.move      import ItemMoveMixin
@@ -288,10 +288,14 @@ class DiagramSceneApiEditMixin:
                 host.detachFixedNode(pin.node(), undoable)
                 cmdExec(host, CmdDeleteBlockPin(block, pin), undoable)
             # remove segments (netlist aware)
+            ends : list[NodeItem] = []
             for item in items[:]:
                 if isinstance(item, SegmentItem):
+                    ends += [n for n in (item.node1(), item.node2()) if n is not None]
                     host.removeSegment(item, undoable)
                     items.remove(item)
+            # What was a junction may now only break up a straight wire.
+            host.cullRedundantNodes(ends, undoable)
             # A wire that stays behind ends on a free node where the pin was.
             for item in items:
                 for node in fixedNodes(item):
