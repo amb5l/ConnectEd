@@ -65,7 +65,7 @@ class Actions:
         self.viewPanDown        = Action( window(), "Pan Down"      , "Pan down"                            , "Ctrl+Down"                  )  # noqa E501
         self.viewPanLeft        = Action( window(), "Pan Left"      , "Pan left"                            , "Ctrl+Left"                  )  # noqa E501
         self.viewPanRight       = Action( window(), "Pan Right"     , "Pan right"                           , "Ctrl+Right"                 )  # noqa E501
-        self.viewGridDisplay    = Action( window(), "Grid Display"  , "Toggle grid display"                 , "Ctrl+G"       , True , True )  # noqa E501
+        self.viewGridDisplay    = Action( window(), "Grid Display"  , "Toggle grid display"                 , "G"            , True , True )  # noqa E501
         self.viewGridSnap       = Action( window(), "Grid Snap"     , "Toggle grid snap"                    , "Ctrl+Shift+G" , True , True )  # noqa E501
         self.viewThemeDark      = Action( window(), "Dark"          , "Set dark theme"                      , None                         )  # noqa E501
         self.viewThemeLightMono = Action( window(), "Light Mono"    , "Set light mono theme"                , None                         )  # noqa E501
@@ -194,6 +194,9 @@ class Actions:
                     self.onCanRedoChanged(scene.undo_stack.canRedo())
                     self.onSelectionChanged()
                     self.onClipboardDataChanged()
+                    # each view has its own grid
+                    self.viewGridDisplay.setChecked(widget.grid.display)
+                    self.viewGridSnap.setChecked(widget.grid.snap)
                 else:
                     logger().warning("Bad scene")
                     self._scene = None

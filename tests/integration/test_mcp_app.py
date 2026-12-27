@@ -170,3 +170,27 @@ def test_request_without_the_token_is_refused(app : tuple[subprocess.Popen, int,
     # A page on another site cannot reach the server through the browser.
     headers["Origin"] = "http://evil.example"
     assert httpx2.post(url, json=request, headers=headers).status_code in (401, 403)
+
+
+def test_view_menu_grid_actions(app : tuple[subprocess.Popen, int, Path]) -> None:
+    """View > Grid Display and Grid Snap run without error (review December #51)."""
+    process, port, settings_dir = app
+    token = (settings_dir / "mcp-token").read_text(encoding="ascii").strip()
+
+    async def work(client : Client) -> None:
+        async def checked(name : str) -> bool:
+            actions = (await _call(client, "list_actions"))["actions"]
+            return next(a["checked"] for a in actions if a["name"] == name)
+
+        await _call(client, "new_document")
+        for name in ("viewGridDisplay", "viewGridSnap"):
+            before = await checked(name)
+            await _call(client, "invoke_action", name=name)
+            assert await checked(name) is not before
+            await _call(client, "invoke_action", name=name)
+            assert await checked(name) is before
+        assert (await _call(client, "get_errors"))["errors"] == []
+        await _call(client, "quit")
+
+    _run(port, token, work)
+    process.wait(timeout=_EXIT_TIMEOUT)
