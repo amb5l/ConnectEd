@@ -528,14 +528,18 @@ class PolylineItem(
     def toXml(self : Self, xw : QXmlStreamWriter) -> None:
         self.toXmlBegin(xw)
         # serialise segments
-        for i, vtx in enumerate(self._vertices[1:]):
-            seg = self._segments[i-1]
+        for vtx, seg in zip(self._vertices[1:], self._segments, strict=False):
             xw.writeStartElement("Segment")
             xw.writeAttribute("X", val2str(vtx.pos().x()))
             xw.writeAttribute("Y", val2str(vtx.pos().y()))
             sweep = seg.sweep()
             if sweep is not None and sweep != 0:
                 xw.writeAttribute("Sweep", val2str(sweep))
+            xw.writeEndElement()
+        # the closing segment has no vertex of its own; written only if an arc
+        if self._closed and (sweep := self._segments[-1].sweep()):
+            xw.writeStartElement("ClosingSegment")
+            xw.writeAttribute("Sweep", val2str(sweep))
             xw.writeEndElement()
         self.toXmlChildren(xw)
         self.toXmlEnd(xw)
@@ -551,6 +555,11 @@ class PolylineItem(
         xml_item_name = cls.__name__.removesuffix("Item")
         instance : PolylineItem = cls(fresh=False)
         fromXmlProperties(instance, xr)
+        # Closed is read before there are any vertices to close: open the
+        # polyline while they are added, and close it afterwards
+        if closed := instance.closed():
+            instance.open()
+        closing_sweep : float | None = None
         # deserialise segments
         while not (xr.isEndElement() and xr.name() == xml_item_name):
             if xr.isStartElement():
@@ -576,9 +585,13 @@ class PolylineItem(
                         # XML stores local coords (relative to polyline origin);
                         # addVertex expects parent coords.
                         instance.addVertex(QPointF(x, y) + instance.pos(), sweep)
+                elif item_name == "ClosingSegment":
+                    closing_sweep = float(xr.attributes().value("Sweep"))
                 elif not instance.fromXmlChild(xr):
                     logger().warning(f"Unexpected element: {item_name}")
             xr.readNext()
+        if closed:
+            instance.close(closing_sweep)
         ItemXmlMixin.fromXmlRefresh(instance)
         instance.properties["Closed"].notify()
         return instance
@@ -603,9 +616,12 @@ class PolylineItem(
         """Copy vertex graph and segment sweeps after ItemCloneMixin clone."""
         if not isinstance(clone, PolylineItem):
             raise TypeError("Bad clone")
+        # the Closed property was copied before there were vertices to close
+        if clone.closed():
+            clone.open()
         for i in range(1, self.vertexCount()):
             clone.addVertex(
-                self.vertex(i).scenePos(),
+                self.vertex(i).pos() + clone.pos(),
                 self.segment(i - 1).sweep(),
             )
         if self.closed():
