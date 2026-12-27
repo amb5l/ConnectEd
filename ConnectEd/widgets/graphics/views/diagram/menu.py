@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing          import Self
 from collections.abc import Callable
 
-from PyQt6.QtWidgets import QMenu
+from PyQt6.QtWidgets import QGraphicsItem, QMenu
 from PyQt6.QtGui     import QContextMenuEvent, QAction, QKeySequence, QIcon
 
 from .....app      import logger
@@ -44,20 +44,26 @@ class DiagramViewMenuMixin:
             # menu for item/items
             items_at = host._itemsAt(vpos)
             if items_at:
+                scene = host.scene()
+                if scene is None:
+                    raise TypeError("No scene")
                 # preference: top grip, selection set, top menu-capable item
                 grips = [item for item in items_at if isinstance(item, GripItem)]
                 if grips:
                     items = [grips[0]] # top grip
                 elif any(item.isSelected() for item in items_at):
-                    scene = host.scene()
-                    if scene is None:
-                        raise TypeError("No scene")
                     items = scene.selectedItems()  # selection set
                 else:
                     menu_capable = [
                         item for item in items_at if isinstance(item, ItemMenuMixin)
                     ]
                     items = [menu_capable[0]] if menu_capable else [items_at[0]]
+                    # Select it, as a click would: Cut, Copy, Delete and
+                    # Duplicate act on the selection.
+                    if menu_capable and items[0].flags() \
+                    & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable:
+                        scene.clearSelection()
+                        items[0].setSelected(True)
                 # narrow down to items that support context menus
                 items = [item for item in items if isinstance(item, ItemMenuMixin)]
                 if len(items) == 0:
@@ -82,8 +88,11 @@ class DiagramViewMenuMixin:
                     if len(top_items) != len(items) else ""
                 if top_items:
                     # common actions: slide/move/rotate
-                    menu.addAction(f"Slide{f}", lambda: host.editSlide(top_items, spos))
-                    menu.addAction(f"Move{f}", lambda: host.editMove(top_items, spos))
+                    # The mouse is snapped as it moves the items, so start from
+                    # a snapped point too, or they come off the grid.
+                    start = host._snap(spos)
+                    menu.addAction(f"Slide{f}", lambda: host.editSlide(top_items, start))
+                    menu.addAction(f"Move{f}", lambda: host.editMove(top_items, start))
                     # Several items turn about the point the menu was opened
                     # at (snapped if snap is on); [ and ] use their centre.
                     # keywords: @withScene takes the first positional as scene

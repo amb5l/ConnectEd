@@ -112,7 +112,8 @@ class DiagramViewApiEditMixin:
         pos   : QPointF       | None = None
     ) -> None:
         host = asDiagramView(self)
-        pos = pos or host._snap(host._itemsCenter(items))
+        if pos is None:  # a point at (0, 0) is false
+            pos = host._snap(host._itemsCenter(items))
         host.state.interact(
             MoveInteraction(host, items, pos, True), host.stateEditSlide
         )
@@ -124,7 +125,8 @@ class DiagramViewApiEditMixin:
         pos   : QPointF       | None = None
     ) -> None:
         host = asDiagramView(self)
-        pos = pos or host._snap(host._itemsCenter(items))
+        if pos is None:  # a point at (0, 0) is false
+            pos = host._snap(host._itemsCenter(items))
         host.state.interact(
             MoveInteraction(host, items, pos, False), host.stateEditMove
         )
