@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from typing import Self
 
+from PyQt6.QtWidgets import QGraphicsItem
+
 from ....core.check import checked
 from ....core.types import RectHandleId, DataKind
 
 from ..properties   import PropertySpec, PropertiesMixin
 
 from .label import LabelSpec
+from .node  import notifyRenamed
 
 
 class PartItemMixin:
@@ -48,6 +51,8 @@ class PartItemMixin:
     @checked
     def setReference(self : Self, reference : str) -> None:
         self._reference = reference
+        if isinstance(self, QGraphicsItem):
+            notifyRenamed(self)
         if isinstance(self, PropertiesMixin):
             self.properties["Reference"].notify()
 

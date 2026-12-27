@@ -188,6 +188,14 @@ def fixedNodes(item : QGraphicsItem) -> list[FixedNodeItem]:
     return nodes
 
 
+@checked
+def notifyRenamed(item : QGraphicsItem) -> None:
+    """Tell the netlist that a name which the item gives its nets changed."""
+    from ..scenes.diagram import DiagramScene
+    if isinstance(scene := item.scene(), DiagramScene):
+        scene.netlist.onNodesRenamed(fixedNodes(item))
+
+
 class TapMajorNodeItem(FixedNodeItem):
     @override
     @classmethod

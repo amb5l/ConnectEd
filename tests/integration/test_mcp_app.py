@@ -94,6 +94,10 @@ def test_edit_a_diagram_over_mcp(app : tuple[subprocess.Popen, int, Path]) -> No
         await _call(client, "add_wire", view=view, points=[{"item" : a["ref"]}, {"item" : y["ref"]}])
         nets = (await _call(client, "get_netlist", view=view))["nets"]
         assert [len(net["connections"]) for net in nets] == [2]
+        assert [net["name"] for net in nets] == ["a"], "an input port beats an output port"
+        await _call(client, "set_properties", view=view, items=[a["ref"]], properties={"Name" : "b"})
+        nets = (await _call(client, "get_netlist", view=view))["nets"]
+        assert [net["name"] for net in nets] == ["b"], "renamed with its port"
 
         path = str(settings_dir / "wired.dsn")
         await _call(client, "save_document", document=doc["ref"], path=path)

@@ -15,6 +15,7 @@ from PyQt6.QtCore import QPointF
 
 from ConnectEd.app          import ConnectEdApp
 from ConnectEd.core.session import releaseUndoStacks
+from ConnectEd.core.types   import Direction
 
 from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
 
@@ -23,9 +24,11 @@ from ConnectEd.widgets.graphics.items.port     import PortItem
 from ConnectEd.widgets.graphics.items.segment  import SegmentItem
 from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
 
+from ConnectEd.widgets.graphics.scenes.diagram.cmd.edit.pin import CmdEditPortPin
+
 Point = tuple[float, float]
 Wires = list[list[Point]]
-Nets  = list[list[Point]]
+Nets  = list[tuple[list[Point], str | None, str | None]]
 
 
 def _at(node : NodeItem | None) -> Point:
@@ -34,8 +37,8 @@ def _at(node : NodeItem | None) -> Point:
 
 
 def _state(scene : DiagramScene) -> tuple[Wires, Nets]:
-    """The wires drawn, and which points are connected. Also checks that the
-    two agree. Names are left out: a net with two names keeps either one."""
+    """The wires drawn, and which points are connected, with the net's name and
+    range. Also checks that the two agree."""
     drawn = [item for item in scene.items() if isinstance(item, SegmentItem)]
     assert set(drawn) == set(scene.netlist.segments()), "wires and netlist agree"
     for wire in drawn:
@@ -47,8 +50,15 @@ def _state(scene : DiagramScene) -> tuple[Wires, Nets]:
     return (
         sorted(sorted([_at(wire.node1()), _at(wire.node2())]) for wire in drawn),
         sorted(
-            sorted(_at(node) for node in subnet.nodes)
-            for subnet in scene.netlist.subnets().values()
+            (
+                (
+                    sorted(_at(node) for node in subnet.nodes),
+                    subnet.net and subnet.net.name,
+                    subnet.net and subnet.net.suffix,
+                )
+                for subnet in scene.netlist.subnets().values()
+            ),
+            key=lambda net : net[0],
         ),
     )
 
@@ -64,9 +74,16 @@ def doc(
     assert qt_exceptions == []
 
 
-def _port(scene : DiagramScene, x : float, y : float) -> PortItem:
+def _port(
+    scene     : DiagramScene,
+    x         : float,
+    y         : float,
+    name      : str       = "clk",
+    direction : Direction = Direction.IN
+) -> PortItem:
     port = PortItem()
-    port.setName("clk")
+    port.setName(name)
+    port.setDirection(direction)
     port.setPos(x, y)
     scene.addItems([port], undoable=True)
     return port
@@ -93,7 +110,10 @@ def test_a_deleted_junction_pin_leaves_its_wires_joined(doc : HdlSchematicDiagra
         scene.addSegment(port.node(), end, undoable=True)
     before = _state(scene)
     scene.editDelete([port], undoable=True)
-    assert _state(scene) == before, "the same wires, still joined"
+    wires, ((points, name, _suffix),) = _state(scene)
+    assert wires == before[0]
+    assert points == before[1][0][0], "still joined"
+    assert name is None, "the port took its name with it"
     scene.undo_stack.undo()
     assert _state(scene) == before
     assert port.node().degree() == 3
@@ -109,7 +129,9 @@ def test_a_pin_deleted_from_a_straight_wire_leaves_one_wire(doc : HdlSchematicDi
     assert _state(scene) == before
 
 
-EDITS = ["wire"] * 4 + ["port", "move", "rotate", "unwire", "delete"]
+EDITS = ["wire"] * 4 + ["port", "move", "rotate", "unwire", "delete", "rename"]
+NAMES = ["", "a", "b", "b[7:0]", "b[15:8]", "c[3]"]
+DIRS  = [Direction.IN, Direction.BI, Direction.OUT]
 
 
 def _edit(scene : DiagramScene, rng : random.Random, edits : list[str]) -> str:
@@ -127,8 +149,14 @@ def _edit(scene : DiagramScene, rng : random.Random, edits : list[str]) -> str:
     wires = sorted(scene.netlist.segments(), key=lambda w : (_at(w.node1()), _at(w.node2())))
     match rng.choice(edits):
         case "port":
-            _port(scene, free.x(), free.y())
-            return f"port at {free}"
+            name, direction = rng.choice(NAMES), rng.choice(DIRS)
+            _port(scene, free.x(), free.y(), name, direction)
+            return f"port {name} {direction} at {free}"
+        case "rename" if ports:
+            port = rng.choice(ports)
+            name, direction = rng.choice(NAMES), rng.choice(DIRS)
+            scene.undo_stack.push(CmdEditPortPin(scene, port, name, direction))
+            return f"rename {port.scenePos()} to {name} {direction}"
         case "move" if ports:
             port = rng.choice(ports)
             text = f"move {port.scenePos()} to {free}"

@@ -56,5 +56,8 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Changing a wired item's position, rotation or mirroring in the Properties dialog no longer leaves its wires attached to pins that have moved away. As with Move, the wires stay where they are and are detached from those pins.
 - Rotating a single wired item in place no longer leaves its wires attached to pins that have moved away. As with Move, the wires stay where they are and are detached from those pins. A pin that the turn does not move, such as a port's, keeps its wire.
 - A net label now names its net as soon as it is added, and the name is removed when the label is deleted. Undo and redo keep the name in step.
+- A net connected to several names now always gets the same one, and ConnectEd logs a warning if net labels, taps or ports disagree. A net label wins, then a tap, then a port, then a pin. [NET_NAMES.md](NET_NAMES.md) gives the full rules. Before, the choice between, say, two input ports could differ each time you opened the diagram.
+- Renaming a port, a pin, or a block's or symbol's reference now renames its net at once. Before, the net kept the old name until the diagram was reopened.
+- Blocks and symbols with no reference no longer have their nets joined. Before, the `clk` pins of two such blocks were on one net named `_clk`. The first time you open a diagram saved with such a net, the log says that the net was not found; save the diagram to clear this.
 - A diagram that contains a tap can now be saved and opened.
 - Wiring to the bus side of a tap no longer raises an error.

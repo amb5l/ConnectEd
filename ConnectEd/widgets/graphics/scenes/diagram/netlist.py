@@ -4,8 +4,9 @@ import networkx
 
 from typing      import Self, cast
 from dataclasses import dataclass, field
+from enum        import IntEnum
 
-from PyQt6.QtCore import QPointF, QLineF
+from PyQt6.QtCore import QPointF, QLineF, QTimer
 
 from .....app            import logger
 
@@ -35,6 +36,47 @@ if TYPE_CHECKING:
 PinParent = GateItem | BlockItem | SymbolInstanceItem
 
 
+class NameRank(IntEnum):
+    """What a net name comes from. The lowest rank wins (doc/NET_NAMES.md)."""
+    LABEL  = 0
+    TAP    = 1
+    INPUT  = 2
+    BIDIR  = 3
+    OUTPUT = 4
+    PIN    = 5
+
+
+_RANK_TEXT = {
+    NameRank.LABEL  : "net label",
+    NameRank.TAP    : "bus tap",
+    NameRank.INPUT  : "input port",
+    NameRank.BIDIR  : "bidirectional port",
+    NameRank.OUTPUT : "output port",
+}
+
+_PORT_RANK = {
+    Direction.IN  : NameRank.INPUT,
+    Direction.BI  : NameRank.BIDIR,
+    Direction.OUT : NameRank.OUTPUT,
+}
+
+
+@dataclass(slots=True, frozen=True)
+class NetName:
+    """A name that something on a subnet gives it."""
+    rank   : NameRank
+    base   : str              # blank if it gives a bus range but no name
+    suffix : str
+    order  : tuple[str, str]  # settles ties within a rank
+
+    def sortKey(self : Self) -> tuple[int, bool, tuple[str, str]]:
+        return self.rank, self.base == "", self.order
+
+
+# The names of a net in conflict, and what each comes from. The one used is first.
+Conflict = tuple[tuple[str, NameRank], ...]
+
+
 @dataclass(slots=True, eq=False)
 class Subnet:
     """Corresponds to a connected component of the graph."""
@@ -42,6 +84,7 @@ class Subnet:
     name   : str | None    = None  # None = unresolved
     suffix : str | None    = None  # None = unresolved
     nodes  : set[NodeItem] = field(default_factory=set)
+    names  : list[NetName] = field(default_factory=list)  # the winner first
     net    : Net | None    = None  # back-reference to parent net
 
 
@@ -68,6 +111,8 @@ class Netlist:
     _subnet_id   : int
     _nets        : dict[str | int, Net]
     _subnet2net  : dict[int, str | int]
+    _reported    : set[Conflict]  # name conflicts already logged
+    _report      : QTimer
 
     @checked
     def __init__(self : Self, scene : DiagramScene) -> None:
@@ -78,6 +123,13 @@ class Netlist:
         self._subnet_id   = 0
         self._nets        = {}
         self._subnet2net  = {}
+        self._reported    = set()
+        # Names pass through states nobody sees while a file loads or a command
+        # runs, so conflicts are reported when control returns to the event loop.
+        self._report = QTimer(scene)
+        self._report.setSingleShot(True)
+        self._report.setInterval(0)
+        self._report.timeout.connect(self.reportConflicts)
 
     # -- node methods ------------------------------------------------------
 
@@ -125,7 +177,7 @@ class Netlist:
                     return "", "", "?"
                 label = pin_parent.reference()
                 pin_name = node_parent.name()
-                full_name = f"{label}_{pin_name}"
+                full_name = f"{label}_{pin_name}" if label else pin_name
         if full_name is None:
             return "", "", "?"
         base_name, suffix = _netNameAndSuffix(full_name)
@@ -366,15 +418,64 @@ class Netlist:
         current_ids = {subnet.id for subnet in current}
         affected = list(current)
         # A label dragged off a segment no longer touches that subnet, so
-        # the subnet must be resolved again and drop this label's name.
+        # the subnet must be resolved again and drop this label's name, even if
+        # that is not the name in use: it may be in conflict with it.
         if label.name() == "Name" and label.value():
-            base, _suffix = _netNameAndSuffix(label.value())
+            base, suffix = _netNameAndSuffix(label.value())
             for subnet in self._subnets.values():
-                if subnet.name == base and subnet.id not in current_ids:
+                if subnet.id not in current_ids and any(
+                    (name.rank, name.base, name.suffix)
+                    == (NameRank.LABEL, base, suffix)
+                    for name in subnet.names
+                ):
                     affected.append(subnet)
         if affected:
             self._resolveSubnets(affected)
             self._scene.netlistChanged.emit()
+
+    @checked
+    def onNodesRenamed(self : Self, nodes : list[FixedNodeItem]) -> None:
+        """Name nets again after a change to a port's name or direction, a
+        pin's name, or the reference of the part that the pins belong to."""
+        affected = {
+            subnet for node in nodes
+            if (subnet := self.nodeSubnet(node)) is not None
+        }
+        if not affected:
+            return
+        self._resolveSubnets(affected)
+        # Whether a wire is drawn as a bus depends on its whole net, so other
+        # subnets that shared the old name, or share the new one, may change.
+        self._refreshSegments(list(self._subnets.values()))
+        self._scene.netlistChanged.emit()
+
+    @checked
+    def conflicts(self : Self) -> list[Conflict]:
+        """The nets that labels, taps and ports give more than one name."""
+        found : list[Conflict] = []
+        for subnet in self._subnets.values():
+            ranks : dict[str, NameRank] = {}
+            for name in subnet.names:
+                if name.base and name.rank != NameRank.PIN:
+                    ranks.setdefault(name.base, name.rank)
+            conflict = tuple(ranks.items())
+            if len(conflict) > 1 and conflict not in found:
+                found.append(conflict)
+        return found
+
+    def reportConflicts(self : Self) -> None:
+        """Log each name conflict once, until it is resolved."""
+        conflicts = self.conflicts()
+        for conflict in conflicts:
+            if conflict not in self._reported:
+                names = ", ".join(
+                    f"{base!r} ({_RANK_TEXT[rank]})" for base, rank in conflict
+                )
+                logger().warning(
+                    f"A net has more than one name: {names}. "
+                    f"{conflict[0][0]!r} is used."
+                )
+        self._reported = set(conflicts)
 
     # -- node helpers ------------------------------------------------------
 
@@ -467,6 +568,58 @@ class Netlist:
                     seg.onConnectivityChanged()
 
     @checked
+    def _gatherNames(
+        self   : Self,
+        subnet : Subnet
+    ) -> tuple[list[NetName], set[int]]:
+        """The names that things on a subnet give it, the one that wins first,
+        and the subnets tapped from it. doc/NET_NAMES.md describes the policy."""
+        names  : list[NetName] = []
+        tapped : set[int]      = set()
+
+        def add(rank : NameRank, text : str) -> None:
+            if text.strip():
+                base, suffix = _netNameAndSuffix(text)
+                names.append(NetName(rank, base, suffix, (base, suffix)))
+
+        for label in self.labelsTouchingSubnet(subnet.nodes):
+            if label.name() == "Name":
+                add(NameRank.LABEL, label.value())
+        for node in subnet.nodes:
+            owner = node.parentItem()
+            # taps (minor end)
+            if isinstance(node, TapMinorNodeItem):
+                if not isinstance(owner, TapItem):
+                    raise ValueError("Bad tap")
+                major = self.nodeSubnet(owner.majorNode())
+                if major is not None and major.name is not None                 and major.suffix is not None:
+                    add(NameRank.TAP, major.name)
+            # taps (major end)
+            elif isinstance(node, TapMajorNodeItem):
+                if not isinstance(owner, TapItem):
+                    raise ValueError("Bad tap")
+                minor_id = self._node2subnet.get(owner.minorNode())
+                if minor_id is not None:
+                    tapped.add(minor_id)
+            # ports and pins
+            elif isinstance(owner, PortItem):
+                if (rank := _PORT_RANK.get(owner.direction())) is not None:
+                    add(rank, owner.name())
+            elif isinstance(owner, BlockPinItem | SymbolPinItem):
+                part = owner.parentItem()
+                if not isinstance(part, PinParent) or not owner.name().strip():
+                    continue
+                reference = part.reference() or ""
+                base, suffix = _netNameAndSuffix(f"{reference}_{owner.name()}")
+                if not reference.strip() or not _netNameAndSuffix(owner.name())[0]:
+                    base = ""  # half a name would join unrelated nets
+                names.append(NetName(
+                    NameRank.PIN, base, suffix, (reference, owner.name())
+                ))
+        names.sort(key=NetName.sortKey)
+        return names, tapped
+
+    @checked
     def _resolveSubnet(
         self   : Self,
         subnet : Subnet,
@@ -480,103 +633,11 @@ class Netlist:
         if subnet.id is None:
             raise ValueError("Subnet ID is None")
         trail.append(subnet.id)
-        tapped_subnets : set[int] = set()
-        # gather names from nodes
-        label_names     : list[str] = []
-        tap_names       : list[str] = []
-        i_port_names    : list[str] = []
-        io_port_names   : list[str] = []
-        o_port_names    : list[str] = []
-        pin_names       : list[str] = []
-        pin_name_tuples : list[tuple[str, str] | str] = []
-        for label in self.labelsTouchingSubnet(subnet.nodes):
-            if label.name() == "Name":
-                label_names.append(label.value())
-        for node in subnet.nodes:
-            # taps (minor end)
-            if isinstance(node, TapMinorNodeItem):
-                tap = node.parentItem()
-                if not isinstance(tap, TapItem):
-                    raise ValueError("Bad tap")
-                tap_major_node = tap.majorNode()
-                if tap_major_node not in self._node2subnet:
-                    continue
-                tap_major_subnet_id = self._node2subnet[tap_major_node]
-                tap_major_subnet = self._subnets[tap_major_subnet_id]
-                tap_major_subnet_name = tap_major_subnet.name
-                if tap_major_subnet_name is None:
-                    continue
-                tap_major_subnet_suffix = tap_major_subnet.suffix
-                if tap_major_subnet_suffix is None:
-                    continue
-                tap_names.append(tap_major_subnet_name)
-            # taps (major end)
-            elif isinstance(node, TapMajorNodeItem):
-                tap = node.parentItem()
-                if not isinstance(tap, TapItem):
-                    raise ValueError("Bad tap")
-                tap_minor_node = tap.minorNode()
-                if not isinstance(tap_minor_node, TapMinorNodeItem):
-                    raise ValueError("Bad tap minor node")
-                if tap_minor_node not in self._node2subnet:
-                    continue
-                tapped_subnets.add(self._node2subnet[tap_minor_node])
-            # ports and pins
-            elif isinstance(node, FixedNodeItem):
-                node_parent = node.parentItem()
-                if isinstance(node_parent, PortItem):
-                    port_name = node_parent.name()
-                    port_direction = node_parent.direction()
-                    if port_direction == Direction.IN:
-                        i_port_names.append(port_name)
-                    elif port_direction == Direction.BI:
-                        io_port_names.append(port_name)
-                    elif port_direction == Direction.OUT:
-                        o_port_names.append(port_name)
-                elif isinstance(node_parent, BlockPinItem | SymbolPinItem):
-                    pin_parent = node_parent.parentItem()
-                    if isinstance(pin_parent, PinParent):
-                        pin_parent_label = pin_parent.reference() or ""
-                        pin_name_tuples.append(
-                            (pin_parent_label, node_parent.name())
-                        )
-        # sort pin name tuples
-        if pin_name_tuples:
-            pin_name_tuples.sort(key=lambda x: (x[0], x[1]))
-        # convert pin name tuples to single strings
-        pin_names = \
-            [f"{label}_{name}" for label, name in pin_name_tuples]
-        # aggregate names
-        all_names = \
-            label_names + tap_names + \
-            i_port_names + io_port_names + o_port_names + \
-            pin_names
-        # resolve
-        resolved_name = None
-        resolved_suffix = None
-        if all_names:
-            name_parts : list[tuple[str, str]] = []
-            for name in all_names:
-                name_parts.append(_netNameAndSuffix(name))
-            resolved_name = name_parts[0][0]
-            scalar_count = 0
-            member_count = 0
-            vector_count = 0
-            for _, suffix in name_parts:
-                if   ":" in suffix : vector_count += 1
-                elif suffix != ""  : member_count += 1
-                else               : scalar_count += 1
-            if scalar_count and not (member_count or vector_count):
-                resolved_suffix = ""
-            elif member_count and not (scalar_count or vector_count):
-                # ensure all indices are the same (identical expression)
-                if all(s == name_parts[0][1] for _, s in name_parts):
-                    resolved_suffix = name_parts[0][1]
-            elif vector_count and not (scalar_count or member_count):
-                # ensure all ranges have the same width and direction
-                suffixes = [suffix for _, suffix in name_parts]
-                if _rangesAgree(suffixes):
-                    resolved_suffix = suffixes[0]
+        # gather names, the one that wins first
+        names, tapped_subnets = self._gatherNames(subnet)
+        subnet.names    = names
+        resolved_name   = next((name.base for name in names if name.base), None)
+        resolved_suffix = _commonSuffix([name.suffix for name in names])
         # update subnet, recording previous name and suffix
         old_name      = subnet.name
         old_suffix    = subnet.suffix
@@ -602,6 +663,7 @@ class Netlist:
                 raise ValueError("Subnet net is None")
             self._refreshNet(subnet_net)
             self._scene.netlistChanged.emit()
+        self._report.start()
         # resolve tapped subnets
         for subnet_id in tapped_subnets:
             self._resolveSubnet(self._subnets[subnet_id], trail)
@@ -630,6 +692,8 @@ class Netlist:
             # remove empty net
             net_key = subnet.id if net.name is None else net.name
             self._nets.pop(net_key)
+        else:
+            self._refreshNet(net)  # the range may have come from this subnet
         subnet.net = None
 
     @checked
@@ -643,6 +707,7 @@ class Netlist:
         if not suffixes or any(s is None for s in suffixes):
             net.suffix = None
             return
+        suffixes.sort(key=str)  # so that subnet order does not matter
         if (vec := next((s for s in suffixes if s and ":" in s), None)) is not None:
             net.suffix = vec
         elif all(s == "" for s in suffixes):
@@ -710,6 +775,20 @@ def _netNameAndSuffix(full_name : str) -> tuple[str, str]:
     base_name = full_name.split('[')[0].replace(" ", "")
     suffix = full_name.split('[')[1].split(']')[0].replace(" ", "")
     return base_name, suffix
+
+
+@checked
+def _commonSuffix(suffixes : list[str]) -> str | None:
+    """The suffix that names on one subnet share. None if they disagree, or if
+    there are none."""
+    if not suffixes:
+        return None
+    if all(":" in suffix for suffix in suffixes):
+        return suffixes[0] if _rangesAgree(suffixes) else None
+    # all scalar, or all the same member of a bus
+    if all(suffix == suffixes[0] for suffix in suffixes):
+        return suffixes[0]
+    return None
 
 
 @checked

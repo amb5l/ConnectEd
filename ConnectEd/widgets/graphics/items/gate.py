@@ -20,6 +20,7 @@ from ..painter_path import PainterPath
 from .role     import FunctionalItem
 from .label    import LabelSpec
 from .grip     import GripItem, MoveGripItem
+from .node     import notifyRenamed
 from .gate_pin import GatePinItem, BufGatePinItem, OrGatePinItem
 
 from .mixin.transform import ItemTransformMixin
@@ -108,6 +109,7 @@ class GateItem(
     @checked
     def setReference(self : Self, reference : str) -> None:
         self._reference = reference
+        notifyRenamed(self)
         self.properties["Reference"].notify()
 
     @required

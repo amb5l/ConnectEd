@@ -72,8 +72,7 @@ def test_different_parameterised_ranges_do_not_agree(scene : DiagramScene) -> No
 def test_numeric_ranges_still_compare_by_width(scene : DiagramScene) -> None:
     subnet = _wirePorts(scene, "data[7:0]", "data[15:8]")
     assert subnet.name == "data"
-    # either range may name the net: they are the same width and direction
-    assert subnet.suffix in ("7:0", "15:8")
+    assert subnet.suffix == "15:8", "the first in alphabetical order"
 
 
 def test_numeric_ranges_of_different_width_do_not_agree(scene : DiagramScene) -> None:

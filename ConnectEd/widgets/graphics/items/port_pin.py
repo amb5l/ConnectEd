@@ -17,7 +17,7 @@ from ..properties import PropertySpec, PropertiesMixin
 from ..scenes     import withScene
 
 from .role      import FunctionalItem
-from .node      import FixedNodeItem
+from .node      import FixedNodeItem, notifyRenamed
 from .protocols import SetPenProtocol
 
 from .mixin.names     import ItemNamesMixin
@@ -151,6 +151,7 @@ class PortPinMixin(FunctionalItem, PrimaryItemMixin):
         self._bus = ":" in value
         if scene := self.scene():
             self._updatePen(scene)  # because name => bus => pin width
+            notifyRenamed(self)
         if isinstance(self, PropertiesMixin):
             self.properties["Name"].notify()
 
@@ -164,6 +165,7 @@ class PortPinMixin(FunctionalItem, PrimaryItemMixin):
             self.properties["Dir"].notify()
         if scene := self.scene():
             self._updateArrowPath(scene)
+            notifyRenamed(self)  # a port's direction ranks its name
 
     def comment(self : Self) -> str:
         return self._comment
