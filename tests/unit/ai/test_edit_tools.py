@@ -539,3 +539,27 @@ def test_a_pin_is_edited_with_set_properties(call : Call, scene : DiagramScene) 
     props = _ok(call("get_item_details", items=[pin["ref"]]))["items"][0]["properties"]
     assert (props["Dir"], props["Offset"]) == ("out", 40)
     assert props["Edge"].lower() == "right"
+
+
+def test_control_characters_in_properties(call : Call) -> None:
+    """A form feed is a line break in block text, else a space (review December #68)."""
+    def details(ref : str) -> dict[str, Any]:
+        return _ok(call("get_item_details", items=[ref]))["items"][0]["properties"]
+
+    def set_(ref : str, **properties : Any) -> dict[str, Any]:
+        _ok(call("set_properties", items=[ref], properties=properties))
+        return details(ref)
+
+    text = _ok(call("add_text", text="one\x0ctwo", x=100, y=100))["ref"]
+    assert details(text)["Text"] == "one two"
+    assert set_(text, Text="a\x0cb")["Text"] == "a b"
+    assert set_(text, Text="a\x0cb", Block=True)["Text"] == "a\nb"
+    assert set_(text, Text="c\x0cd")["Text"] == "c\nd", "it is block text now"
+    assert set_(text, Text="a\x0cb", Block=False)["Text"] == "a b"
+    assert set_(text, Note="x\x0by\x01")["Note"] == "x y"
+
+    port = _ok(call(
+        "add_port", name="clk\x0ben", direction="in", x=100, y=200,
+        properties={"Comment" : "p\x0cq"},
+    ))["ref"]
+    assert details(port)["Name"] == "clk en" and details(port)["Comment"] == "p q"

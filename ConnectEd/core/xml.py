@@ -15,15 +15,20 @@ from .utils import cleanPath, cleanText, diskPath
 XmlHandler = Callable[[QXmlStreamReader], Any]
 
 
+def cleanXmlText(name : str, value : str, block : bool = False) -> str:
+    """``cleanText`` for an attribute about to be written. Logs any change."""
+    clean = cleanText(value, block)
+    if clean != value:
+        logger().warning(f"Took control characters out of {name}: {value!r}")
+    return clean
+
+
 class XmlWriter(QXmlStreamWriter):
-    """Leaves out characters that XML cannot hold, and logs where they were.
-    One of them would otherwise set the writer's error, and fail the save."""
+    """Takes out characters that XML cannot hold. One of them would otherwise
+    set the writer's error, and fail the save."""
 
     def writeAttribute(self : Self, name : str, value : str) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
-        clean = cleanText(value)
-        if clean != value:
-            logger().warning(f"Left out control characters in {name}: {value!r}")
-        super().writeAttribute(name, clean)
+        super().writeAttribute(name, cleanXmlText(name, value))
 
 
 class XmlProtocol(Protocol):

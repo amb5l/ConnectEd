@@ -49,7 +49,7 @@ class StrEditor(QLineEdit):
 
     @override
     def text(self : Self) -> str:
-        """The text typed or pasted, less any characters that cannot be saved."""
+        """The text typed or pasted, without characters that cannot be saved."""
         return cleanText(super().text())
 
     @checked
@@ -76,8 +76,8 @@ class TextEditor(QTextEdit):
 
     @override
     def toPlainText(self : Self) -> str:
-        """The text typed or pasted, less any characters that cannot be saved."""
-        return cleanText(super().toPlainText())
+        """The text typed or pasted, without characters that cannot be saved."""
+        return cleanText(super().toPlainText(), block=True)
 
     @checked
     def text(self : Self) -> str:

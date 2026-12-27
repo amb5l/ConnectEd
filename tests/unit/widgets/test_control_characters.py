@@ -45,10 +45,30 @@ def _texts(document : HdlSchematicDiagramDoc) -> list[str]:
     return [i.text() for i in document._object.items() if isinstance(i, TextItem)]
 
 
-def test_only_what_xml_cannot_hold_is_removed() -> None:
+@pytest.mark.parametrize("block", [False, True])
+def test_only_what_xml_cannot_hold_is_removed(block : bool) -> None:
     for char in BAD:
-        assert cleanText(f"a{char}b") == "ab", repr(char)
-    assert cleanText(KEPT) == KEPT
+        between = "" if char not in "\x0b\x0c" else "\n" if block else " "
+        assert cleanText(f"a{char}b", block) == f"a{between}b", repr(char)
+    assert cleanText(KEPT, block) == KEPT
+
+
+@pytest.mark.parametrize(("text", "line", "block"), [
+    ("clock\x0benable",         "clock enable",       "clock\nenable"),
+    ("a\x0c\x0b\x0cb",          "a b",                "a\nb"),
+    ("a\x0c\x01\x0cb",          "a b",                "a\nb"),
+    ("a \x0cb",                "a b",                "a \nb"),
+    ("a\x0c b",                "a b",                "a\n b"),
+    ("a\n\x0cb",               "a\nb",               "a\nb"),
+    ("a\x0c\r\nb",             "a\r\nb",             "a\r\nb"),
+    ("\x0ca\x0b",              "a",                  "a"),
+    ("\x01\x0ca\x0c\x02",      "a",                  "a"),
+    ("\x0c",                   "",                   ""),
+    ("",                       "",                   ""),
+])
+def test_separators_keep_words_apart(text : str, line : str, block : str) -> None:
+    assert cleanText(text) == line
+    assert cleanText(text, block=True) == block
 
 
 def test_every_cleaned_character_can_be_written(doc : HdlSchematicDiagramDoc) -> None:
@@ -80,7 +100,7 @@ def test_diagram_that_has_one_can_be_saved(
     assert "'page\\x0cone'" in caplog.text, "the log says which text it was"
     loaded = HdlSchematicDiagramDoc.load(path)
     assert loaded is not None
-    assert _texts(loaded) == ["pageone"]
+    assert _texts(loaded) == ["page\none" if block else "page one"]
     releaseUndoStacks(loaded)
 
 
@@ -90,7 +110,7 @@ def test_library_name(tmp_path : Path) -> None:
     path = str(tmp_path / "controls.lib.sch.hdl.ce")
     assert library.save(path)
     loaded = HdlSchematicLibraryDoc.load(path)
-    assert loaded is not None and loaded.name() == "mylib"
+    assert loaded is not None and loaded.name() == "my lib"
 
 
 def test_copy(monkeypatch : pytest.MonkeyPatch) -> None:
@@ -105,7 +125,7 @@ def test_copy(monkeypatch : pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(QApplication, "clipboard", Clipboard)
     copyXml([TextItem("page\x0cone")])
     assert len(copied) == 1
-    assert b"pageone" in copied[0] and b"</Clipboard>" in copied[0]
+    assert b"page one" in copied[0] and b"</Clipboard>" in copied[0]
 
 
 @pytest.mark.parametrize("editor_cls", [StrEditor, TextEditor])
@@ -114,9 +134,16 @@ def test_editors(editor_cls : type[StrEditor] | type[TextEditor]) -> None:
     editor.selectAll()
     editor.insertPlainText("a\x0cb\x01") if isinstance(editor, TextEditor) \
         else editor.insert("a\x0cb\x01")
-    assert editor.value() == "ab" and editor.text() == "ab"
+    expected = "a\nb" if editor_cls is TextEditor else "a b"
+    assert editor.value() == expected and editor.text() == expected
     editor.setValue("same\x0c")
     assert editor.value() is NO_CHANGE, "nothing visible was changed"
+
+
+def test_line_editor_gives_what_it_shows() -> None:
+    editor = StrEditor()
+    editor.insert("clock\x0benable")
+    assert editor.text() == editor.displayText() == "clock enable"
 
 
 def test_text_block_keeps_its_lines() -> None:
@@ -128,7 +155,7 @@ def test_text_block_keeps_its_lines() -> None:
 def test_port_dialog() -> None:
     dialog = PortPinItemDialog("Port")
     dialog._name_edit.setText("d\x0cata")
-    assert dialog.getName() == "data"
+    assert dialog.getName() == "d ata"
 
 
 def test_rename_in_the_navigator(
@@ -152,7 +179,7 @@ def test_rename_in_the_navigator(
     delegate.NavItemDelegate(parent).setModelData(
         QLineEdit("top\x0clevel", parent), model, item.index()
     )
-    assert doc.name() == "toplevel"
+    assert doc.name() == "top level"
 
 
 def test_mcp_arguments() -> None:
@@ -166,14 +193,14 @@ def test_mcp_arguments() -> None:
     }
     values, err = parseToolArgs({
         "text"  : "a\x0cb\n",
-        "items" : ["c\x01", 3],
+        "items" : ["c\x01", 3, {"name" : "clk\x0ben"}],
         "props" : {"Name" : "d\x1be", "Bold" : True},
     }, parameters)
     assert err is None
     assert values == {
-        "text"  : "ab\n",
-        "items" : ["c", 3],
-        "props" : {"Name" : "de", "Bold" : True},
-    }
+        "text"  : "a b\n",
+        "items" : ["c", 3, {"name" : "clk en"}],
+        "props" : {"Name" : "d\x1be", "Bold" : True},
+    }, "the tool cleans property values: see test_edit_tools.py"
     _, err = parseToolArgs({"text" : "\x0c"}, parameters)
     assert err is not None and "text is required" in err

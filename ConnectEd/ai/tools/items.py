@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt, QPointF
 from ...core.check import checked
 from ...core.types import DataKind
 from ...core.undo  import undoMacro
+from ...core.utils import cleanText
 
 from ..refs  import RefRegistry
 from ..types import ToolEntry
@@ -212,11 +213,17 @@ def set_properties(
         return toolError("properties is empty")
     # Check everything first, so a bad value changes nothing.
     edits : list[tuple[Any, str, Any, Any]] = []  # owner, name, property, value
+    to_block = changes.get("Block")
     for owner in owners:
         if not isinstance(owner, PropertiesMixin):
             return toolError(f"{_itemKind(owner)} items have no properties")
         for name, value_in in changes.items():
             prop = owner.properties.get(name)
+            if isinstance(value_in, str):
+                multiline = prop is not None and prop.multiline()
+                if name == "Text" and to_block is not None:
+                    multiline = to_block in (True, "True")
+                value_in = cleanText(value_in, multiline)
             if prop is None:
                 if not isinstance(value_in, str):
                     return toolError(

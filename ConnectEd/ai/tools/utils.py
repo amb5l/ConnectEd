@@ -51,7 +51,7 @@ def isFinite(value : int | float) -> bool:
 
 
 def _cleanArg(value : Any) -> Any:
-    """``value`` with characters that cannot be saved left out of its strings."""
+    """``value`` with the text in it made fit to save, as single lines."""
     if isinstance(value, str):
         return cleanText(value)
     if isinstance(value, list):
@@ -114,8 +114,12 @@ def parseToolArgs(
             known = ", ".join(properties) or "none"
             return None, toolError(f"Unknown argument {key!r}. Arguments: {known}")
     for key, prop in properties.items():
-        value = _cleanArg(arguments.get(key))
+        value = arguments.get(key)
         typ   = prop.get("type", "string")
+        # The tools clean the property values in an object: they know which
+        # of them may have several lines.
+        if typ != "object":
+            value = _cleanArg(value)
         empty = value is None or value == "" or (typ == "array" and value == [])
         if key in required and empty:
             return None, toolError(f"{key} is required")

@@ -13,7 +13,7 @@ from ...app import logger
 from ...core.check import checked
 from ...core.types import DataKind
 from ...core.utils import space2underscore, underscore2space, val2str, str2val
-from ...core.xml   import toXmlEndElement, toXmlStartElement
+from ...core.xml   import cleanXmlText, toXmlEndElement, toXmlStartElement
 
 from .properties import PropertiesMixin, Property
 
@@ -141,6 +141,17 @@ def _setXmlProperty(prop : Property, raw : str) -> None:
     prop.setValue(value)
 
 
+def _writeProperty(
+    xw   : QXmlStreamWriter,
+    name : str,
+    prop : Property,
+    text : str,
+) -> None:
+    if prop.multiline():  # the writer takes any other text for a single line
+        text = cleanXmlText(name, text, block=True)
+    xw.writeAttribute(space2underscore(name), text)
+
+
 def _writeWorthyProperties(
     obj : PropertiesMixin,
     xw  : QXmlStreamWriter,
@@ -148,10 +159,7 @@ def _writeWorthyProperties(
     for name, prop in obj.properties.items():
         if not prop.worthy():
             continue
-        xw.writeAttribute(
-            space2underscore(name),
-            val2str(prop.value(raw=True)),
-        )
+        _writeProperty(xw, name, prop, val2str(prop.value(raw=True)))
 
 
 def _writeDefaultedProperties(
@@ -165,7 +173,7 @@ def _writeDefaultedProperties(
         and name in defaults \
         and defaults[name] == text:
             continue
-        xw.writeAttribute(space2underscore(name), text)
+        _writeProperty(xw, name, prop, text)
 
 
 @checked

@@ -17,10 +17,35 @@ from .check import checked
 _NOT_XML_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
-def cleanText(text : str) -> str:
-    """Text without the invisible characters that cannot be saved, such as a
-    form feed pasted from a PDF. Tabs and line breaks are kept."""
-    return _NOT_XML_RE.sub("", text)
+# Two of them separate words: a vertical tab is a line break in text from Word,
+# and a form feed is a page break in text from a PDF.
+_SEPARATORS_RE = re.compile(r"[\x0b\x0c]+")
+_LINE_BREAKS   = "\n\r\u2028\u2029"
+
+
+def cleanText(text : str, block : bool = False) -> str:
+    """Text without the control characters that cannot be saved.
+
+    A vertical tab or a form feed becomes a line break in ``block`` text, and
+    a space in a single line, unless there is one beside it already or it is
+    at either end. The others mean nothing to a reader, and are removed. Tabs
+    and line breaks are kept.
+    """
+    def separator(match : re.Match[str]) -> str:
+        before = match.string[:match.start()][-1:]
+        after  = match.string[match.end():][:1]
+        for beside in (before, after):
+            if beside == "" or beside in _LINE_BREAKS \
+            or (not block and beside.isspace()):
+                return ""
+        return "\n" if block else " "
+
+    if _NOT_XML_RE.search(text) is None:
+        return text
+    text = _NOT_XML_RE.sub(
+        lambda match: match[0] if match[0] in "\x0b\x0c" else "", text
+    )
+    return _SEPARATORS_RE.sub(separator, text)
 
 
 def qtItemClass(self : object) -> type[QGraphicsItem]:

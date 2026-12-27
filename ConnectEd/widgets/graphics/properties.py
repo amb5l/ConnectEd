@@ -118,6 +118,15 @@ class Property:
         return self._kind(self._owner) if callable(self._kind) \
             else self._kind
 
+    def multiline(self : Self) -> bool:
+        """Whether the value is text that may have several lines."""
+        if self.kind() == DataKind.TEXT:
+            return True
+        properties = self._owner.properties
+        return properties.get("Text") is self \
+            and "Block" in properties \
+            and bool(properties["Block"].value())
+
     def setKind(
         self : Self,
         kind : DataKind | Callable[[PropertiesMixin], DataKind]

@@ -9,6 +9,7 @@ from PyQt6.QtCore import QPointF
 from ...core.check import checked
 from ...core.types import Direction
 from ...core.undo  import undoMacro
+from ...core.utils import cleanText
 
 from ..refs  import RefRegistry
 from ..types import ToolEntry
@@ -64,6 +65,8 @@ def _place(
         prop = item.properties.get(name)
         if prop is None:
             return toolError(f"No property {name!r}")
+        if isinstance(value_in, str):
+            value_in = cleanText(value_in, prop.multiline())
         value, err = _propertyValue(prop.kind(), value_in)
         if err is not None:
             return toolError(f"{name}: {err}")
