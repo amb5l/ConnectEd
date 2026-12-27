@@ -4,19 +4,21 @@ For movement rubber banding preview only.
 
 from __future__ import annotations
 
-from typing import Self, Any, overload
+from typing            import Self, Any, overload
+from typing_extensions import override
 
-from PyQt6.QtCore    import QLineF, QPointF
+from PyQt6.QtCore    import QLineF, QPointF, QRectF
 from PyQt6.QtWidgets import QGraphicsPathItem, QGraphicsItem
 from PyQt6.QtGui     import QPainterPath
 
 from ....core.check import checked
 from ....core.types import Axis, Polarity
 
-from .segment import SegmentItem
-from .node    import NodeItem
-from .role    import ChromeItem
-from .mixin   import ItemNamesMixin
+from .segment  import SegmentItem
+from .node     import NodeItem, samePos
+from .port_pin import PortPinMixin
+from .role     import ChromeItem
+from .mixin    import ItemNamesMixin
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -361,6 +363,10 @@ class RubberJogItem(ChromeItem, RubberItem):
         else:
             return 0
 
+    def sceneSpan(self : Self) -> QRectF:
+        """The area that the jog takes up, in scene coordinates."""
+        return self.mapToScene(self.boundingRect()).boundingRect()
+
     @checked
     def acrossCenter(self: Self) -> float:
         """Center of the across span (used for spatial ordering)."""
@@ -418,3 +424,105 @@ class RubberJogItem(ChromeItem, RubberItem):
         else:
             path.lineTo(dx, dy)
         self.setPath(path)
+
+
+def _facing(node : NodeItem) -> tuple[Axis, Polarity] | None:
+    """The way that a port or pin points, away from its body. None for a tap."""
+    item = node.parentItem()
+    if not isinstance(item, PortPinMixin) or not isinstance(item, QGraphicsItem):
+        return None
+    way = item.mapToScene(QPointF(-1, 0)) - item.mapToScene(QPointF(0, 0))
+    if abs(way.x()) > abs(way.y()):
+        return Axis.H, Polarity.POS if way.x() > 0 else Polarity.NEG
+    return Axis.V, Polarity.POS if way.y() > 0 else Polarity.NEG
+
+
+class RubberLinkItem(RubberJogItem):
+    """
+    For two pins that are on each other, one of which moves away. Draws a jog
+    between them if they part the way that they point. Otherwise it is broken,
+    and draws nothing: a wire would run back over the pins and their items.
+    """
+
+    # instance attributes
+    _broken : bool = True
+    _way    : tuple[Axis, Polarity] | None  # the way the static pin points
+
+    @checked
+    def __init__(self : Self, segment : SegmentItem, mobile : NodeItem) -> None:
+        if (static := segment.otherNode(mobile)) is None:
+            raise ValueError("static node is None")
+        way = _facing(static)
+        if way is None and (back := _facing(mobile)) is not None:
+            way = back[0], _opposite(back[1])
+        super().__init__(static, mobile, None if way is None else way[0])
+        self._way = way
+        if way is not None:
+            self._pol = way[1]
+
+    @override
+    def sceneSpan(self : Self) -> QRectF:
+        # what it would take up if it were not broken
+        return QRectF(self._static.scenePos(), self._mobile.scenePos()).normalized()
+
+    @checked
+    def endsOn(self : Self, node : NodeItem) -> bool:
+        return samePos(node, self._static) or samePos(node, self._mobile)
+
+    def static(self : Self) -> NodeItem:
+        return self._static
+
+    def hasWay(self : Self) -> bool:
+        """Whether there is any way that the pins could part, still joined."""
+        return self._way is not None
+
+    @checked
+    def setBroken(self : Self, broken : bool) -> None:
+        self._broken = broken
+        self.updatePath()
+
+    def fits(self : Self) -> bool:
+        """Whether there is room for a jog between the pins."""
+        if self._way is None or self.inlineDistance() <= 0:
+            return False
+        # a block pin may have moved round to another edge
+        back = _facing(self._mobile)
+        if back is not None and back != (self._way[0], _opposite(self._way[1])):
+            return False
+        offset = self._mobile.scenePos() - self._static.scenePos()
+        across = offset.y() if self._way[0] == Axis.H else offset.x()
+        return abs(across) < 1e-3 or self._lane is not None
+
+    @override
+    def updatePath(self : Self) -> None:
+        if self._broken:
+            self.setPath(QPainterPath())
+        else:
+            super().updatePath()
+
+
+def _opposite(polarity : Polarity) -> Polarity:
+    return Polarity.NEG if polarity == Polarity.POS else Polarity.POS
+
+
+def _linesTouch(a : QLineF, b : QLineF) -> bool:
+    """Whether two wires would connect: one ends on the other, or they
+    overlap. A plain crossing does not connect."""
+    def span(p : float, q : float) -> tuple[float, float]:
+        return min(p, q), max(p, q)
+    ax, ay = span(a.x1(), a.x2()), span(a.y1(), a.y2())
+    bx, by = span(b.x1(), b.x2()), span(b.y1(), b.y2())
+    if ax[1] < bx[0] or bx[1] < ax[0] or ay[1] < by[0] or by[1] < ay[0]:
+        return False
+    # they meet: is it a plain crossing of a horizontal and a vertical?
+    a_through = bx[0] < ax[0] == ax[1] < bx[1] and ay[0] < by[0] == by[1] < ay[1]
+    b_through = ax[0] < bx[0] == bx[1] < ax[1] and by[0] < ay[0] == ay[1] < by[1]
+    return not (a_through or b_through)
+
+
+@checked
+def rubbersTouch(a : RubberItem, b : RubberItem) -> bool:
+    """Whether two rubbers would join different nets where they are."""
+    if any(samePos(p, q) for p in (a._static, a._mobile) for q in (b._static, b._mobile)):
+        return False  # they share an end, so they are one net
+    return any(_linesTouch(p, q) for p in a.geometry() for q in b.geometry())

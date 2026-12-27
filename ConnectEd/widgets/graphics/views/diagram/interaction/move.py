@@ -6,7 +6,8 @@ from collections.abc   import Sequence
 
 from PyQt6.QtCore    import QPointF, QLineF, QRectF
 from PyQt6.QtWidgets import QGraphicsItem
-from PyQt6.QtGui     import QUndoCommand, QUndoStack
+from PyQt6.QtGui     import QUndoCommand, QUndoStack, QPainterPath, \
+                            QPainterPathStroker
 
 from ......core.check import checked
 from ......core.defs  import PITCH
@@ -15,7 +16,7 @@ from ......core.undo  import undoMacro
 
 from ....items.grip      import GripItem
 from ....items.port_pin  import PortPinMixin
-from ....items.node      import NodeItem, FreeNodeItem, FixedNodeItem
+from ....items.node      import NodeItem, FreeNodeItem, FixedNodeItem, samePos
 from ....items.segment   import SegmentItem
 from ....items.tap       import TapItem
 from ....items.port      import PortItem
@@ -24,7 +25,8 @@ from ....items.block     import BlockItem
 from ....items.block_pin import BlockPinItem
 from ....items.symbol    import SymbolInstanceItem
 from ....items.net_label import NetLabelItem
-from ....items.rubber    import RubberItem, RubberJogItem
+from ....items.rubber    import RubberItem, RubberJogItem, RubberLinkItem, \
+                                rubbersTouch
 from ....scenes.diagram  import DiagramScene
 
 from ....views.diagram.interaction import PreviewStateMixin
@@ -35,7 +37,8 @@ from ....scenes.diagram.cmd.conn   import CmdDetachSegmentNode
 from ....scenes.diagram.cmd.rubber import (
     CmdMovePreviewRubberTee,
     CmdMovePreviewRubberCorner,
-    CmdMovePreviewRubberJog
+    CmdMovePreviewRubberJog,
+    CmdMovePreviewRubberLink
 )
 
 from .                             import DiagramInteraction, DiagramItemInteraction, \
@@ -121,11 +124,12 @@ class RubberPreviewMixin:
     Host sets ``_scene`` before calling ``initRubber``.
     """
 
-    _undo_stack  : QUndoStack
-    _scene       : DiagramScene
-    _rubbers     : list[RubberItem]
-    _rubber_jogs : list[RubberJogItem]
-    _rubber_segs : list[SegmentItem]
+    _undo_stack   : QUndoStack
+    _scene        : DiagramScene
+    _rubbers      : list[RubberItem]
+    _rubber_jogs  : list[RubberJogItem]
+    _rubber_segs  : list[SegmentItem]
+    _link_statics : list[NodeItem]  # pins that others were on, and left
 
     @checked
     def initRubber(self : Self) -> None:
@@ -133,6 +137,7 @@ class RubberPreviewMixin:
         self._rubbers     = []
         self._rubber_jogs = []
         self._rubber_segs = []
+        self._link_statics = []
 
     @checked
     def _rubber(
@@ -178,6 +183,58 @@ class RubberPreviewMixin:
                 self._rubbers.append(cmd.rubber())
                 self._rubber_jogs.append(cmd.rubber())
 
+    @checked
+    def _rubberLink(self : Self, link : SegmentItem, mobile : NodeItem) -> None:
+        """Replace the link between two pins with rubber."""
+        cmd = CmdMovePreviewRubberLink(self._scene, link, mobile)
+        rubber = cmd.rubber()
+        self._rubber_segs.append(link)
+        self._link_statics.append(rubber.static())
+        # of several pins on each other, one pair is enough to join the rest
+        spare = any(
+            isinstance(jog, RubberLinkItem) and samePos(jog.static(), rubber.static())
+            for jog in self._rubber_jogs
+        )
+        self._pushPreview(cmd)
+        if rubber.hasWay() and not spare:
+            self._rubbers.append(rubber)
+            self._rubber_jogs.append(rubber)
+
+    def _connectLeft(self : Self) -> None:
+        for node in self._link_statics:
+            if isinstance(node, FixedNodeItem):
+                self._scene.connectFixedNode(node, undoable=True)
+
+    def _breakLinks(self : Self) -> None:
+        """Break the links that cannot be drawn without joining another net."""
+        links = [jog for jog in self._rubber_jogs if isinstance(jog, RubberLinkItem)]
+        for link in links:
+            link.setBroken(not link.fits())
+        broken = [
+            link for link in links
+            if any(other is not link and rubbersTouch(link, other) for other in self._rubbers)
+            or self._crossesNet(link)
+        ]
+        for link in broken:
+            link.setBroken(True)
+
+    def _crossesNet(self : Self, link : RubberLinkItem) -> bool:
+        """Whether a link would run over a node, or bend on a wire."""
+        lines = link.geometry()
+        for index, line in enumerate(lines):
+            path = QPainterPath(line.p1())
+            path.lineTo(line.p2())
+            stroker = QPainterPathStroker()
+            stroker.setWidth(1.0)
+            for item in self._scene.items(stroker.createStroke(path)):
+                if isinstance(item, NodeItem) and not link.endsOn(item):
+                    return True
+            if index and any(
+                isinstance(item, SegmentItem) for item in self._scene.items(line.p1())
+            ):
+                return True
+        return False
+
     def _pushPreview(self : Self, cmd : QUndoCommand) -> bool:
         """Push a preview command; skip one that gave up in its constructor."""
         if cmd.isObsolete():
@@ -204,7 +261,7 @@ class RubberPreviewMixin:
             return
 
         jog_rects : dict[RubberJogItem, QRectF] = {
-            jog : jog.mapToScene(jog.boundingRect()).boundingRect()
+            jog : jog.sceneSpan()
             for jog in self._rubber_jogs
         }
 
@@ -320,6 +377,7 @@ class RubberPreviewMixin:
                 if clamped != lane:
                     jog.setLane(clamped)
             jog.updatePath()
+        self._breakLinks()
 
 
 class MoveInteraction(
@@ -461,8 +519,11 @@ class MoveInteraction(
                         if seg in item_set:
                             continue
                         if seg.isLink():
-                            # a link goes unless both of its pins move
+                            # a link stays as it is if both of its pins move
                             if (pin := seg.otherNode(node)) and _mobile(pin):
+                                continue
+                            if self._slide:
+                                self._rubberLink(seg, node)
                                 continue
                             self._detachSegmentNode(seg, node)
                             self._detached_segs.append((seg, node))
@@ -587,6 +648,8 @@ class MoveInteraction(
             # materialize segments from rubber captured at the drop
             for line in rubber_lines:
                 self._scene.addSegment(line.p1(), line.p2(), undoable=True)
+            # a wire that was left behind is now on the pin that was there too
+            self._connectLeft()
             self._scene.cullRedundantNodes(free_nodes, undoable=True)
         return True
 
@@ -680,7 +743,9 @@ class MoveBlockPinsInteraction(
                 other = seg.otherNode(node)
                 if other in mobile:
                     continue  # both ends are moving pins; the wire follows
-                if slide and seg.isOrthogonal() and not seg.isLink():
+                if slide and seg.isLink():
+                    self._rubberLink(seg, node)
+                elif slide and seg.isOrthogonal():
                     self._rubber(seg, node)
                 else:
                     self._detachSegmentNode(seg, node)
@@ -765,6 +830,7 @@ class MoveBlockPinsInteraction(
                 self._scene.addSegment(line.p1(), line.p2(), undoable=True)
             for pin in self._pins:
                 self._scene.connectFixedNode(pin.node(), undoable=True)
+            self._connectLeft()
         return True
 
     def _cancel(self : Self) -> None:

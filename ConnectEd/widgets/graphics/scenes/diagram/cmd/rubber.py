@@ -12,7 +12,8 @@ from ......core.types import Axis
 from ....items.node    import NodeItem, FreeNodeItem
 from ....items.segment import SegmentItem
 from ....items.rubber  import RubberItem, \
-                              RubberTeeItem, RubberCornerItem, RubberJogItem
+                              RubberTeeItem, RubberCornerItem, RubberJogItem, \
+                              RubberLinkItem
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -155,4 +156,24 @@ class CmdMovePreviewRubberJog(CmdMovePreviewRubberBase[RubberJogItem]):
     def undo(self : Self) -> None:
         if isinstance(self._segment_or_static, SegmentItem):
             self._scene.addItem(self._segment_or_static)
+        self._scene.removeItem(self._rubber)
+
+
+class CmdMovePreviewRubberLink(CmdMovePreviewRubberBase[RubberLinkItem]):
+    """Preview command: replace the link between two pins with rubber."""
+    _link : SegmentItem
+
+    @checked(always=True)
+    def __init__(self : Self, scene : DiagramScene, link : SegmentItem, mobile : NodeItem) -> None:
+        super().__init__(scene, RubberLinkItem(link, mobile))
+        self._link = link
+
+    @checked
+    def redo(self : Self) -> None:
+        self._scene.addItem(self._rubber)
+        self._scene.removeItem(self._link)
+
+    @checked
+    def undo(self : Self) -> None:
+        self._scene.addItem(self._link)
         self._scene.removeItem(self._rubber)

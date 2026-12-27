@@ -160,6 +160,7 @@ def _drag(scene : DiagramScene, item : QGraphicsItem, offset : QPointF, slide : 
             _FakeDiagramView(scene), [item], QPointF(0, 0), slide  # type: ignore[arg-type]
         )
         interaction.update(offset / 2)
+        interaction.update(offset)
         assert interaction.commit(offset)
 
 
@@ -200,8 +201,8 @@ def test_blocks_connect_side_by_side_and_come_apart(
     by       : QPointF,
     tmp_path : Path,
 ) -> None:
-    """Three pins of one block on three of another. To draw wires between them
-    as they part would join all three, on the way down."""
+    """Three pins of one block on three of another. Slide keeps them joined if
+    they part the way they point. On the way down, the wires would overlap."""
     scene = doc._object
     left  = _block(Edge.RIGHT, 3, "U1")
     right = _block(Edge.LEFT, 3, "U2")
@@ -217,8 +218,14 @@ def test_blocks_connect_side_by_side_and_come_apart(
 
     before = _nets(scene)
     MOVES[how](scene, right, by)
-    assert _nets(scene) == [], "apart, with nothing joined"
-    assert _wires(scene) == []
+    if how == "slide" and by.x() > 0:
+        assert [name for name, _ in _nets(scene)] == names, "three nets still"
+        assert all(
+            wire.isOrthogonal() for wire in _wires(scene)
+        ) and len(_wires(scene)) >= 3
+    else:
+        assert _nets(scene) == [], "apart, with nothing joined"
+        assert _wires(scene) == []
     _assertUndoes(scene, before)
     _assertSameWhenReopened(doc, tmp_path)
 
@@ -374,3 +381,91 @@ def test_a_link_cannot_be_selected(doc : HdlSchematicDiagramDoc) -> None:
     scene.clearSelection()
     assert not any(isinstance(item, SegmentItem) for item in scene.items(HERE))
     assert _joined(scene, *nodes)
+
+
+# -- sliding apart ---------------------------------------------------------
+
+def _pair(scene : DiagramScene, pins : int = 3) -> tuple[BlockItem, BlockItem]:
+    """Two blocks side by side, joined pin to pin."""
+    left  = _block(Edge.RIGHT, pins, "U1")
+    right = _block(Edge.LEFT, pins, "U2")
+    _place(scene, left)
+    _place(scene, right)
+    assert len(_nets(scene)) == pins
+    return left, right
+
+
+@pytest.mark.parametrize("dx", [-250, -100, -10, 0, 10, 20, 30, 40, 100, 250])
+@pytest.mark.parametrize("dy", [-100, -20, 0, 10, 50, 200])
+def test_sliding_apart_never_joins_two_nets(
+    doc : HdlSchematicDiagramDoc, dx : int, dy : int, tmp_path : Path
+) -> None:
+    """Each pin is still on its own partner, or on whatever it landed on."""
+    scene  = doc._object
+    left, right = _pair(scene)
+    before = _nets(scene)
+    if (dx, dy) == (0, 0):
+        return
+    _drag(scene, right, QPointF(dx, dy), slide=True)
+    ours, theirs = fixedNodes(left), fixedNodes(right)
+    for i, node in enumerate(ours):
+        for other in ours[i + 1:]:
+            assert not _joined(scene, node, other)
+        for j, other in enumerate(theirs):
+            landed = node.scenePos() == other.scenePos()
+            assert not _joined(scene, node, other) or i == j or landed
+    if dx > 0 and (dy == 0 or dx >= 100):
+        assert all(_joined(scene, *pair) for pair in zip(ours, theirs, strict=True))
+    if dx <= 0:
+        assert _wires(scene) == []
+    _assertUndoes(scene, before)
+    _assertSameWhenReopened(doc, tmp_path)
+
+
+def test_a_slide_that_would_bend_on_a_wire_disconnects(doc : HdlSchematicDiagramDoc) -> None:
+    scene = doc._object
+    left, right = _pair(scene, 1)
+    x = HERE.x() + 50  # where the bend goes
+    scene.addSegment(QPointF(x, HERE.y() - 100), QPointF(x, HERE.y() + 200), undoable=True)
+    _drag(scene, right, QPointF(100, 50), slide=True)
+    assert not _joined(scene, fixedNodes(left)[0], fixedNodes(right)[0])
+    assert len(_wires(scene)) == 1
+
+
+@pytest.mark.parametrize("by", [QPointF(100, 0), QPointF(100, 50), QPointF(0, 50)])
+def test_sliding_a_pin_off_a_wired_pair(
+    doc : HdlSchematicDiagramDoc, by : QPointF, tmp_path : Path
+) -> None:
+    """A wire, straight or not, that was on either of the two pins."""
+    scene = doc._object
+    left, right = _pair(scene, 1)
+    scene.addSegment(fixedNodes(right)[0], HERE + QPointF(0, 200), undoable=True)
+    scene.addSegment(fixedNodes(left)[0], HERE + QPointF(-30, -200), undoable=True)
+    before = _nets(scene)
+    _drag(scene, right, by, slide=True)
+    _assertUndoes(scene, before)
+    _assertSameWhenReopened(doc, tmp_path)
+
+
+def test_three_pins_slide_apart_with_one_wire(doc : HdlSchematicDiagramDoc) -> None:
+    scene = doc._object
+    left, right = _pair(scene, 1)
+    port = _place(scene, _port())
+    _drag(scene, right, QPointF(100, 0), slide=True)
+    assert len(_wires(scene)) == 1
+    assert _joined(scene, port, fixedNodes(left)[0])
+    assert _joined(scene, port, fixedNodes(right)[0])
+
+
+def test_sliding_a_block_pin_round_the_edge(doc : HdlSchematicDiagramDoc) -> None:
+    scene = doc._object
+    left, right = _pair(scene, 1)
+    pin  = next(item for item in right.childItems() if isinstance(item, BlockPinItem))
+    with suppress_type_checks():
+        interaction = MoveBlockPinsInteraction(
+            _FakeDiagramView(scene), right, [pin], True  # type: ignore[arg-type]
+        )
+        rect = right.sceneBoundingRect()
+        assert interaction.commit(QPointF(rect.right(), rect.center().y()))
+    assert not _joined(scene, fixedNodes(left)[0], pin.node())
+    assert _wires(scene) == []
