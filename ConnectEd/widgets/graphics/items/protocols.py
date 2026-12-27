@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing            import Self, Protocol, TypeVar
 from typing_extensions import runtime_checkable
 

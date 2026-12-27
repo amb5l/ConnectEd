@@ -130,6 +130,7 @@ select = [
     "UP",  # pyupgrade
     "B",   # flake8-bugbear
     "C4",  # flake8-comprehensions
+    "TC004", # import for type checking only, but used at run time
 ]
 
 # CamelCase is the project style (N802 was already ignored). E501 fights
