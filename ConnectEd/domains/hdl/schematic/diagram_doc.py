@@ -53,6 +53,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
 
     _scenes   : dict[SymbolDefinitionItem, SymbolScene]
     _modified : list[SymbolDefinitionItem]
+    _unsaved  : bool  # symbols were committed to the diagram since the last save
 
     @checked
     def __init__(self : Self, name : str | None = None) -> None:
@@ -61,12 +62,9 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         self._object = DiagramScene(self)
         self._scenes = {}
         self._modified = []
+        self._unsaved = False
         self.setName(name or "Untitled")
-        undo_stack = self._object.undo_stack
-        undo_stack.setClean()
-        undo_stack.cleanChanged.connect(
-            lambda clean: self._onCleanChanged(self._object, clean)
-        )
+        self._watchDiagram()
 
     # --- persistence (Session) ------------------------------------------------
 
@@ -77,12 +75,10 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
     ) -> bool:
         if subject is self._object:
             return self._object.undo_stack.isClean() \
+                and not self._unsaved \
                 and self._modifiedSymbolsCount() == 0
         elif isinstance(subject, SymbolDefinitionItem):
-            if subject in self._scenes:
-                return self._scenes[subject].undo_stack.isClean()
-            else:
-                return subject in self._modified
+            return self._isSymbolClean(subject)
         else:
             raise RuntimeError("Bad subject")
 
@@ -109,17 +105,23 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         scene = DiagramScene.fromXml(xr)
         scene._doc = doc
         doc._object = scene
+        doc._watchDiagram()
         return doc
 
     @override
     @checked
     def save(self : Self, path : str | None = None) -> bool:
+        # Edits in open symbol editors are part of the diagram being saved.
+        for subject, scene in self._scenes.items():
+            if not scene.undo_stack.isClean():
+                self._commitSymbol(subject, scene)
         # Mark clean only after the file is written, so a failed save
         # still counts as unsaved changes.
         if not super().save(path):
             return False
         self._object.undo_stack.setClean()
         self._modified = []
+        self._unsaved = False
         self.onChanged()
         return True
 
@@ -298,12 +300,13 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
                     f"{defname} '{subject.name()}' has been modified.",
                     window()
                 )
-                if dialog.exec() and dialog.commit():
-                    self.commit(subwindow)
-                    self._scenes[subject].undo_stack.setClean()
-                    return True
-                else:
+                if not dialog.exec():
                     return False
+                if dialog.commit():
+                    self.commit(subwindow)
+                else:
+                    self._scenes[subject].undo_stack.setClean()
+                return True
             return True
         else:
             raise RuntimeError("Bad subject")
@@ -334,12 +337,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         if subject is self._object:
             window().navigator().fileSave(subwindow)
         elif isinstance(subject, SymbolDefinitionItem):
-            scene = self._scenes[subject]
-            if isinstance(scene, SymbolScene):
-                self._object.commitSymbolAndTell(subject, scene)
-            else:
-                raise RuntimeError("Bad scene")
-            scene.undo_stack.setClean()
+            self._commitSymbol(subject, self._scenes[subject])
         else:
             raise RuntimeError("Bad subject")
 
@@ -392,6 +390,25 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         #self._scene.replaceSymbol(subject)  # scene API (undoable)
 
     # --- helpers --------------------------------------------------------------
+
+    def _watchDiagram(self : Self) -> None:
+        """Start clean, and follow the diagram's undo stack from here."""
+        undo_stack = self._object.undo_stack
+        undo_stack.setClean()
+        undo_stack.cleanChanged.connect(
+            lambda clean: self._onCleanChanged(self._object, clean)
+        )
+
+    def _commitSymbol(
+        self    : Self,
+        subject : SymbolDefinitionItem,
+        scene   : SymbolScene
+    ) -> None:
+        """Take a symbol's edits into the diagram, which then needs saving."""
+        self._object.commitSymbolAndTell(subject, scene)
+        self._unsaved = True
+        scene.undo_stack.setClean()
+        self.onChanged()
 
     def _createSubWindow(
         self    : Self,

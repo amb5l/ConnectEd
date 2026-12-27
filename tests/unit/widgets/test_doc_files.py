@@ -121,3 +121,22 @@ def test_an_empty_diagram_can_be_reopened(
     loaded = HdlSchematicDiagramDoc.load(path)
     assert loaded is not None
     assert loaded.name() == "FileTest"
+
+
+def test_a_loaded_diagram_reports_its_changes(
+    connect_ed_app : ConnectEdApp,
+    tmp_path       : Path,
+) -> None:
+    """Nothing followed a loaded diagram's undo stack (review December #65)."""
+    path = str(tmp_path / "loaded.sch.hdl.ce")
+    assert _newDoc().save(path)
+    loaded = HdlSchematicDiagramDoc.load(path)
+    assert loaded is not None
+    _DOCS.append(loaded)
+    changed : list[object] = []
+    connect_ed_app.session().docChanged.connect(changed.append)
+    loaded._object.addItems(
+        [RectangleItem(QPointF(300, 300), QSizeF(40, 40))], undoable=True
+    )
+    assert changed == [loaded]
+    assert loaded.navDisplayLabel(loaded._object) == "FileTest*"
