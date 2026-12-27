@@ -193,7 +193,7 @@ class Window(QMainWindow):
             port = int(settings().get("mcp/port"))
         try:
             self._mcp_service = McpService(self, port)
-        except OSError as e:
+        except (OSError, OverflowError) as e: # port in use, or not a port number
             self._reportMcp(f"MCP server not started on port {port}: {e}")
             return
         self._reportMcp(

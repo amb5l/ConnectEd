@@ -18,7 +18,7 @@ from .widgets.splash  import Splash, progress
 
 
 def main(func : Callable | None = None) -> int:
-    known_args = parseArgs()
+    known_args = parseArgs(script = func is not None)
     startFileLog(debug = known_args.dev)
     # An exception escaping a Qt slot aborts the process with no traceback,
     # so the script's exception is held here and re-raised after shutdown.
@@ -42,6 +42,14 @@ def main(func : Callable | None = None) -> int:
                     w.close()
                 QTimer.singleShot(100, app.quit)
 
+    def _openFiles() -> None:
+        """Open the files named on the command line. One that cannot be
+        opened is reported, and the rest are still opened."""
+        if (w := app.window()) is None:
+            return
+        for path in known_args.files:
+            w.navigator().docLoad(path)
+
     logger.info("started")
     app = ConnectEdApp(known_args.cli)
     app.setCli(known_args.cli)
@@ -52,6 +60,11 @@ def main(func : Callable | None = None) -> int:
             app.ready.window.connect(_func)
         else:
             app.ready.splash.connect(_func)
+    elif known_args.files:
+        # Once the window shows: an error message must not be under the splash.
+        # Queued, so that a message box does not hold up start-up.
+        ready = app.ready.window if known_args.nosplash else app.ready.splash
+        ready.connect(_openFiles, Qt.ConnectionType.QueuedConnection)
     splash = None
     if not (known_args.cli or known_args.nosplash):
         if (style_hints := app.styleHints()) is None:
