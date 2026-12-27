@@ -13,7 +13,7 @@ from ..refs  import RefRegistry
 from ..types import ToolEntry
 
 from .params  import _VIEW_PARAM
-from .utils   import aitool, toolError, toolOk
+from .utils   import aitool, isFinite, toolError, toolOk
 from .private import _drawingSceneFromViewRef
 
 from typing import TYPE_CHECKING
@@ -158,6 +158,8 @@ def _resolveStart(
             return None, toolError("start.x is required")
         if not isinstance(y, (int, float)) or isinstance(y, bool):
             return None, toolError("start.y is required")
+        if not isFinite(x) or not isFinite(y):
+            return None, toolError("start needs finite x and y")
         return QPointF(float(x), float(y)), None
     return None, toolError("start or start_ref is required")
 

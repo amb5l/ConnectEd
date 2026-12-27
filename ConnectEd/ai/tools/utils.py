@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 
 from typing          import Any, cast
@@ -39,6 +40,15 @@ _TYPE_NAMES = {
 }
 
 
+def isFinite(value : int | float) -> bool:
+    """False for infinity, NaN, and integers too large for a float. JSON can
+    carry all three (``1e999`` parses as infinity)."""
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _checkArg(key : str, typ : str, value : Any) -> tuple[Any, str | None]:
     """``value`` as the tool will see it, or why it is not a ``typ``."""
     ok : bool
@@ -65,6 +75,8 @@ def _checkArg(key : str, typ : str, value : Any) -> tuple[Any, str | None]:
     if typ == "array" and len(value) > MAX_ARRAY_ITEMS:
         return None, f"{key} has more than {MAX_ARRAY_ITEMS} items"
     if typ == "number":
+        if not isFinite(value):
+            return None, f"{key} must be a finite number"
         return float(value), None
     return value, None
 

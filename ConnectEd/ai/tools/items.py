@@ -14,7 +14,7 @@ from ..refs  import RefRegistry
 from ..types import ToolEntry
 
 from .params  import _VIEW_PARAM
-from .utils   import aitool, toolError, toolOk
+from .utils   import aitool, isFinite, toolError, toolOk
 from .private import _connectionPoint, _drawingSceneFromViewRef, _itemKind, \
                      _itemsFromRefs, _jsonValue, _propertyValue
 
@@ -636,4 +636,6 @@ def _point(
     for coord in (x, y):
         if not isinstance(coord, (int, float)) or isinstance(coord, bool):
             return None, f"{name} needs numeric x and y"
+        if not isFinite(coord):
+            return None, f"{name} needs finite x and y"
     return QPointF(float(x), float(y)), None

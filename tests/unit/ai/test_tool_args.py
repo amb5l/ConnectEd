@@ -2,6 +2,7 @@
 
 import json
 
+from ConnectEd.ai.tools.items import _point
 from ConnectEd.ai.tools.utils import MAX_ARRAY_ITEMS, MAX_STRING_CHARS, parseToolArgs
 
 PARAMETERS = {
@@ -74,3 +75,17 @@ def test_arguments_must_be_an_object() -> None:
 def test_size_limits() -> None:
     assert "longer than" in _error({"view" : "v" * (MAX_STRING_CHARS + 1)})
     assert "more than" in _error({"view" : "v", "items" : [0] * (MAX_ARRAY_ITEMS + 1)})
+
+
+def test_numbers_must_be_finite() -> None:
+    """JSON can carry infinity, as 1e999 (review December #69)."""
+    for text in ("1e999", "-1e999", "NaN", "1" + "0" * 400):
+        arguments = json.loads(f'{{"view" : "view:1", "x" : {text}}}')
+        assert _error(arguments) == "x must be a finite number"
+
+
+def test_points_must_be_finite() -> None:
+    for text in ("1e999", "NaN", "1" + "0" * 400):
+        point, err = _point(json.loads(f'{{"x" : 0, "y" : {text}}}'), "points[0]")
+        assert point is None
+        assert err == "points[0] needs finite x and y"
