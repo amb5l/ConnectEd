@@ -66,7 +66,7 @@ class NetName:
     """A name that something on a subnet gives it."""
     rank   : NameRank
     base   : str              # blank if it gives a bus range but no name
-    suffix : str
+    suffix : str | None       # None if it does not say which part of a bus
     order  : tuple[str, str]  # settles ties within a rank
 
     def sortKey(self : Self) -> tuple[int, bool, tuple[str, str]]:
@@ -594,7 +594,9 @@ class Netlist:
                 major = self.nodeSubnet(owner.majorNode())
                 if major is not None and major.name is not None                 and major.suffix is not None:
                     part = _tapSuffix(owner.suffix())
-                    add(NameRank.TAP, f"{major.name}[{part}]" if part else major.name)
+                    names.append(NetName(
+                        NameRank.TAP, major.name, part or None, (major.name, part)
+                    ))
             # taps (major end)
             elif isinstance(node, TapMajorNodeItem):
                 if not isinstance(owner, TapItem):
@@ -796,11 +798,14 @@ def _suffixOrder(suffix : str) -> tuple[float, str]:
 
 
 @checked
-def _commonSuffix(suffixes : list[str]) -> str | None:
+def _commonSuffix(given : list[str | None]) -> str | None:
     """The suffix that names on one subnet share. None if they disagree, or if
-    there are none."""
-    if not suffixes:
+    there are no names. Names that do not say (None) go along with the rest."""
+    if not given:
         return None
+    suffixes = [suffix for suffix in given if suffix is not None]
+    if not suffixes:
+        return ""
     if all(":" in suffix for suffix in suffixes):
         return suffixes[0] if _rangesAgree(suffixes) else None
     # all scalar, or all the same member of a bus

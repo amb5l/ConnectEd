@@ -8,9 +8,10 @@ from PyQt6.QtCore import QBuffer, QIODevice, QPointF, QXmlStreamReader, QXmlStre
 
 from ConnectEd.app import ConnectEdApp
 
-from ConnectEd.widgets.graphics.items.port     import PortItem
-from ConnectEd.widgets.graphics.items.tap      import TapItem
-from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
+from ConnectEd.widgets.graphics.items.net_label import NetLabelItem
+from ConnectEd.widgets.graphics.items.port      import PortItem
+from ConnectEd.widgets.graphics.items.tap       import TapItem
+from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 
 
 @pytest.fixture
@@ -119,3 +120,24 @@ def test_a_tapped_range_does_not_narrow_the_bus(
     _tappedBus(scene, suffix, bus=bus)
     ((name, whole, _parts),) = _nets(scene)
     assert f"{name}[{whole}]" == bus
+
+
+@pytest.mark.parametrize(("label", "part"), [("data[3]", "3"), ("data[6:5]", "6:5"), ("data", "")])
+def test_a_label_says_which_bits_when_the_tap_does_not(
+    scene : DiagramScene, label : str, part : str
+) -> None:
+    """The range of the whole bus became unresolved."""
+    (tap,) = _tappedBus(scene, "")
+    assert _nets(scene) == [("data", "7:0", ["", "7:0"])]
+    pos = tap.minorNode().scenePos() + QPointF(50, 0)
+    scene.addItems([NetLabelItem(name="Name", value=label, pos=pos)], undoable=True)
+    expected = [("data", "7:0", sorted([part, "7:0"]))]
+    assert _nets(scene) == expected
+    assert _nets(_reload(scene)) == expected
+
+
+def test_a_label_that_contradicts_the_tap_is_unresolved(scene : DiagramScene) -> None:
+    (tap,) = _tappedBus(scene, "[4]")
+    pos = tap.minorNode().scenePos() + QPointF(50, 0)
+    scene.addItems([NetLabelItem(name="Name", value="data[3]", pos=pos)], undoable=True)
+    assert _nets(scene) == [("data", None, ["7:0", "None"])]

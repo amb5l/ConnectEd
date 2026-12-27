@@ -32,6 +32,8 @@ A blank name is ignored. A pin does not name its net if either the pin or its bl
 
 A bus range still counts without a name, so a wire to the pin `d[7:0]` of a block with no reference is drawn as a bus.
 
+A tap with no suffix gives its wire the name of the bus, but does not say which part. A net label, port or pin on the wire can say, for example `data[3]`.
+
 ## Nets with the same name
 
 Wires on a diagram that end up with the same name are one net, whether or not they touch. The parts of a bus, such as `data[3]` and `data[7:4]`, belong to its net, which has the widest range among them.

@@ -60,6 +60,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Renaming a port, a pin, or a block's or symbol's reference now renames its net at once. Before, the net kept the old name until the diagram was reopened.
 - Blocks and symbols with no reference no longer have their nets joined. Before, the `clk` pins of two such blocks were on one net named `_clk`. The first time you open a diagram saved with such a net, the log says that the net was not found; save the diagram to clear this.
 - A tap now keeps its suffix label when the diagram is reopened, and the wire it feeds is named for the part of the bus it takes out, such as `data[3]`. Before, every tapped wire was plain `data`. A diagram saved by an earlier version still has its labels, unless it was opened and saved again since.
+- A net label such as `data[3]` can now say which part of a bus a wire takes when its tap has no suffix. Before, the range of the whole bus became unresolved.
 - Pressing Delete or Cut with only a junction dot selected now leaves it alone, as it belongs to its wires. Before, the dot vanished but the netlist kept it.
 - A diagram that contains a tap can now be saved and opened.
 - Wiring to the bus side of a tap no longer raises an error.
