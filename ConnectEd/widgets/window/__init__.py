@@ -218,6 +218,8 @@ class Window(QMainWindow):
     ) -> None:
         view = subwindow.widget() if subwindow else None
         diagram = view.scene() if isinstance(view, DiagramView) else None
+        if isinstance(view, DiagramView):
+            view._showZoom()
         netlist = self.netlist()
         if netlist:
             netlist.setDiagram(diagram)

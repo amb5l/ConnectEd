@@ -286,10 +286,14 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
 
     @checked
     def newWindow(self : Self, subject : DocSubjectProtocol) -> bool:
+        from ....widgets.graphics.views.diagram import DiagramView
         if (subwindow := self._createSubWindow(subject)) is None:
             return False
         subwindow.showMaximized()
         window().mdiArea().activateSubWindow(subwindow)
+        # The view was first shown before it had its full size
+        if isinstance(view := subwindow.widget(), DiagramView):
+            view.viewZoomSheet()
         return True
 
     @checked

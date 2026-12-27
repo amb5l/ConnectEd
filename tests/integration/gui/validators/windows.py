@@ -1,4 +1,5 @@
-"""Closing and reopening editor windows (review December #35, #36)."""
+"""Closing, reopening and switching editor windows
+(review December #35, #36, #57)."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from ConnectEd.domains.hdl.schematic.library_doc import HdlSchematicLibraryDoc
 
 from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
 from ConnectEd.widgets.graphics.items.symbol    import SymbolDefinitionItem
+from ConnectEd.widgets.graphics.views.diagram   import DiagramView
 
 from .close import _answer
 
@@ -44,6 +46,7 @@ def validateWindows(window : Window) -> None:
     try:
         _validateDiagramWindows(window)
         _validateLibraryWindows(window)
+        _validateZoomKept(window)
     finally:
         args.dev = dev
 
@@ -139,4 +142,62 @@ def _validateLibraryWindows(window : Window) -> None:
     )
     assert results == [True]
     assert doc not in session().openDocs()
+    _settle()
+
+
+def _validateZoomKept(window : Window) -> None:
+    """Each window keeps its zoom and position, whatever is done to it."""
+    area = window.mdiArea()
+    docs, subwindows, views = [], [], []
+
+    def place(view : DiagramView) -> tuple[float, int, int]:
+        viewport = view.viewport()
+        assert viewport is not None
+        corner = view.mapToScene(viewport.rect().topLeft())
+        return view._zoom, round(corner.x()), round(corner.y())
+
+    def status() -> str:
+        return window.statusBar().zoom.text()
+
+    for _ in range(2):
+        doc = _new(window, HdlSchematicDiagramDoc)
+        [subwindow] = area.docSubjectSubWindows(doc, doc._object)
+        view = subwindow.widget()
+        assert isinstance(view, DiagramView)
+        QApplication.processEvents()
+        # It opens on the whole sheet, at its full size.
+        opened = place(view)
+        view.viewZoomSheet()
+        assert opened == place(view)
+        docs.append(doc)
+        subwindows.append(subwindow)
+        views.append(view)
+
+    a, b = subwindows
+    for view, zoom in zip(views, (2.0, 3.0), strict=True):
+        view._zoomAbs(zoom)
+        view.centerOn(400, 300)
+    area.activateSubWindow(b)
+    QApplication.processEvents()
+    kept = [place(view) for view in views]
+
+    steps = {
+        "switch to the first"  : lambda: area.activateSubWindow(a),
+        "switch to the second" : lambda: area.activateSubWindow(b),
+        "next"                 : area.nextSubWindow,
+        "previous"             : area.previousSubWindow,
+        "restore down"         : b.showNormal,
+        "minimize"             : b.showMinimized,
+        "restore"              : b.showNormal,
+        "maximize"             : b.showMaximized,
+    }
+    for name, step in steps.items():
+        step()
+        QApplication.processEvents()
+        assert [place(view) for view in views] == kept, name
+        shown = "200.00%" if area.activeSubWindow() is a else "300.00%"
+        assert status() == shown, f"{name}: the status bar shows {status()}"
+
+    for doc in docs:
+        assert window.navigator().docClose(doc)
     _settle()

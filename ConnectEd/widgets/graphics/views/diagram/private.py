@@ -72,6 +72,11 @@ class DiagramViewPrivateMixin:
         host._zoom = abs
         host.resetTransform()
         host.scale(host._zoom, host._zoom)
+        host._showZoom()
+
+    def _showZoom(self : Self) -> None:
+        """Show this view's zoom in the status bar."""
+        host = asDiagramView(self)
         window().statusBar().zoom.setText(f"{host._zoom * 100:.2f}%")
 
     @checked

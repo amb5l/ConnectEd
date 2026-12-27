@@ -6,7 +6,7 @@ from math   import ceil
 from PyQt6.QtCore    import Qt, QPoint, QPointF, QRectF
 from PyQt6.QtWidgets import QGraphicsView, QGraphicsTextItem
 from PyQt6.QtGui     import QPen, QPainter, \
-                            QKeyEvent, QShowEvent, QResizeEvent
+                            QKeyEvent, QShowEvent
 
 from .....app                     import logger, settings
 
@@ -41,7 +41,6 @@ class DiagramView(
     QGraphicsView
 ):
     _shown      : bool
-    _zoomed     : bool
     _zoom       : float
     _pan_pos    : QPoint             | None
     marquee     : Marquee
@@ -60,7 +59,6 @@ class DiagramView(
             QGraphicsView.ViewportUpdateMode.FullViewportUpdate
         )
         self._shown      = False
-        self._zoomed     = False
         self._zoom       = 1.0
         self._pan_pos    = None
         self.marquee     = Marquee(self)
@@ -98,14 +96,12 @@ class DiagramView(
 
     def showEvent(self : Self, event : QShowEvent | None) -> None:
         super().showEvent(event)
-        self.viewZoomSheet()
-        self._shown = True
-
-    def resizeEvent(self : Self, event : QResizeEvent | None) -> None:
-        super().resizeEvent(event)
-        if self._shown and not self._zoomed:
-            self._zoomed = True
-            self.viewZoomAll()
+        # Only the first time: a view is shown again whenever its window is
+        # switched to, restored or maximized, and must keep its zoom and
+        # position then.
+        if not self._shown:
+            self._shown = True
+            self.viewZoomSheet()
 
     def drawForeground(
         self    : Self,
