@@ -14,7 +14,7 @@ from ......core.types import NoChange, NO_CHANGE, AlignH, AlignV, \
                              EdgeLoc, Direction, HandleId, RectHandleId
 from ......core.undo  import maybeUndoMacro
 
-from ....items.grip       import GripItem
+from ....items.grip       import GripItem, HandleGripItem
 from ....items.polyline   import PolylineItem, PolySegItem
 from ....items.text       import TextItem
 from ....items.port_pin   import PortPinMixin, PortPinPathItem
@@ -29,7 +29,7 @@ from ....items.mixin      import ItemMixin
 from ....items.mixin.move      import ItemMoveMixin
 from ....items.mixin.transform import ItemTransformMixin
 
-from ..cmd  import cmdExec, CmdMove, CmdMoveGrip, CmdRotateCW, CmdRotateCCW, \
+from ..cmd  import CmdBase, cmdExec, CmdMove, CmdMoveGrip, CmdRotateCW, CmdRotateCCW, \
                    CmdDelete
 from ..host import asDiagramScene
 
@@ -43,6 +43,23 @@ from ..cmd.edit.appearance import CmdEditAppearance
 
 
 class DiagramSceneApiEditMixin:
+
+    def _execAndConnect(
+        self     : Self,
+        cmd      : CmdBase,
+        items    : list[QGraphicsItem],
+        undoable : bool
+    ) -> None:
+        """Run a command that moves items, then connect their pins to any
+        wires they are now on. When undoable, this is one undo step."""
+        host = asDiagramScene(self)
+        nodes = [node for item in items for node in fixedNodes(item)]
+        if not nodes:
+            cmdExec(host, cmd, undoable)
+            return
+        with maybeUndoMacro(host.undo_stack, cmd.text(), undoable):
+            cmdExec(host, cmd, undoable)
+            host.connectFixedNodes(nodes, undoable)
 
     @checked
     def editSelectAll(self : Self) -> None:
@@ -71,6 +88,7 @@ class DiagramSceneApiEditMixin:
         slide    : bool = False,
         undoable : bool = False
     ) -> None:
+        """Move items by an offset. Pins that land on a wire connect to it."""
         host = asDiagramScene(self)
         if not isinstance(items, list):
             items = [items]
@@ -82,7 +100,7 @@ class DiagramSceneApiEditMixin:
             and item.topParentItem() not in items
         ]
         cmd = CmdMove(host, filtered_items, offset)
-        cmdExec(host, cmd, undoable)
+        self._execAndConnect(cmd, filtered_items, undoable)
 
     @checked
     def editMoveGrip(
@@ -95,7 +113,8 @@ class DiagramSceneApiEditMixin:
         if not grip.movable() or offset == QPointF(0, 0):
             return
         cmd = CmdMoveGrip(host, grip, offset)
-        cmdExec(host, cmd, undoable)
+        item = grip.item() if isinstance(grip, HandleGripItem) else None
+        self._execAndConnect(cmd, [item] if item is not None else [], undoable)
 
     @checked
     def editRotateCW(
@@ -125,7 +144,7 @@ class DiagramSceneApiEditMixin:
         """Rotate items a quarter turn: each in place, or as a group about pos.
 
         Either way, wires that are not turned are left where they are,
-        detached from the pins that move.
+        detached from the pins that move. Pins connect to any wire they land on.
 
         A group is turned as Move moves one. Its wires are removed and redrawn
         where the turn takes them, so they join whatever they land on. Wires
@@ -156,7 +175,7 @@ class DiagramSceneApiEditMixin:
             with maybeUndoMacro(host.undo_stack, "editRotate", undoable):
                 for node in moving:
                     host.detachFixedNode(node, undoable)
-                cmdExec(host, cmd_cls(host, others, pos), undoable)
+                self._execAndConnect(cmd_cls(host, others, pos), others, undoable)
             return
         if not segments and not others:
             return
@@ -177,7 +196,7 @@ class DiagramSceneApiEditMixin:
                 for node in fixedNodes(item):
                     host.detachFixedNode(node, undoable)
             if others:
-                cmdExec(host, cmd_cls(host, others, pos), undoable)
+                self._execAndConnect(cmd_cls(host, others, pos), others, undoable)
             for line in lines:
                 host.addSegment(turned(line.p1()), turned(line.p2()), undoable)
         # The redrawn wires are new items: select them, so that the same

@@ -295,7 +295,8 @@ def delete_properties(
 @aitool(
     description = (
         "Move items by an offset in scene coordinates. Wires attached to a "
-        "moved item follow it. One undo step."
+        "moved item follow it. A pin that lands on a wire connects to it. "
+        "One undo step."
     ),
     parameters  = {
         "type"       : "object",
@@ -334,8 +335,8 @@ def move_items(
         "or all turn together about a point when about is given. Wires turn "
         "only with about: they are redrawn where the turn takes them, so "
         "include the wires between the items you turn. Wires left out stay "
-        "where they are and are detached from the turned items. One undo "
-        "step."
+        "where they are and are detached from the turned items. A pin that "
+        "lands on a wire connects to it. One undo step."
     ),
     parameters  = {
         "type"       : "object",

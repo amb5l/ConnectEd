@@ -116,15 +116,21 @@ class DiagramSceneApiPropertiesMixin:
         ))
         # A wire on a pin that the edit moves (X, Y, Rotation, a mirror) or
         # removes (a gate's Inputs) is left where it is, detached, as Move and
-        # Rotate leave it.
-        moving = _wiredNodesMovedBy(owner, cmd)
-        if not moving:
+        # Rotate leave it. A pin that moves onto a wire connects to it.
+        nodes = fixedNodes(owner) if isinstance(owner, QGraphicsItem) else []
+        if not nodes or cmd.isObsolete():
             cmdExec(host, cmd, undoable)
             return
+        before = {node : node.scenePos() for node in nodes}
+        moving = _wiredNodesMovedBy(owner, cmd)
         with maybeUndoMacro(host.undo_stack, "editProperty", undoable):
             for node in moving:
                 host.detachFixedNode(node, undoable)
             cmdExec(host, cmd, undoable)
+            host.connectFixedNodes([
+                node for node in fixedNodes(owner)
+                if node.scene() is host and node.scenePos() != before.get(node)
+            ], undoable)
 
     @checked
     def delProperty(

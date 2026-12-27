@@ -1,4 +1,4 @@
-"""An item placed or pasted with a pin on a wire is connected to it at once, as
+"""An item that is put down with a pin on a wire is connected to it at once, as
 it is when the file is reopened (review December #39)."""
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from typeguard import suppress_type_checks
 from ConnectEd.app          import ConnectEdApp
 from ConnectEd.core.session import releaseUndoStacks
 from ConnectEd.core.types   import Edge, EdgeLoc
+from ConnectEd.core.undo    import undoMacro
 
 from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
 
@@ -26,8 +27,12 @@ from ConnectEd.widgets.graphics.items.block_pin import BlockPinItem
 from ConnectEd.widgets.graphics.items.gate      import AndGateItem
 from ConnectEd.widgets.graphics.items.node      import fixedNodes
 from ConnectEd.widgets.graphics.items.port      import PortItem
+from ConnectEd.widgets.graphics.items.segment   import SegmentItem
 from ConnectEd.widgets.graphics.items.tap       import TapItem
 from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
+
+from ConnectEd.widgets.graphics.views.diagram.interaction.move import \
+    MoveBlockPinsInteraction, MoveInteraction
 
 from ConnectEd.widgets.graphics.views.diagram.interaction.place import \
     DiagramPlacePortInteraction
@@ -99,6 +104,14 @@ def _block() -> BlockItem:
     return block
 
 
+def _assertSameWhenReopened(doc : HdlSchematicDiagramDoc, tmp_path : Path) -> None:
+    path = str(tmp_path / "top.sch.hdl.ce")
+    assert doc.save(path)
+    loaded = HdlSchematicDiagramDoc.load(path)
+    assert loaded is not None
+    assert _netlist(loaded._object) == _netlist(doc._object)
+
+
 @pytest.mark.parametrize("pos", [
     QPointF(100, 0), QPointF(200, 0), QPointF(200, 100),
 ], ids=["middle", "corner", "end"])
@@ -126,11 +139,7 @@ def test_it_connects(
     assert clk is not None, "the pin is on a net"
     assert QPointF(0, 0) in [n.scenePos() for n in clk.nodes], "the wire's"
 
-    path = str(tmp_path / "top.sch.hdl.ce")
-    assert doc.save(path)
-    loaded = HdlSchematicDiagramDoc.load(path)
-    assert loaded is not None
-    assert _netlist(loaded._object) == after
+    _assertSameWhenReopened(doc, tmp_path)
 
     assert scene.undo_stack.index() == index + 1, "one undo step"
     scene.undo_stack.undo()
@@ -183,3 +192,184 @@ def test_an_item_clear_of_the_wires_is_not_connected(doc : HdlSchematicDiagramDo
     scene.addItems([port], undoable=True)
     assert port.node().degree() == 0
     assert _netlist(scene) == before
+
+
+def _drag(scene : DiagramScene, port : PortItem, offset : QPointF, slide : bool) -> None:
+    with suppress_type_checks():
+        interaction = MoveInteraction(
+            _FakeDiagramView(scene), [port], QPointF(0, 0), slide  # type: ignore[arg-type]
+        )
+        interaction.update(offset / 2)
+        assert interaction.commit(offset)
+
+
+def _setPos(scene : DiagramScene, port : PortItem, offset : QPointF) -> None:
+    pos = port.pos() + offset
+    with undoMacro(scene.undo_stack, "position"):
+        for name, value in (("X", pos.x()), ("Y", pos.y())):
+            scene.editProperty(port, port.properties[name], value=value, undoable=True)
+
+
+def _slide(scene : DiagramScene, port : PortItem, offset : QPointF) -> None:
+    _drag(scene, port, offset, slide=True)
+
+
+def _move(scene : DiagramScene, port : PortItem, offset : QPointF) -> None:
+    _drag(scene, port, offset, slide=False)
+
+
+def _moveItems(scene : DiagramScene, port : PortItem, offset : QPointF) -> None:
+    """As the move_items tool does."""
+    scene.editMove([port], offset, undoable=True)
+
+
+MOVES = {
+    "slide"      : _slide,
+    "move"       : _move,
+    "move_items" : _moveItems,
+    "properties" : _setPos,
+}
+
+
+@pytest.mark.parametrize("wired", [False, True], ids=["bare", "wired"])
+@pytest.mark.parametrize("pos", [
+    QPointF(100, 0), QPointF(200, 0), QPointF(200, 50), QPointF(200, 100),
+], ids=["middle", "corner", "side", "end"])
+@pytest.mark.parametrize("how", MOVES)
+def test_moving_onto_a_wire_connects(
+    doc      : HdlSchematicDiagramDoc,
+    how      : str,
+    pos      : QPointF,
+    wired    : bool,
+    tmp_path : Path,
+) -> None:
+    scene = doc._object
+    port  = _port()
+    port.setPos(100, 300)
+    scene.addItems([port], undoable=True)
+    if wired:
+        scene.addSegment(port.node(), QPointF(0, 300), undoable=True)
+    before = _netlist(scene)
+    index  = scene.undo_stack.index()
+
+    MOVES[how](scene, port, pos - QPointF(100, 300))
+
+    after = _netlist(scene)
+    assert port.node().scenePos() == pos
+    clk = scene.netlist.nodeSubnet(port.node())
+    assert clk is not None and QPointF(0, 0) in [n.scenePos() for n in clk.nodes]
+    _assertSameWhenReopened(doc, tmp_path)
+
+    assert scene.undo_stack.index() == index + 1, "one undo step"
+    scene.undo_stack.undo()
+    assert _netlist(scene) == before
+    scene.undo_stack.redo()
+    assert _netlist(scene) == after
+
+
+@pytest.mark.parametrize("to", [
+    QPointF(100, 0), QPointF(200, 0), QPointF(200, 50), QPointF(200, 100),
+], ids=["along", "corner", "past the corner", "far end"])
+@pytest.mark.parametrize("how", MOVES)
+def test_moving_a_port_along_its_own_wire(
+    doc      : HdlSchematicDiagramDoc,
+    how      : str,
+    to       : QPointF,
+    tmp_path : Path,
+) -> None:
+    """Its own wire is then on top of the one it lands on, or has no length."""
+    scene  = doc._object
+    before = _netlist(scene)
+    port   = next(item for item in scene.items() if isinstance(item, PortItem))
+    MOVES[how](scene, port, to)
+    after  = _netlist(scene)
+    assert port.node().degree() > 0
+    drawn = [item for item in scene.items() if isinstance(item, SegmentItem)]
+    assert len(drawn) == len(scene.netlist.segments()), "no wire is left out"
+    assert all(wire.sceneLine().length() > 0 for wire in drawn)
+    _assertSameWhenReopened(doc, tmp_path)
+    scene.undo_stack.undo()
+    assert _netlist(scene) == before
+    scene.undo_stack.redo()
+    assert _netlist(scene) == after
+
+
+@pytest.mark.parametrize("group", [False, True], ids=["in place", "about a point"])
+def test_rotating_onto_a_wire_connects(
+    doc      : HdlSchematicDiagramDoc,
+    group    : bool,
+    tmp_path : Path,
+) -> None:
+    scene = doc._object
+    block = _block()
+    scene.addItems([block], undoable=True)
+    pin   = fixedNodes(block)[0]
+    # Find where the pin goes, then start from where that is on the wire.
+    about = block.scenePos() if group else None
+    scene.editRotateCW([block], about, undoable=True)
+    landed = pin.scenePos()
+    scene.undo_stack.undo()
+    block.moveBy(200 - landed.x(), 50 - landed.y())
+    before = _netlist(scene)
+    index  = scene.undo_stack.index()
+
+    scene.editRotateCW([block], block.scenePos() if group else None, undoable=True)
+
+    assert pin.scenePos() == QPointF(200, 50)
+    assert pin.degree() == 2
+    _assertSameWhenReopened(doc, tmp_path)
+    assert scene.undo_stack.index() == index + 1, "one undo step"
+    scene.undo_stack.undo()
+    assert _netlist(scene) == before
+
+
+@pytest.mark.parametrize("slide", [False, True], ids=["move", "slide"])
+def test_moving_a_block_pin_onto_a_wire_connects(
+    doc      : HdlSchematicDiagramDoc,
+    slide    : bool,
+    tmp_path : Path,
+) -> None:
+    scene = doc._object
+    block = BlockItem(QPointF(210, -200), QPointF(300, 200))
+    pin   = BlockPinItem(block)
+    pin.setName("a")
+    pin.setLoc(EdgeLoc(Edge.LEFT, 20.0))
+    scene.addItems([block], undoable=True)
+    assert pin.node().degree() == 0
+    with suppress_type_checks():
+        interaction = MoveBlockPinsInteraction(
+            _FakeDiagramView(scene), block, [pin], slide  # type: ignore[arg-type]
+        )
+        assert interaction.commit(QPointF(210, 50))
+    assert pin.node().scenePos() == QPointF(200, 50)
+    assert pin.node().degree() == 2
+    _assertSameWhenReopened(doc, tmp_path)
+
+
+def test_resizing_a_block_onto_a_wire_connects_its_pin(
+    doc      : HdlSchematicDiagramDoc,
+    tmp_path : Path,
+) -> None:
+    scene = doc._object
+    block = BlockItem(QPointF(260, 0), QPointF(400, 100))
+    pin   = BlockPinItem(block)
+    pin.setName("a")
+    pin.setLoc(EdgeLoc(Edge.LEFT, 50.0))
+    scene.addItems([block], undoable=True)
+    before = _netlist(scene)
+    grip   = block.getHandle("Middle Left").grip()
+    scene.editMoveGrip(grip, QPointF(-50, 0), undoable=True)
+    assert pin.node().scenePos() == QPointF(200, 50)
+    assert pin.node().degree() == 2
+    _assertSameWhenReopened(doc, tmp_path)
+    scene.undo_stack.undo()
+    assert _netlist(scene) == before
+
+
+def test_a_new_name_is_still_one_undo_step(doc : HdlSchematicDiagramDoc) -> None:
+    scene = doc._object
+    port  = next(item for item in scene.items() if isinstance(item, PortItem))
+    index = scene.undo_stack.index()
+    scene.editProperty(port, port.properties["Name"], value="rst", undoable=True)
+    assert scene.undo_stack.index() == index + 1
+    assert port.node().degree() == 1

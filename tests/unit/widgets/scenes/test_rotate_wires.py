@@ -178,7 +178,7 @@ def test_unselected_wire_is_left_behind(scene : DiagramScene) -> None:
     """Turning the ports without their wire detaches it, as Move does."""
     lines = _lines(scene)
     ports = [_port(scene, name) for name in "ab"]
-    scene.editRotateCW(list(ports), PIVOT, undoable=True)
+    scene.editRotateCW(list(ports), AWAY, undoable=True)
     assert _lines(scene) == lines, "the wire stayed where it was"
     assert _port(scene, "a").node().segments() == []
     assert not _connected(scene, "a", "b")

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Self
-from math   import isclose
+from typing          import Self
+from collections.abc import Sequence
+from math            import isclose
 
 from PyQt6.QtCore import Qt, QPointF, QLineF
 from PyQt6.QtGui  import QPainterPath, QPainterPathStroker
@@ -88,19 +89,47 @@ class DiagramSceneApiConnMixin:
         return cmd.freeNode()
 
     @checked
+    def detachSegmentsNode(
+        self     : Self,
+        segments : list[SegmentItem],
+        node     : FixedNodeItem,
+        undoable : bool = False
+    ) -> FreeNodeItem | None:
+        """Detach segments from a fixed node, and connect them all to one new
+        free node, so that they stay connected to each other."""
+        host = asDiagramScene(self)
+        if not segments:
+            return None
+        free_node = host.detachSegmentNode(segments[0], node, undoable)
+        for segment in segments[1:]:
+            host.replaceSegmentNode(segment, node, free_node, undoable)
+        return free_node
+
+    @checked
     def detachFixedNode(
         self     : Self,
         node     : FixedNodeItem,
         undoable : bool = False
-    ) -> list[FreeNodeItem]:
-        """Detach every segment from a fixed node."""
+    ) -> None:
+        """Detach every segment from a fixed node. The segments stay connected
+        to each other. Two that make a straight line become one."""
         host = asDiagramScene(self)
-        free_nodes : list[FreeNodeItem] = []
-        for segment in list(node.segments()):
-            free_nodes.append(
-                host.detachSegmentNode(segment, node, undoable)
-            )
-        return free_nodes
+        free_node = host.detachSegmentsNode(list(node.segments()), node, undoable)
+        if free_node is not None:
+            host.cullRedundantNodes([free_node], undoable)
+
+    @checked
+    def cullRedundantNodes(
+        self     : Self,
+        nodes    : Sequence[NodeItem],
+        undoable : bool = False
+    ) -> None:
+        """Remove those nodes that only break up a straight line."""
+        host = asDiagramScene(self)
+        for node in nodes:
+            if isinstance(node, FreeNodeItem) and node.scene() is host \
+            and host.isRedundantNode(node):
+                cmdExec(host, CmdUnsplitSegment(host, node), undoable)
 
     @checked
     def getNode(
@@ -151,11 +180,12 @@ class DiagramSceneApiConnMixin:
         undoable : bool = False
     ) -> None:
         """
-        Connect a (unconnected) fixed node, e.g. after place/paste/clone/move.
+        Connect a fixed node to the wires it is on, e.g. after place, paste,
+        clone, move or rotate. It may already have wires of its own: one that
+        this makes redundant (it has no length, or lies along the wire that
+        the node is now on) is removed.
         """
         host = asDiagramScene(self)
-        if node.degree() > 0:
-            return
         # get items at node position
         items = host.items(node.scenePos())
         nodes = [item for item in items if isinstance(item, NodeItem)]
@@ -163,7 +193,11 @@ class DiagramSceneApiConnMixin:
         free_nodes = [n for n in nodes if isinstance(n, FreeNodeItem)]
         for free_node in free_nodes:
             for free_segment in list(free_node.segments()):
-                host.replaceSegmentNode(free_segment, free_node, node, undoable)
+                far = free_segment.otherNode(free_node)
+                if far is node or (far and host.netlist.hasSegment(node, far)):
+                    host.removeSegment(free_segment, undoable)
+                else:
+                    host.replaceSegmentNode(free_segment, free_node, node, undoable)
             if free_node.scene() is not None and free_node.degree() == 0:
                 host.removeFreeNode(free_node, undoable)
         # add zero length segments between this and other fixed nodes if required
@@ -183,6 +217,9 @@ class DiagramSceneApiConnMixin:
             and item.node2() not in nodes
         ]
         for segment in crossing_segments:
+            for own in list(node.segments()):
+                if own.otherNode(node) in (segment.node1(), segment.node2()):
+                    host.removeSegment(own, undoable)
             cmdExec(host, CmdSplitSegment(host, segment, node), undoable)
 
     @checked
@@ -259,9 +296,7 @@ class DiagramSceneApiConnMixin:
         # cull redundant nodes (free, childless, degree 2, colinear neighbours).
         # Sweeping post-add catches both endpoints and any intermediate vertex
         # picked up by the stroker hit-test.
-        for node in nodes:
-            if isinstance(node, FreeNodeItem) and host.isRedundantNode(node):
-                cmdExec(host, CmdUnsplitSegment(host, node), undoable)
+        host.cullRedundantNodes(nodes, undoable)
 
     @checked
     def removeSegment(

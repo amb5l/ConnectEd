@@ -351,6 +351,7 @@ class CmdUnsplitSegment(CmdDiagramSceneBase):
     _far2 : NodeItem      # far node of seg2
     _seg1 : SegmentItem   # surviving segment (far1--far2 after redo)
     _seg2 : SegmentItem   # removed segment
+    _ends : tuple[NodeItem | None, NodeItem | None]  # seg2's nodes, in order
 
     @checked
     def __init__(
@@ -363,6 +364,7 @@ class CmdUnsplitSegment(CmdDiagramSceneBase):
         segs = node.segments()
         self._seg1 = segs[0]
         self._seg2 = segs[1]
+        self._ends = (self._seg2.node1(), self._seg2.node2())
         far1 = self._seg1.otherNode(node)
         far2 = self._seg2.otherNode(node)
         if far1 is None or far2 is None:
@@ -396,8 +398,9 @@ class CmdUnsplitSegment(CmdDiagramSceneBase):
         # graphics: re-insert middle node, shorten seg1 back, restore seg2
         self._scene.addItem(self._node)
         self._seg1.changeNode(self._far2, self._node)
-        self._seg2.setNode1(self._node)
-        self._seg2.setNode2(self._far2)
+        # in their original order: earlier commands on the undo stack rely on it
+        self._seg2.setNode1(self._ends[0])
+        self._seg2.setNode2(self._ends[1])
         self._scene.addItem(self._seg2)
         # graph: re-register the two split edges (addSegment re-adopts _node)
         self._scene.netlist.addSegment(self._seg1)

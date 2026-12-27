@@ -237,12 +237,13 @@ def test_rotating_a_wired_port_in_place_keeps_it_wired(
 
 @pytest.mark.parametrize(("properties", "connections"), [
     # every pin moves
-    ({"X" : 340},                    {"a" : 1, "b" : 1, "y" : 1}),
+    ({"X" : 640},                    {"a" : 1, "b" : 1, "y" : 1}),
     ({"Y" : 160},                    {"a" : 1, "b" : 1, "y" : 1}),
     # the output pin is at the gate's origin and stays put
     ({"Rotation" : 90},              {"a" : 1, "b" : 1, "y" : 2}),
-    ({"MirrorV" : True},             {"a" : 1, "b" : 1, "y" : 2}),
-    ({"X" : 340, "Rotation" : 90},   {"a" : 1, "b" : 1, "y" : 1}),
+    # the inputs change places, so each lands on the other's wire
+    ({"MirrorV" : True},             {"a" : 2, "b" : 2, "y" : 2}),
+    ({"X" : 640, "Rotation" : 90},   {"a" : 1, "b" : 1, "y" : 1}),
     # no pin moves
     ({"Reference" : "U7"},           {"a" : 2, "b" : 2, "y" : 2}),
 ])
@@ -333,8 +334,9 @@ def test_adding_an_input_to_a_wired_gate_detaches_the_pins_that_move(
     _ok(call("set_properties", items=[items["gate"]["ref"]], properties={"Inputs" : "HHH"}))
     assert _wireEnds(call) == wires, "the wires stay where they were drawn"
     after = _netConnections(call)
-    # i1 stays where it was; i2 moves to the middle, off its wire
-    assert {name : after[name] for name in "aby"} == {"a" : 2, "b" : 1, "y" : 2}
+    # i1 stays where it was; i2 moves to the middle, off its wire, and the new
+    # i3 takes its place there
+    assert {name : after[name] for name in "aby"} == {"a" : 2, "b" : 2, "y" : 2}
 
     _ok(call("undo"))
     assert _netConnections(call) == before
@@ -346,8 +348,8 @@ def test_removing_a_wired_input_leaves_its_wire(
     call      : Call,
     qt_errors : list[BaseException],
 ) -> None:
-    gate = _ok(call("add_gate", function="and", inputs=3, x=300, y=120))
-    pin  = next(pin for pin in gate["pins"] if pin["name"] == "i3")
+    gate = _ok(call("add_gate", function="and", inputs=5, x=300, y=120))
+    pin  = next(pin for pin in gate["pins"] if pin["name"] == "i5")
     port = _ok(call(
         "add_port", name="c", direction="in",
         x=100, y=pin["connection_point"]["y"],

@@ -1,0 +1,205 @@
+"""Undo and redo restore the netlist exactly, and the netlist on screen is the
+one in the file (review December #38, #39, #41)."""
+
+from __future__ import annotations
+
+import ConnectEd.widgets.window  # noqa: F401  (must precede the view modules)
+
+import random
+import pytest
+
+from collections.abc import Iterator
+from pathlib         import Path
+
+from PyQt6.QtCore import QPointF
+
+from ConnectEd.app          import ConnectEdApp
+from ConnectEd.core.session import releaseUndoStacks
+
+from ConnectEd.domains.hdl.schematic.diagram_doc import HdlSchematicDiagramDoc
+
+from ConnectEd.widgets.graphics.items.node     import NodeItem
+from ConnectEd.widgets.graphics.items.port     import PortItem
+from ConnectEd.widgets.graphics.items.segment  import SegmentItem
+from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
+
+Point = tuple[float, float]
+Wires = list[list[Point]]
+Nets  = list[list[Point]]
+
+
+def _at(node : NodeItem | None) -> Point:
+    assert node is not None
+    return node.scenePos().x(), node.scenePos().y()
+
+
+def _state(scene : DiagramScene) -> tuple[Wires, Nets]:
+    """The wires drawn, and which points are connected. Also checks that the
+    two agree. Names are left out: a net with two names keeps either one."""
+    drawn = [item for item in scene.items() if isinstance(item, SegmentItem)]
+    assert set(drawn) == set(scene.netlist.segments()), "wires and netlist agree"
+    for wire in drawn:
+        line = wire.sceneLine()
+        assert [_at(wire.node1()), _at(wire.node2())] \
+            == [(line.x1(), line.y1()), (line.x2(), line.y2())]
+    for node in scene.netlist.nodes():
+        assert node.scene() is scene, "no node is left in the netlist alone"
+    return (
+        sorted(sorted([_at(wire.node1()), _at(wire.node2())]) for wire in drawn),
+        sorted(
+            sorted(_at(node) for node in subnet.nodes)
+            for subnet in scene.netlist.subnets().values()
+        ),
+    )
+
+
+@pytest.fixture
+def doc(
+    connect_ed_app : ConnectEdApp,
+    qt_exceptions  : list[BaseException],
+) -> Iterator[HdlSchematicDiagramDoc]:
+    doc = HdlSchematicDiagramDoc("top")
+    yield doc
+    releaseUndoStacks(doc)
+    assert qt_exceptions == []
+
+
+def _port(scene : DiagramScene, x : float, y : float) -> PortItem:
+    port = PortItem()
+    port.setName("clk")
+    port.setPos(x, y)
+    scene.addItems([port], undoable=True)
+    return port
+
+
+def test_undo_of_a_wire_over_a_wire(doc : HdlSchematicDiagramDoc) -> None:
+    """The port was disconnected (review December #38)."""
+    scene = doc._object
+    port  = _port(scene, 0, 0)
+    scene.addSegment(port.node(), QPointF(200, 0), undoable=True)
+    before = _state(scene)
+    scene.addSegment(QPointF(50, 0), QPointF(100, 0), undoable=True)
+    assert _state(scene) == before, "it was already there"
+    scene.undo_stack.undo()
+    assert _state(scene) == before
+    assert port.node().degree() == 1
+
+
+def test_a_deleted_junction_pin_leaves_its_wires_joined(doc : HdlSchematicDiagramDoc) -> None:
+    """Each wire became a net of its own (review December #41)."""
+    scene = doc._object
+    port  = _port(scene, 100, 0)
+    for end in (QPointF(0, 0), QPointF(200, 0), QPointF(100, 100)):
+        scene.addSegment(port.node(), end, undoable=True)
+    before = _state(scene)
+    scene.editDelete([port], undoable=True)
+    assert _state(scene) == before, "the same wires, still joined"
+    scene.undo_stack.undo()
+    assert _state(scene) == before
+    assert port.node().degree() == 3
+
+
+def test_a_pin_deleted_from_a_straight_wire_leaves_one_wire(doc : HdlSchematicDiagramDoc) -> None:
+    scene = doc._object
+    scene.addSegment(QPointF(0, 0), QPointF(200, 0), undoable=True)
+    before = _state(scene)
+    port   = _port(scene, 100, 0)
+    assert port.node().degree() == 2
+    scene.editDelete([port], undoable=True)
+    assert _state(scene) == before
+
+
+EDITS = ["wire"] * 4 + ["port", "move", "rotate", "unwire", "delete"]
+
+
+def _edit(scene : DiagramScene, rng : random.Random, edits : list[str]) -> str:
+    """One random edit on a small grid, so that things often land on others."""
+    def point() -> QPointF:
+        return QPointF(10 * rng.randrange(6), 10 * rng.randrange(6))
+    ports = sorted(
+        (item for item in scene.items() if isinstance(item, PortItem)),
+        key=lambda port : (_at(port.node()), id(port))
+    )
+    free = [
+        p for p in (point() for _ in range(20))
+        if p not in [port.node().scenePos() for port in ports]
+    ][0]  # two pins on each other do not connect yet (#42)
+    wires = sorted(scene.netlist.segments(), key=lambda w : (_at(w.node1()), _at(w.node2())))
+    match rng.choice(edits):
+        case "port":
+            _port(scene, free.x(), free.y())
+            return f"port at {free}"
+        case "move" if ports:
+            port = rng.choice(ports)
+            text = f"move {port.scenePos()} to {free}"
+            scene.editMove([port], free - port.node().scenePos(), undoable=True)
+            return text
+        case "rotate" if ports:
+            port = rng.choice(ports)
+            scene.editRotateCW([port], undoable=True)
+            return f"rotate {port.scenePos()}"
+        case "unwire" if wires:
+            wire = rng.choice(wires)
+            text = f"remove {wire.sceneLine()}"
+            scene.editDelete([wire], undoable=True)
+            return text
+        case "delete" if ports:
+            port = rng.choice(ports)
+            scene.editDelete([port], undoable=True)
+            return f"delete {port.scenePos()}"
+    start, end = point(), point()
+    if rng.random() < 0.5:
+        end.setX(start.x())
+    else:
+        end.setY(start.y())
+    if start == end:
+        end += QPointF(10, 0)
+    scene.addSegment(start, end, undoable=True)
+    return f"wire {start} to {end}"
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_edits_undo_and_redo(
+    doc  : HdlSchematicDiagramDoc,
+    seed : int,
+) -> None:
+    scene  = doc._object
+    rng    = random.Random(seed)
+    states = [_state(scene)]
+    log    : list[str] = []
+    for _ in range(20):
+        log.append(_edit(scene, rng, EDITS))
+        states.append(_state(scene))
+        scene.undo_stack.undo()
+        assert _state(scene) == states[-2], f"undo: {log}"
+        scene.undo_stack.redo()
+        assert _state(scene) == states[-1], f"redo: {log}"
+    assert scene.undo_stack.index() == len(log), "each is one undo step"
+    for state in reversed(states[:-1]):
+        scene.undo_stack.undo()
+        assert _state(scene) == state, f"undo all: {log}"
+    for state in states[1:]:
+        scene.undo_stack.redo()
+        assert _state(scene) == state, f"redo all: {log}"
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_random_edits_are_the_same_when_reopened(
+    doc      : HdlSchematicDiagramDoc,
+    seed     : int,
+    tmp_path : Path,
+) -> None:
+    """Without two edits that are not the same yet: moving a port whose wires
+    stretch across others, and removing a wire from a junction, which can leave
+    a point part way along a straight wire."""
+    scene = doc._object
+    rng   = random.Random(seed)
+    edits = [edit for edit in EDITS if edit not in ("move", "unwire")]
+    path  = str(tmp_path / "top.sch.hdl.ce")
+    log   : list[str] = []
+    for _ in range(20):
+        log.append(_edit(scene, rng, edits))
+        assert doc.save(path)
+        loaded = HdlSchematicDiagramDoc.load(path)
+        assert loaded is not None
+        assert _state(loaded._object) == _state(scene), str(log)

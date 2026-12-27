@@ -107,14 +107,14 @@ class SymbolsMixin:
         """
         if not isinstance(self, QGraphicsScene):
             return
-        detach = getattr(self, "detachFixedNode", None)
+        detach = getattr(self, "detachSegmentsNode", None)
         for item in self.items():
             if not isinstance(item, SymbolInstanceItem) \
             or not (item.definition() is symbol or item.name() == symbol.name()):
                 continue
             if detach is not None:
                 for pin in item.pinsNotIn(symbol):
-                    detach(pin.node(), False)
+                    detach(list(pin.node().segments()), pin.node(), False)
             item.syncFromDefinition(symbol)
 
     def commitSymbolAndTell(

@@ -102,7 +102,7 @@ def test_an_edit_that_moves_nothing_leaves_the_wire_attached(scene : DiagramScen
 def test_it_works_without_undo(scene : DiagramScene) -> None:
     a    = _port(scene, "a")
     wire = _wire(scene)
-    scene.editProperty(a, a.properties["X"], value=140.0, undoable=False)
-    assert a.pos() == QPointF(140, 100)
+    scene.editProperty(a, a.properties["Y"], value=140.0, undoable=False)
+    assert a.pos() == QPointF(100, 140)
     assert _wire(scene) == wire
     assert not a.node().segments()
