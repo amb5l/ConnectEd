@@ -49,12 +49,14 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
     # instance attributes
     _scenes   : dict[SymbolDefinitionItem, SymbolScene]
     _modified : set[SymbolDefinitionItem]  # committed or renamed, not yet saved
+    _unsaved  : bool                       # the library was renamed, likewise
 
     def __init__(self : Self, name : str | None = None) -> None:
         self._path     = ""
         self._object   = HdlSchematicLibrary()
         self._scenes   = {}
         self._modified = set()
+        self._unsaved  = False
         self.setName(name or "Untitled")
 
     # --- persistence (Session) ------------------------------------------------
@@ -68,7 +70,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
             return all(
                 scene.undo_stack.isClean()
                 for scene in self._scenes.values()
-            ) and len(self._modified) == 0
+            ) and len(self._modified) == 0 and not self._unsaved
         if not isinstance(subject, SymbolDefinitionItem):
             raise RuntimeError("Bad subject")
         # committed but not yet saved, or being edited and not yet committed
@@ -79,17 +81,17 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
 
     @checked
     def name(self : Self) -> str:
-        return self._name
+        return self._object.name()
 
     @checked
     def setName(self : Self, name : str) -> None:
-        self._name = name
+        self._object.setName(name)
         self.onChanged()
 
     @checked
     def toXml(self : Self, xw : QXmlStreamWriter) -> None:
         toXmlStartElement(xw, self._XML_TAG)
-        xw.writeAttribute(space2underscore("name"), self._name)
+        xw.writeAttribute(space2underscore("name"), self.name())
         for symbol in self._object.getSymbols().values():
             symbol.toXml(xw)
         toXmlEndElement(xw)
@@ -128,6 +130,8 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         result = super().save(path)
         if result:
             self._modified.clear()
+            self._unsaved = False
+            self.onChanged()
         return result
 
     @classmethod
@@ -162,7 +166,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         subject : DocSubjectProtocol,
         label   : str,
     ) -> bool:
-        if label == subject.name():
+        if label in ("", subject.name()):
             return False
         if isinstance(subject, SymbolDefinitionItem):
             # a symbol is kept under its name
@@ -170,9 +174,13 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
                 showMessage(f"There is already a symbol '{label}'")
                 return False
             self._object.renSymbol(subject, label)
+            if subject in self._scenes:
+                self._scenes[subject].renameSymbol(label)
             self._modified.add(subject)
         else:
             subject.setName(label)
+            self._unsaved = True
+        self.onChanged()
         return True
 
     @checked
@@ -187,7 +195,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         self    : Self,
         subject : DocSubjectProtocol
     ) -> str | None:
-        return self._path or "(not saved)" if subject is self else None
+        return self._path or "(not saved)" if subject is self._object else None
 
     @checked
     def navContextMenu(

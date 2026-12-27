@@ -3,6 +3,8 @@ from typing import Self
 from PyQt6.QtCore    import Qt, QAbstractItemModel, QModelIndex
 from PyQt6.QtWidgets import QStyledItemDelegate, QWidget, QLineEdit
 
+from ....app      import window
+
 from ....core.doc import DocBinding
 
 from .types       import NavItem, NavModel
@@ -10,6 +12,19 @@ from .types       import NavItem, NavModel
 
 class NavItemDelegate(QStyledItemDelegate):
     """Commit inline tree edits through ``Doc.navSetLabel``."""
+
+    def setEditorData(
+        self   : Self,
+        editor : QWidget | None,
+        index  : QModelIndex,
+    ) -> None:
+        """Edit the name alone: the row may show an asterisk after it."""
+        binding = index.data(Qt.ItemDataRole.UserRole)
+        if isinstance(binding, DocBinding) and isinstance(editor, QLineEdit) \
+        and not isinstance(binding.subject, str):
+            editor.setText(binding.doc.navLabel(binding.subject))
+            return
+        super().setEditorData(editor, index)
 
     def setModelData(
         self   : Self,
@@ -30,6 +45,6 @@ class NavItemDelegate(QStyledItemDelegate):
         if not isinstance(editor, QLineEdit):
             super().setModelData(editor, model, index)
             return
-        if not binding.doc.navSetLabel(binding.subject, editor.text()):
-            return
-        super().setModelData(editor, model, index)
+        # the document updates the row, with its asterisk
+        if binding.doc.navSetLabel(binding.subject, editor.text()):
+            window().mdiArea().onSubWindowsChanged()  # their titles

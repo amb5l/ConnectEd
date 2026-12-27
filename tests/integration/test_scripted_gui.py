@@ -21,6 +21,7 @@ from integration.gui.validators import (
     validateMouse,
     validateProperties,
     validateQuery,
+    validateRename,
     validateUnsavedClose,
     validateUnsupportedDocs,
     validateWindows,
@@ -50,6 +51,7 @@ def test(app : cs.App) -> None:
     validateUnsupportedDocs(window)
     validateUnsavedClose(window)
     validateWindows(window)
+    validateRename(window)
 
     print("test finished")
 

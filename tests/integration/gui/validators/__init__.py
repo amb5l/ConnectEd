@@ -12,6 +12,7 @@ from .menus        import validateMenus
 from .mouse        import validateMouse
 from .properties   import validateProperties
 from .query        import validateQuery
+from .rename       import validateRename
 from .rotate       import validateGroupRotate
 from .unsupported  import validateUnsupportedDocs
 from .windows      import validateWindows
@@ -31,6 +32,7 @@ __all__ = [
     "validateMouse",
     "validateProperties",
     "validateQuery",
+    "validateRename",
     "validateUnsavedClose",
     "validateUnsupportedDocs",
     "validateWindows",

@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31 to #36, #38 to #52, #58 to #61, #63, #64, #65, #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-27).** #31 to #36, #38 to #52, #58 to #61, #63 to #66, #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -102,7 +102,7 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | 63 | [core/session.py](../ConnectEd/core/session.py) `saveAs` | Save As onto a file that is open as another document is allowed. The two documents then overwrite each other. **Fixed:** it is refused, and the message names the open document. |
 | 64 | [core/utils.py:66](../ConnectEd/core/utils.py#L66) | File names are lower-cased on Windows: saving `MyDesign.sch.hdl.ce` creates `mydesign.sch.hdl.ce`. Use `normcase` for comparing paths only. **Fixed:** Case is ignored only when comparing paths (`samePath`). A file is opened under its name on disk, because saving renames it to the case it is saved with. |
 | 65 | [diagram_doc.py:85, 111](../ConnectEd/domains/hdl/schematic/diagram_doc.py#L85) | Modified markers are wrong. A diagram loaded from a file never shows its asterisk, and an unopened symbol always shows one (an inverted test). **Fixed:** Both markers are right. |
-| 66† | `diagram_doc.py:161`, `library_doc.py:85, 174` | Renaming in the navigator does not mark the document modified, so the new name can be lost. A saved library still shows as "Untitled". |
+| 66† | `diagram_doc.py:161`, `library_doc.py:85, 174` | Renaming in the navigator does not mark the document modified, so the new name can be lost. A saved library still shows as "Untitled". **Fixed:** a rename is an unsaved change. A library has one name, where the navigator showed one and the file held another. Renaming a symbol while its editor is open is no longer undone by the next commit. |
 | 67† | `core/args.py`, `main.py` | A file name on the command line is ignored, as are mistyped options. `--mcp-port 99999` stops start-up with a traceback. |
 | 68 | `core/xml.py` | Text containing a control character, such as a form feed, makes every save fail with "Unknown error" and does not say which item is at fault. The old file is kept. |
 | 69 | `ai/tools/place.py` | The placing tools accept infinite and NaN coordinates (JSON `1e999` parses as infinity). Reject them in `_checkArg`. **Fixed:** Also integers too large for a float. |

@@ -51,6 +51,10 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Dragging a selection rectangle with Shift now adds to the selection, and with Ctrl toggles the items inside it. Before, both dropped the existing selection first.
 - Alt+click, where items overlap, now lets you choose which one to select. Before, choosing one failed with an error. Pressing Esc leaves the selection as it was.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
+- Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
+- A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.
+- Renaming something in the navigator no longer puts its asterisk in the name, and an empty name is ignored.
+- Renaming a symbol in the navigator while its editor is open now keeps the new name. Before, the next commit put the old name back.
 - The log file no longer grows without limit, and is no longer written to whatever folder ConnectEd was started from. It is now kept with your other ConnectEd data (on Windows, `%LOCALAPPDATA%\ConnectEd\ConnectEd.log`), is capped at 1 MB, and keeps the three files before it. A `ConnectEd.log` left in another folder by an earlier version can be deleted.
 - Committing a change to a symbol in a diagram now updates the instances already placed there. A wire stays connected if the symbol still has a pin of that name, and follows the pin if it moved. A wire on a pin that was removed or renamed stays where it is, ending in free space where the pin was. Before, instances kept the old outline and pins until the diagram was reopened.
 - A saved symbol library now opens with its name and its symbols. Before, it opened empty and untitled.

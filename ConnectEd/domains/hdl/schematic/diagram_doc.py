@@ -53,7 +53,8 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
 
     _scenes   : dict[SymbolDefinitionItem, SymbolScene]
     _modified : list[SymbolDefinitionItem]
-    _unsaved  : bool  # symbols were committed to the diagram since the last save
+    _unsaved  : bool  # changed since the last save, other than by an undo step:
+                      # symbols committed, or something renamed
 
     @checked
     def __init__(self : Self, name : str | None = None) -> None:
@@ -158,23 +159,23 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         subject : DocSubjectProtocol,
         label   : str,
     ) -> bool:
-        changed = False
-        if label != subject.name():
-            if subject is self._object:
-                self._object.setName(label, notify=False)
-                changed = True
-            elif isinstance(subject, SymbolDefinitionItem) \
-            and subject in self._object.getSymbols().values():
-                if self._object.getSymbol(label) is not None:
-                    showMessage(f"There is already a symbol '{label}'")
-                else:
-                    self._object.renSymbol(subject, label)
-                    changed = True
-        # update window titles and menu if any windows are open
-        if window().mdiArea().docSubjectSubWindows(self, subject):
-            window().mdiArea().onSubWindowsChanged()
-        # done
-        return changed
+        if label in ("", subject.name()):
+            return False
+        if subject is self._object:
+            self._object.setName(label, notify=False)
+        elif isinstance(subject, SymbolDefinitionItem) \
+        and subject in self._object.getSymbols().values():
+            if self._object.getSymbol(label) is not None:
+                showMessage(f"There is already a symbol '{label}'")
+                return False
+            self._object.renSymbol(subject, label)
+            if subject in self._scenes:
+                self._scenes[subject].renameSymbol(label)
+        else:
+            return False
+        self._unsaved = True
+        self.onChanged()
+        return True
 
     @checked
     def navDisplayLabel(

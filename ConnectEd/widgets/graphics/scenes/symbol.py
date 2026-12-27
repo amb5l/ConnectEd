@@ -77,6 +77,13 @@ class SymbolScene(DiagramScene):
         return self._definition
 
     @checked
+    def renameSymbol(self : Self, name : str) -> None:
+        """Follow a rename made outside the editor, which a commit would
+        otherwise take back."""
+        if self._definition is not None:
+            self._definition.setName(name)
+
+    @checked
     def editedSymbol(self : Self) -> SymbolDefinitionItem:
         """A copy of the symbol as edited, with the graphics drawn beside it
         gathered inside it, placed relative to it."""
