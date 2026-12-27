@@ -116,6 +116,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
     @override
     @checked
     def save(self : Self, path : str | None = None) -> bool:
+        self.endInteractions()
         # commit all modified scenes
         for symbol, scene in self._scenes.items():
             if scene.undo_stack.isClean():
@@ -358,6 +359,7 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
         if isinstance(subject, SymbolDefinitionItem):
             if not isinstance(scene, SymbolScene):
                 raise RuntimeError("Bad scene")
+            scene.endInteractions()
             self._object.commitSymbolAndTell(subject, scene)
         else:
             raise RuntimeError("Bad subject")

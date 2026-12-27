@@ -14,9 +14,13 @@ from .host    import asDiagramScene
 
 
 class DiagramSceneGuidesMixin:
-    """Shared guides."""
+    """Guides, shared by the interactions in this scene."""
 
-    _guides : list[QGraphicsLineItem] = []
+    # instance attributes
+    _guides : list[QGraphicsLineItem]
+
+    def initGuides(self : Self) -> None:
+        self._guides = []
 
     def guide(self : Self, index : int) -> QGraphicsLineItem:
         while len(self._guides) <= index:

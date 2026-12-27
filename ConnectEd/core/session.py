@@ -4,7 +4,6 @@ from typing      import Self, ClassVar, cast
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui  import QUndoStack
 
 from ..app  import logger
 
@@ -22,12 +21,8 @@ def releaseUndoStacks(doc : Doc) -> None:
     holds commands aborts the process, so a document's stacks are cleared
     when it is closed, while its items still exist.
     """
-    scenes = [getattr(doc, "_object", None)]
-    scenes.extend(getattr(doc, "_scenes", {}).values())
-    for scene in scenes:
-        stack = getattr(scene, "undo_stack", None)
-        if isinstance(stack, QUndoStack):
-            stack.clear()
+    for scene in doc.scenes():
+        scene.undo_stack.clear()
 
 
 @dataclass

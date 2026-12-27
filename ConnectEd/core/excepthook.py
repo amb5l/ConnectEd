@@ -106,7 +106,7 @@ def _cancelInteractions() -> None:
         if not isinstance(view, DiagramView) or view.interaction is None:
             continue
         try:
-            view.state.go(view.stateIdle)
+            view.endInteraction()
         except Exception:
             logger.exception("Could not cancel the interaction after an error")
             view.interaction = None

@@ -147,6 +147,12 @@ def aitool(
             args, err = parseToolArgs(arguments, parameters)
             if err is not None:
                 return err
+            # An edit must not land in the preview of something the user is
+            # part way through.
+            if write and "view" in args:
+                view = registry.resolve(args["view"], kind="view")
+                if view is not None and (scene := view.scene()) is not None:
+                    scene.endInteractions()
             return fn(window, registry, args)
 
         module = sys.modules.get(fn.__module__)

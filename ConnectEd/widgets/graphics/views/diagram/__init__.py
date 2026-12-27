@@ -87,6 +87,15 @@ class DiagramView(
             raise TypeError("Bad scene")
         return scene
 
+    def endInteraction(self : Self) -> bool:
+        """Cancel this view's interaction, if it has one, and return to idle.
+        Returns True if there was one. A tool that is only waiting for its
+        first click has altered nothing, and stays active."""
+        if self.interaction is None:
+            return False
+        self.state.go(self.stateIdle)
+        return True
+
     def showEvent(self : Self, event : QShowEvent | None) -> None:
         super().showEvent(event)
         self.viewZoomSheet()

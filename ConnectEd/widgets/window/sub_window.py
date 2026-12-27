@@ -33,6 +33,10 @@ class DocSubWindow(QMdiSubWindow):
         if (binding := self.docBinding()) is None:
             closeEvent.accept()
             return
+        # an unfinished move or placement is not part of the document
+        from ..graphics.views.diagram import DiagramView
+        if isinstance(view := self.widget(), DiagramView):
+            view.endInteraction()
         # get doc
         doc = binding.doc
         # allow doc to prompt for commit/discard, and veto if necessary

@@ -111,6 +111,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
     @override
     @checked
     def save(self : Self, path : str | None = None) -> bool:
+        self.endInteractions()
         # Edits in open symbol editors are part of the diagram being saved.
         for subject, scene in self._scenes.items():
             if not scene.undo_stack.isClean():
@@ -406,6 +407,7 @@ class HdlSchematicDiagramDoc(Doc[DiagramScene]):
         scene   : SymbolScene
     ) -> None:
         """Take a symbol's edits into the diagram, which then needs saving."""
+        scene.endInteractions()
         self._object.commitSymbolAndTell(subject, scene)
         self._unsaved = True
         scene.undo_stack.setClean()

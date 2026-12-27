@@ -16,9 +16,10 @@ from .check       import checked
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from ..widgets.window.navigator  import Navigator
-    from ..widgets.window.sub_window import DocSubWindow
-    from .session                    import DocType
+    from ..widgets.window.navigator        import Navigator
+    from ..widgets.window.sub_window       import DocSubWindow
+    from ..widgets.graphics.scenes.diagram import DiagramScene
+    from .session                          import DocType
 
 
 @dataclass
@@ -108,6 +109,18 @@ class Doc(ABC, Generic[T]):
     @abstractmethod
     def fromXml(cls : type[Self], xr : QXmlStreamReader) -> Self:
         ...
+
+    def scenes(self : Self) -> list[DiagramScene]:
+        """The document's diagram, if it has one, and the scenes of its open
+        symbol editors."""
+        candidates = [self._object, *getattr(self, "_scenes", {}).values()]
+        return [scene for scene in candidates if hasattr(scene, "undo_stack")]
+
+    def endInteractions(self : Self) -> bool:
+        """Cancel the interactions in progress in every view of the document.
+        Returns True if there were any (see ``DiagramScene.endInteractions``)."""
+        ended = [scene.endInteractions() for scene in self.scenes()]
+        return any(ended)
 
     @checked
     def save(self : Self, path : str | None = None) -> bool:

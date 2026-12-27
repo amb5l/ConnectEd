@@ -35,17 +35,22 @@ if TYPE_CHECKING:
 
 
 class DiagramViewApiEditMixin:
+    # Undo, Redo, Cut and Delete during an interaction only cancel it: they
+    # would otherwise act on its preview. Choosing them again does the edit.
+
     _query_windows : list[QueryWindow]
 
     @withScene
     @checked
     def editUndo(self : Self, scene : DiagramScene) -> None:
-        scene.undo()
+        if not scene.endInteractions():
+            scene.undo()
 
     @withScene
     @checked
     def editRedo(self : Self, scene : DiagramScene) -> None:
-        scene.redo()
+        if not scene.endInteractions():
+            scene.redo()
 
     @checked
     def editRepeat(self : Self) -> None:
@@ -62,7 +67,8 @@ class DiagramViewApiEditMixin:
     @checked
     def editCut(self : Self, scene : DiagramScene) -> None:
         host = asDiagramView(self)
-        scene.editCut(host._snap(host._mouse_spos), undoable=True)
+        if not scene.endInteractions():
+            scene.editCut(host._snap(host._mouse_spos), undoable=True)
 
     @withScene
     @checked
@@ -78,7 +84,8 @@ class DiagramViewApiEditMixin:
     @withScene
     @checked
     def editDelete(self : Self, scene : DiagramScene) -> None:
-        scene.editDelete(undoable=True)
+        if not scene.endInteractions():
+            scene.editDelete(undoable=True)
 
     @checked
     def editDuplicate(self : Self) -> None:

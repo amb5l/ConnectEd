@@ -208,10 +208,12 @@ class DiagramPlacePolylineInteraction(DiagramPlaceBase1PosInteraction):
 
     @override
     def _cancel(self : Self) -> None:
-        """Escape works a bit differently here."""
+        """Escape works a bit differently here: segments already placed stay."""
+        if self._item.vertexCount() == 2:
+            super()._cancel()  # only the first point was picked
+            return
         self._item.delLastVertex()  # remove WIP vertex
-        if self._item.scene() is not None:
-            self._releaseItem()
+        self._releaseItem()
 
     @override
     def ctxMenuItems(self : Self, pos : QPointF) -> list[QAction | QMenu]:

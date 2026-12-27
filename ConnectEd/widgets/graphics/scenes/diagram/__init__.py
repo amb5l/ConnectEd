@@ -116,6 +116,7 @@ class DiagramScene(
         self._doc = doc
         self.initProperties(fresh)
         self.initGrips()
+        self.initGuides()
         self.selectionChanged.connect(self.onSelectionChanged)
         self.setPropertiesLive(fresh)
         self.initSymbols()
@@ -145,6 +146,26 @@ class DiagramScene(
         self.properties["Name"].notify()
         if notify and self._doc is not None and self.propertiesLive():
             self._doc.onChanged()
+
+    def endInteractions(self : Self) -> bool:
+        """Cancel whatever the user is part way through (moving, placing or
+        pasting items) in any view of this scene. Returns True if there was
+        anything to cancel.
+
+        An interaction previews by altering the scene itself: a Slide takes the
+        real wires out of it. So call this before anything that reads the
+        scene to keep it (save, commit) or edits it from outside the
+        interaction (undo, delete, an AI tool).
+        """
+        if not (views := self.views()):
+            return False
+        # views.diagram imports this module
+        from ...views.diagram import DiagramView
+        ended = [
+            view.endInteraction()
+            for view in views if isinstance(view, DiagramView)
+        ]
+        return any(ended)
 
     def undo(self : Self) -> None:
         self.undo_stack.undo()

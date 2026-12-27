@@ -152,6 +152,21 @@ def test_edit_menu_selection_actions(app : tuple[subprocess.Popen, int, Path]) -
         await _call(client, "invoke_action", name="editRotateCCW")
         await _call(client, "invoke_action", name="editCancel")
 
+        # Undo, and an edit by a tool, end the Tap tool and leave no tap
+        # behind. Undo leaves the wire alone (review December #48).
+        async def kinds() -> list[str]:
+            items = (await _call(client, "get_items", view=view))["items"]
+            return sorted(item["kind"] for item in items)
+        before = await kinds()
+        await _call(client, "invoke_action", name="placeTap")
+        assert len(await kinds()) == len(before) + 1
+        await _call(client, "invoke_action", name="editUndo")
+        assert await kinds() == before
+        await _call(client, "invoke_action", name="placeTap")
+        await _call(client, "undo", view=view)
+        await _call(client, "redo", view=view)
+        assert await kinds() == before
+
         assert (await _call(client, "get_errors"))["errors"] == []
         await _call(client, "quit")
 
