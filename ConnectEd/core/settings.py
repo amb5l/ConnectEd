@@ -328,7 +328,13 @@ class Settings(QObject):
                 kind = self._getSettingKind(full_path)
                 if kind is not None:
                     logger().debug(f"Loading setting: {full_path} ({kind})")
-                    settings[key] = str2val(str(value), kind)
+                    try:
+                        settings[key] = str2val(str(value), kind)
+                    except (ValueError, KeyError, TypeError, IndexError):
+                        # keep the default: one bad value must not stop the app
+                        logger().warning(
+                            f"Ignoring bad setting: {full_path} = {value!r}"
+                        )
                 else:
                     logger().warning(f"Unknown setting: {full_path}")
 

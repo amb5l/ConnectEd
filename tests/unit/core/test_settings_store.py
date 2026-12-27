@@ -110,3 +110,18 @@ def test_store_without_chat_settings_is_left_alone(store : QSettings) -> None:
     Settings().load()
 
     assert _storedKeys(store) == {"display/zoom/step"}
+
+
+def test_a_bad_stored_value_falls_back_to_the_default(store : QSettings) -> None:
+    """One bad value stopped the app starting (review December #61)."""
+    store.setValue("mcp/port", "auto")
+    store.setValue("display/font_size", "10.5")
+    store.setValue("display/zoom/step", "0.5")
+    store.sync()
+
+    settings = Settings()
+    settings.load()
+
+    assert settings.get("mcp/port") == FACTORY_SETTINGS["mcp"]["port"]
+    assert settings.get("display/font_size") == FACTORY_SETTINGS["display"]["font_size"]
+    assert settings.get("display/zoom/step") == 0.5, "good values still load"
