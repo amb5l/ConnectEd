@@ -124,3 +124,43 @@ def test_removing_everything(scene : DiagramScene, remove : Remove) -> None:
     scene.undo_stack.undo()
     assert _state(scene) == before
     _assertNetlistMatchesScene(scene)
+
+
+def _addJunction(scene : DiagramScene) -> FreeNodeItem:
+    """A third wire at the corner, and the dot that joins the three."""
+    scene.addSegment(QPointF(100, 0), QPointF(200, 0), undoable=True)
+    scene.clearSelection()
+    (dot,) = [
+        node for node in scene.netlist.nodes()
+        if isinstance(node, FreeNodeItem) and node.degree() == 3
+    ]
+    return dot
+
+
+@pytest.mark.parametrize("remove", REMOVERS.values(), ids=REMOVERS.keys())
+def test_a_junction_dot_stays_while_its_wires_do(scene : DiagramScene, remove : Remove) -> None:
+    """It left the diagram but not the netlist (review December #43)."""
+    dot    = _addJunction(scene)
+    before = _state(scene)
+    index  = scene.undo_stack.index()
+    dot.setSelected(True)
+    remove(scene)
+    assert _state(scene) == before
+    _assertNetlistMatchesScene(scene)
+    assert scene.undo_stack.index() == index, "nothing to undo"
+
+
+@pytest.mark.parametrize("remove", REMOVERS.values(), ids=REMOVERS.keys())
+def test_a_junction_dot_goes_with_its_wires(scene : DiagramScene, remove : Remove) -> None:
+    dot    = _addJunction(scene)
+    before = _state(scene)
+    dot.setSelected(True)
+    for wire in scene.netlist.segments():
+        wire.setSelected(True)
+    remove(scene)
+    assert _state(scene)[::2] == (0, 0), "no wires"
+    assert dot.scene() is None
+    _assertNetlistMatchesScene(scene)
+    scene.undo_stack.undo()
+    assert _state(scene) == before
+    _assertNetlistMatchesScene(scene)

@@ -259,10 +259,12 @@ class DiagramSceneApiEditMixin:
             parent = item.parentItem()
             if isinstance(parent, BlockItem) and parent not in items:
                 pins.append(item)
-        # filter out items with parents apart from labels
+        # Filter out items with parents apart from labels, and free nodes: a
+        # junction dot belongs to its wires, and goes when they do.
         items = [
             item for item in items
-            if item.parentItem() is None or isinstance(item, LabelItem)
+            if (item.parentItem() is None or isinstance(item, LabelItem))
+            and not isinstance(item, FreeNodeItem)
         ]
         # check that there is something to do
         if items == [] and pins == []:
