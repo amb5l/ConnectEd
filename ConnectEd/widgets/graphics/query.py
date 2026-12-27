@@ -2,11 +2,14 @@ from typing      import Self
 from collections import defaultdict
 
 from PyQt6.QtCore    import Qt, QTimer, QEvent
-from PyQt6.QtWidgets import QGraphicsItem, QWidget, QVBoxLayout
+from PyQt6.QtWidgets import QAbstractItemView, QGraphicsItem, QWidget, \
+                            QVBoxLayout
 from PyQt6.QtGui     import QStandardItemModel, QStandardItem, \
                             QEnterEvent, QCloseEvent
 
 from ...app             import logger
+
+from ...core.utils      import val2str
 
 from ..window.tree_view import TreeView
 
@@ -39,6 +42,7 @@ class QueryWindow(QWidget):
         self._view = TreeView(self._model, self)
         self._view._customizeAppearance()
         self._view.setModel(self._model)
+        self._view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         #self._view.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         #self._view.verticalHeader().setVisible(False)
         self._view.setMinimumWidth(300)
@@ -103,7 +107,9 @@ class QueryWindow(QWidget):
                     item_row.appendRow([
                         QStandardItem(),
                         QStandardItem(prop_name),
-                        QStandardItem(prop_value)
+                        QStandardItem(
+                            "" if prop_value is None else val2str(prop_value)
+                        )
                     ])
             # Recurse on children
             if child_item_dict:

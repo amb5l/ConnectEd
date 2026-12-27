@@ -9,6 +9,7 @@ from .main_window  import validateMainWindow
 from .main_widgets import validateMainWidgets
 from .menus        import validateMenus
 from .properties   import validateProperties
+from .query        import validateQuery
 from .rotate       import validateGroupRotate
 from .unsupported  import validateUnsupportedDocs
 from .windows      import validateWindows
@@ -25,6 +26,7 @@ __all__ = [
     "validateMainWidgets",
     "validateMenus",
     "validateProperties",
+    "validateQuery",
     "validateUnsavedClose",
     "validateUnsupportedDocs",
     "validateWindows",

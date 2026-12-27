@@ -300,9 +300,10 @@ class DiagramViewApiEditMixin:
         else:
             items = host._itemsAt(vpos)
         query_window = QueryWindow(items)
-        if not hasattr(host, '_query_windows'):
-            host._query_windows = []
-        host._query_windows.append(query_window)
+        # keep the window, and forget those that have been closed
+        host._query_windows = [
+            w for w in getattr(host, "_query_windows", []) if w.isVisible()
+        ] + [query_window]
         query_window.adjustSize()
         mouse_pos = QCursor.pos()
         window_size = query_window.size()
@@ -321,10 +322,6 @@ class DiagramViewApiEditMixin:
         query_window.show()
         query_window.raise_()
         query_window.activateWindow()
-        def cleanup():
-            if query_window in host._query_windows:
-                host._query_windows.remove(query_window)
-        query_window.destroyed.connect(cleanup)
 
     @checked
     def editPort(
