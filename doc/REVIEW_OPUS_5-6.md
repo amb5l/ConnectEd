@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-28).** #31 to #36, #38 to #52, #55 to #61, #63 to #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-28).** #31 to #36, #38 to #52, #55 to #61, #63 to #70, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -111,7 +111,7 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 
 | # | Where | Problem |
 |---|---|---|
-| 70† | [items/segment.py:154](../ConnectEd/widgets/graphics/items/segment.py#L154), `netlist.py:308` | **Labelled wires scale very badly.** With 200 labelled wires, Select All took 1 s and deselecting took 110 s. With 400, loading took 28 s. Every label lookup scans the whole scene. The `jarv` example (35 wires) is fine. Times are approximate, as the machine was busy. |
+| 70† | [items/segment.py:154](../ConnectEd/widgets/graphics/items/segment.py#L154), `netlist.py:308` | **Labelled wires scale very badly.** With 200 labelled wires, Select All took 1 s and deselecting took 110 s. With 400, loading took 28 s. Every label lookup scans the whole scene. The `jarv` example (35 wires) is fine. Times are approximate, as the machine was busy. **Fixed:** the netlist keeps a list of the net labels, and rules out those away from the wire first. Timed again, deselecting 200 went from 81 s to 0.3 s, and loading 400 from 8.6 s to 5.4 s. Deleting several hundred items at once, or undoing that, is still slow for another reason: the grips of everything selected are hidden and shown again as each item goes (`grips.py`). |
 | 71† | `scenes/diagram/xml.py` | Saving an unchanged file reorders its items, defaults and netlist, so version-control diffs are noisy. Undoing a delete can also change the stacking order. |
 | 72 | [vhdl_visitor.py:228, 284](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L228) | **The VHDL parser keeps only the first name in a list.** `clk, rst : in std_logic` gives `clk` and drops `rst`, with no error. Generics have the same fault. **Fixed:** each name is a port or generic, in the same group. |
 | 73 | [vhdl_visitor.py:275](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L275) | A port with no mode (`a : bit`, legal VHDL) makes the whole entity vanish, with only a printed warning. **Fixed:** it is an input, as the language says. `signal a : in bit` and VHDL-2019 mode views (`a : view master of bus_t`, read as mode `view`) lost the entity too, and are read now. |

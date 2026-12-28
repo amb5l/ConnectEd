@@ -111,6 +111,7 @@ class Netlist:
     _subnet_id   : int
     _nets        : dict[str | int, Net]
     _subnet2net  : dict[int, str | int]
+    _labels      : dict[NetLabelItem, None]  # those in the scene, oldest first
     _reported    : set[Conflict]  # name conflicts already logged
     _report      : QTimer
 
@@ -123,6 +124,7 @@ class Netlist:
         self._subnet_id   = 0
         self._nets        = {}
         self._subnet2net  = {}
+        self._labels      = {}
         self._reported    = set()
         # Names pass through states nobody sees while a file loads or a command
         # runs, so conflicts are reported when control returns to the event loop.
@@ -357,22 +359,40 @@ class Netlist:
         return self._nets
 
     @checked
+    def addNetLabel(self : Self, label : NetLabelItem) -> None:
+        """Called by a label when it joins the scene."""
+        self._labels[label] = None
+
+    @checked
+    def removeNetLabel(self : Self, label : NetLabelItem) -> None:
+        """Called by a label when it leaves the scene."""
+        self._labels.pop(label, None)
+
+    @checked
     def netLabels(self : Self) -> list[NetLabelItem]:
-        return [
-            item for item in self._scene.items()
-            if isinstance(item, NetLabelItem)
-        ]
+        """The net labels in the scene, the oldest first."""
+        return list(self._labels)
 
     @checked
     def labelsTouchingSegment(
         self : Self,
         seg  : SegmentItem,
     ) -> list[NetLabelItem]:
+        line = seg.sceneLine()
         return [
-            label for label in self.netLabels()
+            label for label in self._labels
             if label.name() == "Name"
-            and _segmentTouchesOrigin(seg, _originScenePos(label))
+            and _lineTouches(line, label.originScenePos())
         ]
+
+    @checked
+    def labelTouchesSegment(
+        self  : Self,
+        label : NetLabelItem,
+        seg   : SegmentItem,
+    ) -> bool:
+        return label.name() == "Name" \
+            and _lineTouches(seg.sceneLine(), label.originScenePos())
 
     @checked
     def labelsTouchingSubnet(
@@ -399,10 +419,10 @@ class Netlist:
         self  : Self,
         label : NetLabelItem,
     ) -> set[Subnet]:
-        origin  = _originScenePos(label)
+        origin  = label.originScenePos()
         subnets : set[Subnet] = set()
         for seg in self.segments():
-            if not _segmentTouchesOrigin(seg, origin):
+            if not _lineTouches(seg.sceneLine(), origin):
                 continue
             for endpoint in (seg.node1(), seg.node2()):
                 if endpoint is None:
@@ -724,43 +744,31 @@ class Netlist:
 _TOUCH_EPS = PITCH / 2
 
 
-@checked
-def _originScenePos(label : NetLabelItem) -> QPointF:
-    return label.getOriginHandle().scenePos()
-
-
-@checked
-def _segmentSceneLine(seg : SegmentItem) -> QLineF:
-    p1 = seg.scenePos()
-    p2 = seg.mapToScene(seg.line().p2())
-    return QLineF(p1, p2)
-
-
-@checked
-def _segmentTouchesOrigin(
-    seg    : SegmentItem,
-    origin : QPointF,
-    eps    : float = _TOUCH_EPS,
-) -> bool:
-    line = _segmentSceneLine(seg)
-    dx   = line.dx()
-    dy   = line.dy()
+# Not @checked: this runs for every pair of a wire and a net label.
+def _lineTouches(line : QLineF, point : QPointF) -> bool:
+    """Whether a point is on a wire, or beside it by no more than the
+    tolerance."""
+    eps = _TOUCH_EPS
+    x   = point.x()
+    y   = point.y()
+    x1  = line.x1()
+    y1  = line.y1()
+    x2  = line.x2()
+    y2  = line.y2()
+    # Nearly every pair is far apart, so rule those out first. The box is twice
+    # as large as it need be, so rounding cannot matter here.
+    if x < min(x1, x2) - 2 * eps or x > max(x1, x2) + 2 * eps \
+    or y < min(y1, y2) - 2 * eps or y > max(y1, y2) + 2 * eps:
+        return False
+    dx   = x2 - x1
+    dy   = y2 - y1
     len2 = dx * dx + dy * dy
     if len2 == 0.0:
-        dist_x = origin.x() - line.p1().x()
-        dist_y = origin.y() - line.p1().y()
-        return dist_x * dist_x + dist_y * dist_y <= eps * eps
-    t = (
-        (origin.x() - line.p1().x()) * dx
-        + (origin.y() - line.p1().y()) * dy
-    ) / len2
+        return (x - x1) ** 2 + (y - y1) ** 2 <= eps * eps
+    t = ((x - x1) * dx + (y - y1) * dy) / len2
     if t < 0.0 or t > 1.0:
         return False
-    foot_x = line.p1().x() + t * dx
-    foot_y = line.p1().y() + t * dy
-    dist_x = origin.x() - foot_x
-    dist_y = origin.y() - foot_y
-    return dist_x * dist_x + dist_y * dist_y <= eps * eps
+    return (x - (x1 + t * dx)) ** 2 + (y - (y1 + t * dy)) ** 2 <= eps * eps
 
 
 @checked

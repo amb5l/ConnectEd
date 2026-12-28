@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Self
+from typing            import Self
+from typing_extensions import override
 
 from PyQt6.QtCore    import QPointF
 from PyQt6.QtWidgets import QGraphicsItem, QMenu
@@ -22,7 +23,9 @@ from .mixin.transform import ItemTransformMixin
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ...dialogs.items.net_label import NetLabelItemDialog
+    from ..scenes.diagram           import DiagramScene
     from ..views.diagram            import DiagramView
+    from ..scenes.diagram.netlist   import Netlist
 
 
 class NetLabelItem(FunctionalItem, BaseTextItem):
@@ -84,9 +87,10 @@ class NetLabelItem(FunctionalItem, BaseTextItem):
         propertySpecs(BaseTextItem._PROPERTIES_TYPOGRAPHY)
 
     # instance attributes
-    _name  : str
-    _value : str
-    _defer : bool = False  # defer netlist notification when true (for move preview)
+    _name    : str
+    _value   : str
+    _defer   : bool           = False  # defer netlist notification when true (for move preview)
+    _netlist : Netlist | None = None   # the one that lists this label
 
     @checked
     def __init__(
@@ -143,6 +147,22 @@ class NetLabelItem(FunctionalItem, BaseTextItem):
         self._name  = name
         self._value = value
         self.onTextChanged()
+
+    @override
+    def onSceneChanged(self : Self, scene : DiagramScene | None) -> None:
+        netlist = None if scene is None else scene.netlist
+        if self._netlist is not netlist:
+            if self._netlist is not None:
+                self._netlist.removeNetLabel(self)
+            if netlist is not None:
+                netlist.addNetLabel(self)
+            self._netlist = netlist
+        super().onSceneChanged(scene)
+
+    def originScenePos(self : Self) -> QPointF:
+        """Where the label attaches to a wire. Not @checked: the netlist asks
+        this of every label to find those on a wire."""
+        return self._handles[self._origin].scenePos()
 
     def onPositionChanged(
         self : Self,
