@@ -55,7 +55,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Resizing a rotated or mirrored rectangle, ellipse or block by its handles now works: the handle follows the pointer, and the opposite side stays where it is. Before, the wrong side could move. A shape made as small as it can be also no longer slides along.
 - A rotated line now keeps its rotation when the diagram is saved, and lines have a **Rotation** property. **X2** and **Y2** are where the second end would be without the rotation. Before, rotating a line caused an error, and it was saved unrotated.
 - The ends of a rotated line, and the handles of a rotated polyline, now follow the pointer, and the other end or side stays where it is.
-- Diagrams with hundreds of labelled wires are much faster to work with. Deselecting 200 of them took over a minute, and now takes a fraction of a second.
+- Diagrams with hundreds of labelled wires are much faster to work with. Deselecting 200 of them took over a minute, and now takes a fraction of a second. Deleting many items at once, and undoing that, is also much faster.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.

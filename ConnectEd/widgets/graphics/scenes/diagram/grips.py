@@ -22,13 +22,27 @@ class DiagramSceneGripsMixin:
         settings().changed.connect(self.updateGrips)
 
     def updateGrips(self : Self) -> None:
+        """Show the grips of the selected items afresh, and hide the rest."""
+        self.hideGrips()
+        self.updateGripsForSelection()
+
+    def updateGripsForSelection(self : Self) -> None:
+        """Show or hide only the grips of items that have joined or left the
+        selection. Qt reports a change for each item that is deleted, and going
+        through the whole selection each time took too long."""
         host = asDiagramScene(self)
         from ...items.mixin.handle import ItemHandlesMixin
-        host.hideGrips()
-        host._grip_items = [i for i in host.selectedItems() \
+        items = [i for i in host.selectedItems() \
                 if isinstance(i, ItemHandlesMixin)]
+        old = set(host._grip_items)
+        new = set(items)
         for item in host._grip_items:
-            item.setGripsVisible(True)
+            if item not in new:
+                item.setGripsVisible(False)
+        for item in items:
+            if item not in old:
+                item.setGripsVisible(True)
+        host._grip_items = items
 
     def hideGrips(self : Self) -> None:
         for item in self._grip_items:

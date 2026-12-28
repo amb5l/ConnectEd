@@ -131,7 +131,7 @@ class DiagramScene(
         return self._uuid == other._uuid
 
     def onSelectionChanged(self : Self) -> None:
-        self.updateGrips()
+        self.updateGripsForSelection()
 
     @override
     def description(self : Self) -> str:
