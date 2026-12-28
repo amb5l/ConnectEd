@@ -211,11 +211,19 @@ def test_drag_a_pin_by_its_grip(editor : _Editor) -> None:
     assert pin.loc() == EdgeLoc(Edge.TOP, 30.0)
 
 
-def test_selected_pins_move_together(editor : _Editor) -> None:
+@pytest.mark.parametrize("held", (0, 1))
+@pytest.mark.parametrize("how", ("body", "grip", "menu"))
+def test_selected_pins_move_together(editor : _Editor, how : str, held : int) -> None:
     pins = [editor.addPin(f"d{i}", Edge.LEFT, 10.0 * (i + 1)) for i in range(3)]
     for pin in pins[:2]:
         pin.setSelected(True)
-    editor.drag(_middle(pins[0]), QPointF(-20.0, 30.0))
+    to = QPointF(-20.0, 30.0 + 10.0 * held)  # 20 down, whichever is held
+    if how == "menu":
+        editor.view.editMovePins(pins[held])
+        editor.click(to.x(), to.y())
+    else:
+        pin = pins[held]
+        editor.drag(_middle(pin) if how == "body" else pin.scenePos(), to)
     assert [pin.loc().offset for pin in pins] == [30.0, 40.0, 30.0]
     assert editor.scene.undo_stack.count() == 1
     # d0 is now on d2, but pins in a symbol are not connected to each other

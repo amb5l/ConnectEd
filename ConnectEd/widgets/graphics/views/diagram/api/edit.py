@@ -172,7 +172,7 @@ class DiagramViewApiEditMixin:
             raise TypeError("Pin cannot be moved")
         scene = parent.scene()
         selected = scene.selectedItems() if scene is not None else []
-        pins = host._siblingEdgePins(selected)
+        pins = host._siblingEdgePins(selected, pin)
         if pin not in pins:
             pins = [pin]
         host.state.interact(

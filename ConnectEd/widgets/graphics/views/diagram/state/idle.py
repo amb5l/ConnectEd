@@ -121,7 +121,7 @@ class DiagramViewStateIdle(DiagramViewState):
                         and parent is not None
                     ):
                         pins = self.view._siblingEdgePins(
-                            self.scene.selectedItems()
+                            self.scene.selectedItems(), owner
                         )
                         if owner not in pins:
                             pins = [owner]
@@ -169,7 +169,8 @@ class DiagramViewStateIdle(DiagramViewState):
             return
         items = self.scene.selectedItems()
         if items: # slide/move
-            pins = self.view._siblingEdgePins(items)
+            held = raw_items_at[0] if raw_items_at else None
+            pins = self.view._siblingEdgePins(items, held)
             if pins:
                 # move pins
                 if (parent := edgePinParent(pins[0])) is None:

@@ -156,11 +156,16 @@ class DiagramViewPrivateMixin:
     @checked
     def _siblingEdgePins(
         self  : Self,
-        items : list[QGraphicsItem]
+        items : list[QGraphicsItem],
+        held  : QGraphicsItem | None = None
     ) -> list[EdgePinItem]:
         """The pins among the items, if they can be moved together: all on one
         block, or on the symbol being edited, with nothing else but their own
-        parts. Otherwise none."""
+        parts. Otherwise none.
+
+        The pin that is ``held``, by itself or by one of its parts, comes
+        first: that is the one that follows the pointer. Selected items are in
+        no order of their own."""
         pins : list[EdgePinItem] = []
         common_parent = None
         for item in items:
@@ -183,6 +188,9 @@ class DiagramViewPrivateMixin:
                 parent = parent.parentItem()
             if parent not in pins:
                 return []
+        while held is not None and held not in pins:
+            held = held.parentItem()
+        pins.sort(key=lambda pin: pin is not held)  # the rest keep their order
         return pins
 
     @checked

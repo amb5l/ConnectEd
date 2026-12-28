@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-28).** #31 to #36, #38 to #53, #55 to #78 are fixed, and #37 in part. #74 to #78 were found later (§3.6). Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-28).** #31 to #36, #38 to #53, #55 to #79 are fixed, and #37 in part. #74 to #79 were found later (§3.6). Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -125,6 +125,7 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | 76 | [api/edit.py:254](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L254) | `editDelete` given an item's label, then undone, leaves the label on the sheet without its item, and saving then raises `ValueError`. Pressing Delete leaves labels out, so only a caller that passes the label itself, such as the `delete_items` AI tool, could cause this. The tool does cause it, with the ref of a selected label. **Fixed:** the label is deleted as the Properties dialog does it, and undo puts it back on its item. |
 | 77 | `scenes/diagram/private.py` `_topItems` | Copy and Duplicate take the selected items in Qt's arbitrary order, so copies of overlapping items can be stacked differently from the originals. **Fixed:** they are taken in the order that the scene records (#71). The `duplicate_items` AI tool does the same. |
 | 78 | [api/edit.py](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py) `editDelete`, `editCut` | In the symbol editor, Select All and then Delete or Cut removes the symbol's outline and its pins, so there is nothing left to put pins on. **Fixed:** both leave the outline alone, with its pins unless they are selected themselves. |
+| 79 | `views/diagram/private.py` `_siblingEdgePins` | Dragging several selected pins puts the first of them under the pointer, and Qt lists selected items in no order, so the pins can jump and a different one than was grabbed follows the pointer. **Fixed:** the pin that was grabbed comes first. |
 
 ## 4. Project health
 
