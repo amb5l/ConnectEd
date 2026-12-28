@@ -8,10 +8,11 @@ from PyQt6.QtTest    import QTest
 
 from ConnectEd.scripting import Window
 
-from ConnectEd.core.types import RectHandleId
+from ConnectEd.core.types import LineHandleId, RectHandleId
 
 from ConnectEd.widgets.menu import Menu
 
+from ConnectEd.widgets.graphics.items.line      import LineItem
 from ConnectEd.widgets.graphics.items.port      import PortItem
 from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
 
@@ -79,6 +80,7 @@ def validateMouse(window : Window) -> None:
 
     _validateLabelDrag(view)
     _validateResize(view)
+    _validateLineEnd(window, view)
 
 
 def _validateLabelDrag(view : DiagramView) -> None:
@@ -149,3 +151,31 @@ def _validateResize(view : DiagramView) -> None:
         assert error.manhattanLength() < 0.01, f"{when} is out by {error}"
         error = rect.getHandle(RectHandleId.TOP_LEFT).scenePos() - fixed
         assert error.manhattanLength() < 0.01, f"{when} moved the far corner {error}"
+
+
+def _validateLineEnd(window : Window, view : DiagramView) -> None:
+    """Rotate CW turns a line, and then its end follows the pointer."""
+    scene    = view.scene()
+    viewport = view.viewport()
+    assert scene is not None and viewport is not None
+    left = Qt.MouseButton.LeftButton
+    line = LineItem(QPointF(1000, 200), QPointF(1100, 200))
+    scene.addItems([line], undoable=True)
+    scene.clearSelection()
+    line.setSelected(True)
+    window.menuBar()._actions.editRotateCW.trigger()
+    QApplication.processEvents()
+    end = line.getHandle(LineHandleId.P2)
+    assert end.scenePos() == QPointF(1000, 300), "the line did not turn"
+    start  = view.mapFromScene(end.scenePos())
+    finish = view.mapFromScene(end.scenePos() + QPointF(60, 100))
+    QTest.mousePress(viewport, left, pos=start)
+    for step in (1, 2, 3, 4):
+        QTest.mouseMove(viewport, start + (finish - start) * step / 4)
+        QApplication.processEvents()
+    QTest.mouseRelease(viewport, left, pos=finish)
+    QApplication.processEvents()
+    error = end.scenePos() - view._snap(view.mapToScene(finish))
+    assert error.manhattanLength() < 0.01, f"the end is out by {error}"
+    error = line.scenePos() - QPointF(1000, 200)
+    assert error.manhattanLength() < 0.01, f"the other end moved {error}"

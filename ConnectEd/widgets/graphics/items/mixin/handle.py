@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Self, cast
 
-from PyQt6.QtCore    import QPointF, QRectF, QSizeF
+from PyQt6.QtCore    import QPointF, QRectF
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QGraphicsEllipseItem
 
 from .....core.check    import checked
@@ -14,6 +14,35 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..handle import HandleItem
     from ..grip   import GripItem
+
+
+def resizedRect(rect : QRectF, id : RectHandleId, d : QPointF) -> QRectF:
+    """A rectangle after one of its edges or corners has moved by an offset.
+    The opposite one stays where it is, and may be passed."""
+    def resized(
+        low    : float,
+        high   : float,
+        delta  : float,
+        before : bool,
+        after  : bool
+    ) -> tuple[float, float]:
+        """Move one end of a span."""
+        if not before and not after:
+            return low, high
+        fixed, moved = (high, low + delta) if before else (low, high + delta)
+        size = max(abs(moved - fixed), PITCH)
+        if moved < fixed or (moved == fixed and before):
+            return fixed - size, fixed
+        return fixed, fixed + size
+
+    name = id.value
+    x1, x2 = resized(
+        rect.left(), rect.right(), d.x(), "Left" in name, "Right" in name
+    )
+    y1, y2 = resized(
+        rect.top(), rect.bottom(), d.y(), "Top" in name, "Bottom" in name
+    )
+    return QRectF(x1, y1, x2 - x1, y2 - y1)
 
 
 class ItemHandlesMixin:
@@ -134,32 +163,10 @@ class ItemRectHandlesMixin(ItemHandlesMixin):
         or not isinstance(self, BaseRectangleMixin):
             raise TypeError("Bad host")
 
-        def resized(
-            low    : float,
-            high   : float,
-            delta  : float,
-            before : bool,
-            after  : bool
-        ) -> tuple[float, float]:
-            """Move one end of a span, which may take it past the other."""
-            if not before and not after:
-                return low, high
-            fixed, moved = (high, low + delta) if before else (low, high + delta)
-            size = max(abs(moved - fixed), PITCH)
-            if moved == fixed:
-                return (fixed - size, fixed) if before else (fixed, fixed + size)
-            return (fixed - size, fixed) if moved < fixed else (fixed, fixed + size)
-
-        name = id.value
         rect = self.rect()
-        x1, x2 = resized(
-            rect.left(), rect.right(), d.x(), "Left" in name, "Right" in name
-        )
-        y1, y2 = resized(
-            rect.top(), rect.bottom(), d.y(), "Top" in name, "Bottom" in name
-        )
-        corner = self.mapToParent(QPointF(x1, y1))
-        rect.setSize(QSizeF(x2 - x1, y2 - y1))
+        new  = resizedRect(rect, id, d)
+        corner = self.mapToParent(new.topLeft())
+        rect.setSize(new.size())
         self.setRect(rect)
         # That moved the point the item turns about, and so the item
         self.setPos(self.pos() + corner - self.mapToParent(rect.topLeft()))

@@ -16,7 +16,7 @@ from .role   import DecorativeItem
 from .handle import HandleItem
 from .grip   import GripItem, ResizeGripItem
 
-from .mixin.transform import ItemTransformMixin
+from .mixin.transform import ItemTransformMixin, offsetFromScene
 from .mixin.primary   import PrimaryItemMixin
 
 from typing import TYPE_CHECKING
@@ -53,7 +53,11 @@ class LineItem(
             setter = lambda self, value: self.setY2(value)
         )
     }
-    _PROPERTIES = _PROPERTIES_XY | PrimaryItemMixin._PROPERTIES_LINE
+    # X2 and Y2 are where P2 would be if the line were not rotated about P1
+    _PROPERTIES = \
+        _PROPERTIES_XY | \
+        ItemTransformMixin._PROPERTIES_ROTATE | \
+        PrimaryItemMixin._PROPERTIES_LINE
 
     @classmethod
     def handleIdType(cls) -> type[LineHandleId]:
@@ -112,11 +116,15 @@ class LineItem(
         id   : LineHandleId,
         d    : QPointF
     ) -> None:
+        """Move one end by a scene offset. The other stays where it is."""
+        span  = self.line().p2()  # in the line's own directions
+        delta = offsetFromScene(self, d)
         match id:
             case LineHandleId.P1:
-                self.setP1(self.p1() + d)
+                self.moveBy(d.x(), d.y())
+                self.setPoints(self.pos(), self.pos() + span - delta)
             case LineHandleId.P2:
-                self.setP2(self.p2() + d)
+                self.setPoints(self.pos(), self.pos() + span + delta)
 
     @override
     @checked

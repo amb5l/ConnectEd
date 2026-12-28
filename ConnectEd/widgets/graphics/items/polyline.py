@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing            import Self, overload
+from typing            import Self
 from typing_extensions import override
 from dataclasses       import dataclass
 
@@ -12,7 +12,6 @@ from PyQt6.QtGui     import QAction
 from ....app          import logger
 
 from ....core.check import checked
-from ....core.defs  import PITCH
 from ....core.types import DataKind, RectHandleId
 from ....core.utils import val2str
 
@@ -25,8 +24,8 @@ from ..painter_path import PainterPath
 from .grip import GripShape, GripShapeMixin, GripItem, ResizeGripItem
 from .role import DecorativeItem
 
-from .mixin.transform import ItemTransformMixin
-from .mixin.handle    import ItemRectHandlesMixin
+from .mixin.transform import ItemTransformMixin, offsetFromScene
+from .mixin.handle    import ItemRectHandlesMixin, resizedRect
 from .mixin.xml       import ItemXmlMixin
 from .mixin.clone     import ItemCloneMixin
 from .mixin.primary   import PrimaryItemMixin
@@ -64,14 +63,15 @@ class PolyVtxItem(GripShapeMixin, GripItem):
         dx   : float | QPointF,
         dy   : float | None = None
     ) -> None:
+        """Move the vertex by a scene offset."""
         delta = dx if isinstance(dx, QPointF) \
             else QPointF(dx, dy if dy is not None else 0.0)
         if not isinstance(parent := self.parentItem(), PolylineItem):
             raise TypeError("Bad parent")
         if self.index() == 0 and parent.selectMode() == 0:
-            parent.setPos(parent.pos() + delta)
+            parent.moveBy(delta.x(), delta.y())
         else:
-            self.setPos(self.pos() + delta)
+            self.setPos(self.pos() + offsetFromScene(parent, delta))
             parent.updatePath()
 
     @checked
@@ -358,97 +358,36 @@ class PolylineItem(
     def rect(self : Self) -> QRectF:
         return self.path().controlPointRect()
 
-    @overload
-    def setPoints(
-        self : Self,
-        p1   : QPointF,
-        p2   : QPointF
-    ) -> None:
-        ...
-
-    @overload
-    def setPoints(
-        self : Self,
-        p1   : float | int,
-        p2   : float | int,
-        x2   : float | int,
-        y2   : float | int
-    ) -> None:
-        ...
-
-    @checked
-    def setPoints(
-        self : Self,
-        p1   : QPointF | float | int,
-        p2   : QPointF | float | int,
-        x2   : float   | int   | None = None,
-        y2   : float   | int   | None = None
-    ) -> None:
-        # normalise arguments
-        if isinstance(p1, QPointF) and isinstance(p2, QPointF):
-            x1 = p1.x()
-            y1 = p1.y()
-            x2 = p2.x()
-            y2 = p2.y()
-        elif isinstance(p1, float | int) and isinstance(p2, float | int) \
-         and x2 is not None and y2 is not None:
-            x1 = p1
-            y1 = p2
-        else:
-            raise TypeError("Bad arguments")
-        # x1,y1 = top left; x2,y2 = bottom right
-        x1, x2 = min(x1, x2), max(x1, x2)
-        y1, y2 = min(y1, y2), max(y1, y2)
-        # new width and height (minimum = PITCH)
-        new_w = max(x2 - x1, PITCH)
-        new_h = max(y2 - y1, PITCH)
-        # current rect in item coordinates
-        r = self.rect()
-        rx, ry = r.x(), r.y()
-        old_w = max(r.width(), PITCH)
-        old_h = max(r.height(), PITCH)
-        scale_x = new_w / old_w
-        scale_y = new_h / old_h
-        # offset vertices relative to rect top-left, then scale
-        for vertex in self._vertices:
-            vertex.setPos(QPointF(
-                (vertex.pos().x() - rx) * scale_x,
-                (vertex.pos().y() - ry) * scale_y
-            ))
-        # re-base so vertex 0 is back at (0,0); adjust pos to compensate
-        v0 = QPointF(self._vertices[0].pos())
-        self.setPos(QPointF(x1 + v0.x(), y1 + v0.y()))
-        for vertex in self._vertices:
-            vertex.setPos(vertex.pos() - v0)
-        self.updatePath()
-
     @override
     @checked
-    def moveHandleBy(self : Self, id : RectHandleId, d : QPointF) -> None:
-        """Resize bbox from handles; mixin assumes rect top-left at item (0,0)."""
-        p1 = self.mapToParent(self.rect().topLeft())
-        p2 = self.mapToParent(self.rect().bottomRight())
-        match id:
-            case RectHandleId.TOP_LEFT:
-                self.setPoints(p1 + d, p2)
-            case RectHandleId.TOP_CENTER:
-                self.setPoints(p1.x(), p1.y() + d.y(), p2.x(), p2.y())
-            case RectHandleId.TOP_RIGHT:
-                self.setPoints(p1.x(), p1.y() + d.y(), p2.x() + d.x(), p2.y())
-            case RectHandleId.MIDDLE_LEFT:
-                self.setPoints(p1.x() + d.x(), p1.y(), p2.x(), p2.y())
-            case RectHandleId.MIDDLE_CENTER:
-                self.moveBy(d.x(), d.y())
-            case RectHandleId.MIDDLE_RIGHT:
-                self.setPoints(p1.x(), p1.y(), p2.x() + d.x(), p2.y())
-            case RectHandleId.BOTTOM_LEFT:
-                self.setPoints(p1.x() + d.x(), p1.y(), p2.x(), p2.y() + d.y())
-            case RectHandleId.BOTTOM_CENTER:
-                self.setPoints(p1.x(), p1.y(), p2.x(), p2.y() + d.y())
-            case RectHandleId.BOTTOM_RIGHT:
-                self.setPoints(p1, p2 + d)
-            case _:
-                raise ValueError(f"Invalid handle: {id}")
+    def resizeHandleBy(self : Self, id : RectHandleId, d : QPointF) -> None:
+        """Scale the vertices. The rectangle need not start at the item's
+        origin, which is the first vertex."""
+        old = self.rect()
+        new = resizedRect(old, id, d)
+        # a polyline with no width or height has none to scale
+        scale_x = new.width()  / old.width()  if old.width()  else 1.0
+        scale_y = new.height() / old.height() if old.height() else 1.0
+        # the side that stays: where it is, and which side it is afterwards
+        fixed   = QPointF(
+            old.right()  if "Left" in id.value else old.left(),
+            old.bottom() if "Top"  in id.value else old.top()
+        )
+        at_right  = fixed.x() > new.center().x()
+        at_bottom = fixed.y() > new.center().y()
+        place     = self.mapToParent(fixed)
+        origin    = self._vertices[0].pos()
+        for vertex in self._vertices:
+            offset = vertex.pos() - origin
+            vertex.setPos(QPointF(offset.x() * scale_x, offset.y() * scale_y))
+        self.updatePath()
+        # The path's own rectangle, as arcs do not scale with the vertices
+        rect  = self.rect()
+        fixed = QPointF(
+            rect.right()  if at_right  else rect.left(),
+            rect.bottom() if at_bottom else rect.top()
+        )
+        self.setPos(self.pos() + place - self.mapToParent(fixed))
 
     @override
     def setGripsVisible(self : Self, visible : bool) -> None:
