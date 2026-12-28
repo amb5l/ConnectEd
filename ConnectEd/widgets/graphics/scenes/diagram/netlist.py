@@ -112,6 +112,7 @@ class Netlist:
     _nets        : dict[str | int, Net]
     _subnet2net  : dict[int, str | int]
     _labels      : dict[NetLabelItem, None]  # those in the scene, oldest first
+    _moved       : set[SegmentItem]          # see onSegmentMoved
     _reported    : set[Conflict]  # name conflicts already logged
     _report      : QTimer
 
@@ -125,6 +126,7 @@ class Netlist:
         self._nets        = {}
         self._subnet2net  = {}
         self._labels      = {}
+        self._moved       = set()
         self._reported    = set()
         # Names pass through states nobody sees while a file loads or a command
         # runs, so conflicts are reported when control returns to the event loop.
@@ -452,6 +454,33 @@ class Netlist:
         if affected:
             self._resolveSubnets(affected)
             self._scene.netlistChanged.emit()
+
+    @checked
+    def onSegmentMoved(self : Self, seg : SegmentItem) -> None:
+        """Note that a wire has changed shape, so that net labels may have
+        come onto it or left it. Its net is named again by nameMovedSegments,
+        when the edit is complete: the items in it move one at a time, and a
+        wire passes over labels that it does not end up on."""
+        node1, node2 = seg.node1(), seg.node2()
+        if node1 is not None and node2 is not None \
+        and self.hasSegment(node1, node2):
+            self._moved.add(seg)
+
+    def nameMovedSegments(self : Self) -> None:
+        """Name again the nets of wires that have changed shape."""
+        if not self._moved:
+            return
+        nodes = [seg.node1() for seg in self._moved]
+        self._moved.clear()
+        affected = {
+            subnet for node in nodes
+            if node is not None and (subnet := self.nodeSubnet(node)) is not None
+        }
+        before = {subnet: (subnet.name, subnet.suffix) for subnet in affected}
+        self._resolveSubnets(affected)
+        if any(before[s] != (s.name, s.suffix) for s in affected):
+            # see onNodesRenamed
+            self._refreshSegments(list(self._subnets.values()))
 
     @checked
     def onNodesRenamed(self : Self, nodes : list[FixedNodeItem]) -> None:

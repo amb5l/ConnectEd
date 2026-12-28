@@ -141,7 +141,7 @@ def test_saving_the_example_again_changes_nothing(
     assert second == first
 
 
-@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("seed", [*range(5), 117])  # 117: review December #75
 def test_saving_an_edited_diagram_again_changes_nothing(
     doc : HdlSchematicDiagramDoc, tmp_path : Path, seed : int
 ) -> None:

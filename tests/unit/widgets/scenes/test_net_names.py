@@ -338,3 +338,57 @@ def test_renaming_a_bus_renames_what_is_tapped_from_it(scene : DiagramScene) -> 
     assert _nets(scene) == [("data", "7:0", 2)]
     port.setName("addr[7:0]")
     assert _nets(scene) == [("addr", "7:0", 2)]
+
+
+# -- labels that a wire passes over (review December #75) ------------------
+
+@pytest.mark.parametrize("undoable", (True, False))
+@pytest.mark.parametrize("label_x", (150, 250, 350))
+@pytest.mark.parametrize("order", list(itertools.permutations(range(3))))
+def test_a_label_passed_over_by_a_move_does_not_name_the_net(
+    doc      : HdlSchematicDiagramDoc,
+    tmp_path : Path,
+    order    : tuple[int, ...],
+    label_x  : float,
+    undoable : bool,
+) -> None:
+    """The link between a port and a tap that are on each other is stretched
+    while only one of them has moved."""
+    scene = doc._object
+    port  = _port(scene, "z", 200, 0)
+    tap   = TapItem()
+    tap.setPos(200, 0)
+    scene.addItems([tap], undoable=True)
+    label = _label(scene, "c", label_x, 0)
+    items = [port, tap, label]
+    assert _names(scene) == ["z"]
+    scene.editMove([items[i] for i in order], QPointF(100, 0), undoable=undoable)
+    assert _names(scene) == ["z"]
+    if undoable:
+        scene.undo()
+        assert _names(scene) == ["z"]
+        scene.redo()
+        assert _names(scene) == ["z"]
+    _assertMatchesReload(doc, tmp_path)
+
+
+def test_a_wire_that_stretches_onto_a_label_takes_its_name(
+    doc : HdlSchematicDiagramDoc, tmp_path : Path
+) -> None:
+    """And loses it when it leaves, though the label has not moved."""
+    scene = doc._object
+    first = _port(scene, "p1", 0, 0)
+    last  = _port(scene, "p2", 0, 300)
+    scene.addSegment(first.node(), last.node(), undoable=True)
+    label = _label(scene, "c", 200, 200)
+    assert _names(scene) == ["p1"]
+    changes = []
+    scene.netlistChanged.connect(lambda: changes.append(_names(scene)))
+    scene.editMove([first, last], QPointF(200, 0), slide=True, undoable=True)
+    assert _names(scene) == ["c"] and changes, "and the Netlist window is told"
+    _assertMatchesReload(doc, tmp_path)
+    changes.clear()
+    scene.undo()
+    assert _names(scene) == ["p1"] and changes
+    assert label.pos() == QPointF(200, 200)
+    _assertMatchesReload(doc, tmp_path)

@@ -88,6 +88,9 @@ class SegmentItem(
         self.setLine(self._line)
         self._ortho = self._line.dx() == 0 or self._line.dy() == 0
         self.setVisible(not self.isLink())
+        from ..scenes.diagram import DiagramScene
+        if isinstance(scene := self.scene(), DiagramScene):
+            scene.netlist.onSegmentMoved(self)
 
     def isLink(self : Self) -> bool:
         """Whether this connects two pins that are on each other."""

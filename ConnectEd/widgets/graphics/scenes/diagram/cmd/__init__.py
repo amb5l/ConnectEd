@@ -51,6 +51,7 @@ def cmdExec(
         undo_stack.push(cmd)
     else:
         cmd.redo()
+        scene.netlist.nameMovedSegments()
 
 
 class CmdSceneBase(CmdBase):

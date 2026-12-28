@@ -124,6 +124,8 @@ class DiagramScene(
         self.setPropertiesLive(fresh)
         self.initSymbols()
         self.netlist = Netlist(self)
+        # emitted once for each edit, undo or redo, when all of it is done
+        self.undo_stack.indexChanged.connect(self.netlist.nameMovedSegments)
 
     def __hash__(self : Self):
         return hash(self._uuid)
