@@ -1,5 +1,15 @@
 {
     "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+    // VS Code (Pylance). Keep in step with the Cursor settings below.
+    "python.analysis.typeCheckingMode": "standard",
+    "python.analysis.diagnosticMode": "workspace",
+    "python.analysis.exclude": [
+        ".*/**",
+        "ConnectEd/hdl/**",
+        "examples/**",
+        "tests/**",
+    ],
+    // Cursor (Cursor Pyright)
     "cursorpyright.analysis.typeCheckingMode": "standard",
     "cursorpyright.analysis.diagnosticMode": "workspace",
     "cursorpyright.analysis.exclude": [

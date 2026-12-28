@@ -31,26 +31,34 @@ Run the app:
 
 The editable install puts `connected` there. `python -m ConnectEd.main` does the same.
 
-## Cursor / VS Code
+## VS Code / Cursor
 
 This repo’s workspace settings (`.vscode/settings.json`) point the Python
-interpreter at `.venv` and configure Cursor Pyright.
+interpreter at `.venv` and configure type checking for both editors.
 
-On first open, install the **workspace recommended extensions** when prompted,
-or install from [`.vscode/extensions.json`](.vscode/extensions.json):
+### VS Code
+
+On first open, install the **workspace recommended extensions** when prompted.
+To see them later, type `@recommended` in the Extensions panel. The list is in
+[`.vscode/extensions.json`](.vscode/extensions.json):
 
 | Extension | ID |
 |---|---|
-| Cursor Pyright | `anysphere.cursorpyright` |
 | Python | `ms-python.python` |
+| Pylance | `ms-python.vscode-pylance` |
 | Python Debugger | `ms-python.debugpy` |
 | Ruff | `charliermarsh.ruff` |
 | Even Better TOML | `tamasfe.even-better-toml` |
 | YAML | `redhat.vscode-yaml` |
 | ANTLR4 | `mike-lischke.vscode-antlr4` |
 
-Do **not** install Microsoft Pylance (`ms-python.vscode-pylance`). Cursor uses
-Pyright instead; the two conflict.
+### Cursor
+
+Install the same extensions, except Pylance. Use Cursor Pyright
+(`anysphere.cursorpyright`) in its place: the two conflict, so do **not**
+install Pylance in Cursor, even if it is recommended.
+
+### Both editors
 
 After installing extensions:
 
@@ -62,5 +70,8 @@ After installing extensions:
 Python support is syntax highlighting only; without that extension the command
 does not appear.
 
-Ruff is the in-editor linter/formatter (`[tool.ruff]` in `pyproject.toml`).
+Ruff is the in-editor linter (`[tool.ruff]` in `pyproject.toml`). Do **not**
+format Python files with it, on save or by hand: that undoes the vertical
+alignment checked by `tools/coding_style.py`.
+
 Flake8 and mypy stay available on the command line via the `dev` extra.
