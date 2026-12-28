@@ -17,6 +17,7 @@ from ConnectEd.core.types   import Direction, Edge, EdgeLoc
 
 from ConnectEd.domains.hdl.schematic.library_doc import HdlSchematicLibraryDoc
 
+from ConnectEd.widgets.graphics.items.rectangle  import RectangleItem
 from ConnectEd.widgets.graphics.items.symbol     import SymbolDefinitionItem, \
                                                          SymbolInstanceItem
 from ConnectEd.widgets.graphics.items.symbol_pin import SymbolPinItem
@@ -262,6 +263,32 @@ def test_delete_the_selected_pins(editor : _Editor, tmp_path : Path) -> None:
     assert saved == ["a", "d"]
     editor.view.editUndo()
     assert editor.names() == ["a", "b", "c", "d"], "back in their old order"
+
+
+@pytest.mark.parametrize("how", ("delete", "cut"))
+@pytest.mark.parametrize("graphic", (True, False))
+def test_the_outline_stays(
+    editor : _Editor, monkeypatch : pytest.MonkeyPatch, how : str, graphic : bool
+) -> None:
+    """Review December #78."""
+    copied : list[object] = []  # and not the clipboard, which is the user's
+    monkeypatch.setattr(editor.scene, "copy", lambda items, _pos: copied.extend(items))
+    pin       = editor.addPin("clk", Edge.LEFT, 20.0)
+    symbol    = editor.scene.symbol()
+    rectangle = RectangleItem(QPointF(10.0, 10.0), QPointF(30.0, 30.0))
+    if graphic:
+        editor.scene.addItem(rectangle)
+    editor.view.editSelectAll()
+    assert symbol is not None and symbol.isSelected()
+    if how == "delete":
+        editor.view.editDelete()
+    else:
+        editor.view.editCut()
+    assert symbol.scene() is editor.scene
+    assert editor.pins() == [pin] and pin.parentItem() is symbol
+    assert rectangle.scene() is None
+    assert copied == ([rectangle] if graphic and how == "cut" else [])
+    assert editor.scene.undo_stack.count() == (1 if graphic else 0)
 
 
 def test_the_pins_of_a_placed_symbol_stay(editor : _Editor) -> None:

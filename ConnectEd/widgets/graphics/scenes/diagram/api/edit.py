@@ -18,6 +18,7 @@ from ....items.grip       import GripItem, HandleGripItem
 from ....items.polyline   import PolylineItem, PolySegItem
 from ....items.text       import TextItem
 from ....items.port_pin   import PortPinMixin, PortPinPathItem
+from ....items.symbol     import SymbolDefinitionItem
 from ....items.symbol_pin import SymbolPinItem
 from ....items.edge_pin   import EdgePinItem, edgePinParent
 from ....items.label      import LabelItem
@@ -238,7 +239,11 @@ class DiagramSceneApiEditMixin:
     ) -> None:
         host = asDiagramScene(self)
         pos = pos or QPointF(0, 0)
-        items = host._selectedTopItems()
+        # not the outline in the symbol editor, which Delete leaves alone
+        items = [
+            item for item in host._selectedTopItems()
+            if not isinstance(item, SymbolDefinitionItem)
+        ]
         if items:
             host.copy(items, pos)
             # delete as Delete does, so the netlist follows the diagram
@@ -265,7 +270,8 @@ class DiagramSceneApiEditMixin:
         items    : QGraphicsItem | Sequence[QGraphicsItem] | None = None,
         undoable : bool = False
     ) -> None:
-        """Delete selected items from the scene; netlist aware."""
+        """Delete selected items from the scene; netlist aware. The outline in
+        the symbol editor is left alone, as a symbol must have one."""
         host = asDiagramScene(self)
         if items is None:
             items = host._selectedTopItems()
@@ -276,6 +282,7 @@ class DiagramSceneApiEditMixin:
         else:
             items = list(items)
             pool  = items
+        items = [item for item in items if not isinstance(item, SymbolDefinitionItem)]
         # Pins of a block, or of the symbol being edited. One whose parent goes
         # too is deleted with it.
         pins = [
