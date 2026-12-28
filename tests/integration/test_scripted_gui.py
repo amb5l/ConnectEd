@@ -22,6 +22,7 @@ from integration.gui.validators import (
     validateProperties,
     validateQuery,
     validateRename,
+    validateSymbolPin,
     validateUnreadContents,
     validateUnsavedClose,
     validateUnsupportedDocs,
@@ -50,6 +51,7 @@ def test(app : cs.App) -> None:
     validateLibraryMenus(window)
     validateErrorRecovery(window)
     validateUnsupportedDocs(window)
+    validateSymbolPin(window)
     validateUnreadContents(window)
     validateUnsavedClose(window)
     validateWindows(window)

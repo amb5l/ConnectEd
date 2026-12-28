@@ -7,9 +7,10 @@ from PyQt6.QtCore    import Qt, QPointF
 from PyQt6.QtWidgets import QGraphicsItem, QMenu
 from PyQt6.QtGui     import QAction
 
-from ......core.check import checked
-from ......core.types import EdgeLoc
-from ......core.utils import sign
+from ......core.check    import checked
+from ......core.types    import EdgeLoc
+from ......core.utils    import sign
+from ......core.required import required
 
 from .....dialogs.arc     import ArcDialog
 
@@ -22,6 +23,7 @@ from ....items.port       import PortItem
 from ....items.gate       import LogicGateItem
 from ....items.block      import BlockItem
 from ....items.block_pin  import BlockPinItem
+from ....items.symbol     import SymbolDefinitionItem
 from ....items.symbol_pin import SymbolPinItem
 from ....items.node       import NodeItem
 from ....items.segment    import SegmentItem, SegmentPreview1Item, SegmentPreview2Item
@@ -32,7 +34,7 @@ from ....items.protocols  import SetPointsProtocol
 from .                    import (
     DiagramInteraction,
     DiagramItemInteraction,
-    DiagramBlockPinInteraction,
+    DiagramEdgePinInteraction,
     RotateItemMixin
 )
 
@@ -270,7 +272,9 @@ class DiagramPlaceBlockInteraction(DiagramPlaceBase2PosInteraction):
     _ITEM_TYPE = BlockItem
 
 
-class DiagramPlaceBlockPinInteraction(DiagramBlockPinInteraction):
+class DiagramPlaceEdgePinInteraction(DiagramEdgePinInteraction):
+    """Base for placing a pin on an edge of a block or a symbol."""
+
     # instance attributes
     _loc : EdgeLoc | None
 
@@ -278,10 +282,10 @@ class DiagramPlaceBlockPinInteraction(DiagramBlockPinInteraction):
     def __init__(
         self   : Self,
         view   : DiagramView,
-        parent : BlockItem,
-        pin    : BlockPinItem,
+        parent : BlockItem    | SymbolDefinitionItem,
+        pin    : BlockPinItem | SymbolPinItem,
         pos    : QPointF,
-        snap   : QPointF | None = None
+        snap   : QPointF      | None = None
     ) -> None:
         self._loc = None
         pin.setParentItem(parent)
@@ -297,8 +301,13 @@ class DiagramPlaceBlockPinInteraction(DiagramBlockPinInteraction):
     @checked
     def _commit(self : Self, pos : QPointF, snap : QPointF | None = None) -> bool:
         self.update(pos, snap)
-        self._scene.addBlockPin(self._parent, self._pin, undoable=True)
+        self._add()
         return True
+
+    @required
+    def _add(self : Self) -> None:
+        """Add the pin to its parent, as one undo step."""
+        ...
 
     def _cancel(self : Self) -> None:
         scene = self._pin.scene()
@@ -307,8 +316,24 @@ class DiagramPlaceBlockPinInteraction(DiagramBlockPinInteraction):
             scene.removeItem(self._pin)
 
 
-class DiagramPlaceSymbolPinInteraction(DiagramPlaceBase1PosInteraction):
-    _ITEM_TYPE = SymbolPinItem
+class DiagramPlaceBlockPinInteraction(DiagramPlaceEdgePinInteraction):
+    # instance attributes
+    _parent : BlockItem
+    _pin    : BlockPinItem
+
+    @override
+    def _add(self : Self) -> None:
+        self._scene.addBlockPin(self._parent, self._pin, undoable=True)
+
+
+class DiagramPlaceSymbolPinInteraction(DiagramPlaceEdgePinInteraction):
+    # instance attributes
+    _parent : SymbolDefinitionItem
+    _pin    : SymbolPinItem
+
+    @override
+    def _add(self : Self) -> None:
+        self._scene.addSymbolPin(self._parent, self._pin, undoable=True)
 
 
 class DiagramPlaceConnInteraction(DiagramInteraction):

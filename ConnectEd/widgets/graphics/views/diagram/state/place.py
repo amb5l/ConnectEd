@@ -280,7 +280,44 @@ class DiagramViewStatePlaceBlock2(ClickMixin, DragMixin, DiagramViewState):
     STATUS = "Place Block: pick the second point"
 
 
-class DiagramViewStatePlaceBlockPin(DiagramViewState):
+class DiagramViewStatePlaceEdgePin(DiagramViewState):
+    """Base for placing a pin on an edge, which follows the cursor round the
+    outline of the block or symbol. Offsets along the edge snap to the grid."""
+
+    def _pitch(self : Self) -> QPointF | None:
+        return self.view.grid.pitch if self.view.grid.snap else None
+
+    @override
+    def mouseLeftClick(
+        self      : Self,
+        vpos      : QPoint,
+        spos      : QPointF,
+        modifiers : MouseModifier
+    ) -> None:
+        if self.view.interaction is None:
+            return
+        self._interaction().commit(
+            self.view._snap(spos),
+            self._pitch()
+        )
+        self.view.state.go(self.view.stateIdle)
+
+    @override
+    def mouseMove(
+        self      : Self,
+        vpos      : QPoint,
+        spos      : QPointF,
+        modifiers : MouseModifier
+    ) -> None:
+        if self.view.interaction is None:
+            return
+        self._interaction().update(
+            self.view._snap(spos),
+            self._pitch()
+        )
+
+
+class DiagramViewStatePlaceBlockPin(DiagramViewStatePlaceEdgePin):
     STATUS = "Place Block Pin: pick a location"
 
     @override
@@ -302,41 +339,13 @@ class DiagramViewStatePlaceBlockPin(DiagramViewState):
             pin.setDirection(dialog.getDirection())
             self.interact(DiagramPlaceBlockPinInteraction(
                 self.view, block, pin, self.view._snap(spos),
-                self.view.grid.pitch if self.view.grid.snap else None
+                self._pitch()
             ))
         else:
             self.view.state.go(self.view.stateIdle)
 
-    @override
-    def mouseLeftClick(
-        self      : Self,
-        vpos      : QPoint,
-        spos      : QPointF,
-        modifiers : MouseModifier
-    ) -> None:
-        if self.view.interaction is None:
-            return
-        self._interaction().commit(
-            self.view._snap(spos),
-            self.view.grid.pitch if self.view.grid.snap else None
-        )
-        self.view.state.go(self.view.stateIdle)
 
-    @override
-    def mouseMove(
-        self      : Self,
-        vpos      : QPoint,
-        spos      : QPointF,
-        modifiers : MouseModifier
-    ) -> None:
-        if self.view.interaction is None:
-            return
-        self._interaction().update(
-            self.view._snap(spos),
-            self.view.grid.pitch if self.view.grid.snap else None
-        )
-
-class DiagramViewStatePlaceSymbolPin(ClickMixin, DiagramViewState):
+class DiagramViewStatePlaceSymbolPin(DiagramViewStatePlaceEdgePin):
     STATUS = "Place Symbol Pin: pick a location"
 
     @override
@@ -348,14 +357,19 @@ class DiagramViewStatePlaceSymbolPin(ClickMixin, DiagramViewState):
     ) -> None:
         if len(items) > 0:
             raise ValueError("Expected no items")
-        pin = SymbolPinItem()
-        pin.setPos(self.view._snap(spos))
+        from ....scenes.symbol import SymbolScene
+        symbol = self.scene.symbol() if isinstance(self.scene, SymbolScene) else None
+        if symbol is None:
+            logger().warning("No symbol to add a pin to")
+            self.view.state.go(self.view.stateIdle)
+            return
+        pin = SymbolPinItem() # don't parent to symbol yet
         dialog = PortPinItemDialog("Pin", pin, self.view)
         if dialog.exec():
             pin.setName(dialog.getName())
             pin.setDirection(dialog.getDirection())
             self.interact(DiagramPlaceSymbolPinInteraction(
-                self.view, self.view._snap(spos), pin
+                self.view, symbol, pin, self.view._snap(spos), self._pitch()
             ))
         else:
             self.view.state.go(self.view.stateIdle)

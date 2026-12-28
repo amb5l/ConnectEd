@@ -11,11 +11,13 @@ from PyQt6.QtGui     import QAction, QUndoStack
 from ......core.check    import checked
 from ......core.required import required
 
-from ....items.block     import BlockItem
-from ....items.block_pin import BlockPinItem
-from ....items.mixin     import ItemMoveMixin
+from ....items.block      import BlockItem
+from ....items.block_pin  import BlockPinItem
+from ....items.symbol     import SymbolDefinitionItem
+from ....items.symbol_pin import SymbolPinItem
+from ....items.mixin      import ItemMoveMixin
 
-from .host               import asDiagramInteraction, asDiagramItemInteraction
+from .host                import asDiagramInteraction, asDiagramItemInteraction
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -312,21 +314,22 @@ class PreviewJournalMixin:
     _preview_journal : QUndoStack
 
 
-class DiagramBlockPinInteraction(DiagramInteraction):
-    """Base for all interactions that operate on a block pin."""
+class DiagramEdgePinInteraction(DiagramInteraction):
+    """Base for all interactions that operate on a pin that sits on an edge: a
+    block's or a symbol's."""
 
     # instance attributes
-    _parent : BlockItem
-    _pin    : BlockPinItem
+    _parent : BlockItem    | SymbolDefinitionItem
+    _pin    : BlockPinItem | SymbolPinItem
 
     @checked
     def __init__(
         self   : Self,
         view   : DiagramView,
-        parent : BlockItem,
-        pin    : BlockPinItem,
+        parent : BlockItem    | SymbolDefinitionItem,
+        pin    : BlockPinItem | SymbolPinItem,
         pos    : QPointF,
-        snap   : QPointF | None = None
+        snap   : QPointF      | None = None
     ) -> None:
         super().__init__(view)
         self._parent = parent

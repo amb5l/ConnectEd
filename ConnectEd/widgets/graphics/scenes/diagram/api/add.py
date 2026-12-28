@@ -8,17 +8,20 @@ from PyQt6.QtWidgets import QGraphicsItem
 from ......core.check import checked
 from ......core.undo  import maybeUndoMacro
 
-from ....items.polyline  import PolylineItem, PolyVtxItem
-from ....items.block     import BlockItem
-from ....items.block_pin import BlockPinItem
-from ....items.node      import fixedNodes
-from ....items.segment   import SegmentPastePreviewItem
+from ....items.polyline   import PolylineItem, PolyVtxItem
+from ....items.block      import BlockItem
+from ....items.block_pin  import BlockPinItem
+from ....items.symbol     import SymbolDefinitionItem
+from ....items.symbol_pin import SymbolPinItem
+from ....items.node       import fixedNodes
+from ....items.segment    import SegmentPastePreviewItem
 
 from ..cmd  import cmdExec, CmdAdd
 from ..host import asDiagramScene
 
-from ..cmd.polyline  import CmdAddPolyVtx
-from ..cmd.block_pin import CmdAddBlockPin
+from ..cmd.polyline   import CmdAddPolyVtx
+from ..cmd.block_pin  import CmdAddBlockPin
+from ..cmd.symbol_pin import CmdAddSymbolPin
 
 
 class DiagramSceneApiAddMixin:
@@ -93,3 +96,16 @@ class DiagramSceneApiAddMixin:
             cmdExec(host, cmd, undoable)
             host.connectFixedNode(cmd.pin().node(), undoable)
         return cmd.pin()
+
+    @checked
+    def addSymbolPin(
+        self     : Self,
+        parent   : SymbolDefinitionItem,
+        pin      : SymbolPinItem,
+        undoable : bool = False
+    ) -> SymbolPinItem:
+        """Add a pin to the symbol being edited. There is nothing to connect
+        it to: a symbol has no wires."""
+        host = asDiagramScene(self)
+        cmdExec(host, CmdAddSymbolPin(parent, pin), undoable)
+        return pin

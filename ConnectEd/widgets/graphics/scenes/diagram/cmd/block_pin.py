@@ -5,10 +5,11 @@ from PyQt6.QtWidgets import QGraphicsItem
 from ......core.check import checked
 from ......core.types import EdgeLoc
 
-from ....items.block     import BlockItem
-from ....items.block_pin import BlockPinItem
+from ....items.block      import BlockItem
+from ....items.block_pin  import BlockPinItem
+from ....items.symbol_pin import SymbolPinItem
 
-from ..cmd               import CmdBase
+from ..cmd                import CmdBase
 
 
 class CmdBlockPinBase(CmdBase):
@@ -60,7 +61,7 @@ class CmdAddBlockPin(CmdBlockPinBase):
 
     @checked
     def undo(self : Self) -> None:
-        _dropBlockPin(self._pin)
+        dropPin(self._pin)
 
 
 class CmdDeleteBlockPin(CmdBlockPinBase):
@@ -76,7 +77,7 @@ class CmdDeleteBlockPin(CmdBlockPinBase):
             part for part in parts[parts.index(self._pin) + 1:]
             if part.zValue() == self._pin.zValue()
         ), None)
-        _dropBlockPin(self._pin)
+        dropPin(self._pin)
 
     @checked
     def undo(self : Self) -> None:
@@ -115,11 +116,11 @@ class CmdMoveBlockPins(CmdBlockPinsBase):
             pin.setLoc(self._before[pin])
 
 
-def _dropBlockPin(pin : BlockPinItem) -> None:
+def dropPin(pin : BlockPinItem | SymbolPinItem) -> None:
     """Unparent a pin and take it out of the scene.
 
     ``setParentItem(None)`` alone leaves the pin as a top-level scene
-    item, and the next save writes it as a diagram-level ``BlockPin``.
+    item, and the next save writes it as a diagram-level pin.
     """
     scene = pin.scene()
     pin.setParentItem(None)

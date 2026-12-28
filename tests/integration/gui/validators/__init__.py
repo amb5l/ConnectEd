@@ -14,6 +14,7 @@ from .properties   import validateProperties
 from .query        import validateQuery
 from .rename       import validateRename
 from .rotate       import validateGroupRotate
+from .symbol_pin   import validateSymbolPin
 from .unread       import validateUnreadContents
 from .unsupported  import validateUnsupportedDocs
 from .windows      import validateWindows
@@ -34,6 +35,7 @@ __all__ = [
     "validateProperties",
     "validateQuery",
     "validateRename",
+    "validateSymbolPin",
     "validateUnreadContents",
     "validateUnsavedClose",
     "validateUnsupportedDocs",

@@ -1,0 +1,161 @@
+"""Placing a pin on a symbol in the symbol editor (review December #53)."""
+
+from __future__ import annotations
+
+import pytest
+
+from types           import SimpleNamespace
+from collections.abc import Iterator
+from pathlib         import Path
+
+from PyQt6.QtCore import QPoint, QPointF, QRectF
+
+from ConnectEd.app          import ConnectEdApp
+from ConnectEd.core.session import releaseUndoStacks
+from ConnectEd.core.types   import Direction, Edge, EdgeLoc
+
+from ConnectEd.domains.hdl.schematic.library_doc import HdlSchematicLibraryDoc
+
+from ConnectEd.widgets.graphics.items.symbol     import SymbolDefinitionItem
+from ConnectEd.widgets.graphics.items.symbol_pin import SymbolPinItem
+from ConnectEd.widgets.graphics.scenes.symbol    import SymbolScene
+from ConnectEd.widgets.graphics.views.diagram    import DiagramView
+from ConnectEd.widgets.graphics.views.symbol     import SymbolView
+
+from ConnectEd.widgets.graphics.views.diagram.mouse import MouseModifier
+from ConnectEd.widgets.graphics.views.diagram.state import base, place
+
+
+class _Dialog:
+    """The pin dialog, with its fields filled in."""
+    accept = True
+
+    def __init__(self, *_args : object) -> None: pass
+    def exec(self) -> bool: return self.accept
+    def getName(self) -> str: return "clk"
+    def getDirection(self) -> Direction: return Direction.OUT
+
+
+class _Editor:
+    """A library with one 80 x 60 symbol, open in the symbol editor."""
+
+    def __init__(self) -> None:
+        self.doc    = HdlSchematicLibraryDoc("parts")
+        self.symbol = SymbolDefinitionItem()
+        self.symbol.setName("reg")
+        self.symbol.setRect(QRectF(0.0, 0.0, 80.0, 60.0))
+        self.doc._object.addSymbols([self.symbol])
+        self.scene = SymbolScene.forEditing(self.symbol)
+        self.doc._scenes[self.symbol] = self.scene
+        self.view  = SymbolView(self.scene)
+
+    def pins(self) -> list[SymbolPinItem]:
+        """All that are in the scene, whether or not they are on the symbol."""
+        return [i for i in self.scene.items() if isinstance(i, SymbolPinItem)]
+
+    def move(self, x : float, y : float) -> None:
+        self.view.state.mouseMove(QPoint(), QPointF(x, y), MouseModifier.NONE)
+
+    def click(self, x : float, y : float) -> None:
+        self.view.state.mouseLeftClick(QPoint(), QPointF(x, y), MouseModifier.NONE)
+
+
+@pytest.fixture
+def editor(
+    connect_ed_app : ConnectEdApp,
+    qt_exceptions  : list[BaseException],
+    monkeypatch    : pytest.MonkeyPatch,
+) -> Iterator[_Editor]:
+    status = SimpleNamespace(status=SimpleNamespace(setText=lambda _text: None))
+    monkeypatch.setattr(
+        base, "window", lambda: SimpleNamespace(statusBar=lambda: status)
+    )
+    monkeypatch.setattr(place, "PortPinItemDialog", _Dialog)
+    monkeypatch.setattr(_Dialog, "accept", True)
+    editor = _Editor()
+    yield editor
+    editor.view.setScene(None)
+    releaseUndoStacks(editor.doc)
+    assert qt_exceptions == []
+
+
+@pytest.mark.parametrize("at, edge, offset", (
+    ((-30.0, 20.0), Edge.LEFT,   20.0),
+    ((110.0, 40.0), Edge.RIGHT,  40.0),
+    ((30.0, -30.0), Edge.TOP,    30.0),
+    ((50.0,  90.0), Edge.BOTTOM, 50.0),
+    ((-30.0, 22.0), Edge.LEFT,   20.0),  # snaps to the grid
+))
+def test_the_pin_goes_on_the_nearest_edge(
+    editor : _Editor,
+    at     : tuple[float, float],
+    edge   : Edge,
+    offset : float,
+) -> None:
+    editor.view.placeSymbolPin()
+    editor.move(200.0, 30.0)
+    [pin] = editor.pins()
+    assert pin.loc().edge is Edge.RIGHT, "it follows the pointer"
+    editor.click(*at)
+    assert editor.pins() == [pin]
+    assert pin.parentItem() is editor.scene.symbol()
+    assert pin.loc() == EdgeLoc(edge, offset)
+    assert (pin.name(), pin.direction()) == ("clk", Direction.OUT)
+    assert editor.view.state is editor.view.stateIdle
+
+
+def test_undo_and_redo(editor : _Editor) -> None:
+    editor.view.placeSymbolPin()
+    editor.click(-30.0, 20.0)
+    [pin] = editor.pins()
+    assert editor.scene.undo_stack.count() == 1
+    editor.view.editUndo()
+    assert editor.pins() == [], "not left loose in the scene"
+    editor.view.editRedo()
+    assert editor.pins() == [pin]
+    assert pin.parentItem() is editor.scene.symbol()
+    assert pin.loc() == EdgeLoc(Edge.LEFT, 20.0)
+
+
+@pytest.mark.parametrize("how", ("dialog", "escape", "undo", "save"))
+def test_cancel_leaves_no_pin(
+    editor : _Editor, tmp_path : Path, monkeypatch : pytest.MonkeyPatch, how : str
+) -> None:
+    monkeypatch.setattr(_Dialog, "accept", how != "dialog")
+    editor.view.placeSymbolPin()
+    assert len(editor.pins()) == (0 if how == "dialog" else 1)
+    if how == "escape":
+        editor.view.editCancel()
+    elif how == "undo":
+        editor.view.editUndo()
+    elif how == "save":
+        path = tmp_path / "parts.lib.hdl.ce"
+        assert editor.doc.save(str(path))
+        assert "SymbolPin" not in path.read_text(encoding="utf-8")
+    assert editor.pins() == []
+    assert editor.view.interaction is None
+    assert editor.view.state is editor.view.stateIdle
+    assert editor.scene.undo_stack.count() == 0
+
+
+def test_the_pin_is_saved_with_the_symbol(editor : _Editor, tmp_path : Path) -> None:
+    editor.view.placeSymbolPin()
+    editor.click(110.0, 40.0)
+    assert editor.doc.isModified()
+    path = str(tmp_path / "parts.lib.hdl.ce")
+    assert editor.doc.save(path)
+    loaded = HdlSchematicLibraryDoc.load(path)
+    assert loaded is not None
+    symbol = loaded._object.getSymbol("reg")
+    assert symbol is not None
+    [pin] = [i for i in symbol.childItems() if isinstance(i, SymbolPinItem)]
+    assert (pin.name(), pin.direction()) == ("clk", Direction.OUT)
+    assert pin.loc() == EdgeLoc(Edge.RIGHT, 40.0)
+
+
+def test_nothing_happens_without_a_symbol(editor : _Editor) -> None:
+    empty = SymbolScene()
+    view  = DiagramView(empty)
+    view.placeSymbolPin()
+    assert view.interaction is None and view.state is view.stateIdle
+    view.setScene(None)
