@@ -40,6 +40,14 @@ class DiagramScenePrivateMixin:
             if not isinstance(item, ChromeItem)
         ]
 
+    def _clipboardItems(self : Self) -> list[QGraphicsItem]:
+        """The selected items that Cut and Copy take. The outline in the symbol
+        editor is left out: a symbol has only one, and must keep it."""
+        return [
+            item for item in self._selectedTopItems()
+            if not isinstance(item, SymbolDefinitionItem)
+        ]
+
     def _duplicableItems(
         self  : Self,
         items : list[QGraphicsItem]

@@ -273,7 +273,7 @@ def test_delete_the_selected_pins(editor : _Editor, tmp_path : Path) -> None:
     assert editor.names() == ["a", "b", "c", "d"], "back in their old order"
 
 
-@pytest.mark.parametrize("how", ("delete", "cut"))
+@pytest.mark.parametrize("how", ("delete", "cut", "copy"))
 @pytest.mark.parametrize("graphic", (True, False))
 def test_the_outline_stays(
     editor : _Editor, monkeypatch : pytest.MonkeyPatch, how : str, graphic : bool
@@ -290,13 +290,16 @@ def test_the_outline_stays(
     assert symbol is not None and symbol.isSelected()
     if how == "delete":
         editor.view.editDelete()
-    else:
+    elif how == "cut":
         editor.view.editCut()
+    else:
+        editor.view.editCopy()
     assert symbol.scene() is editor.scene
     assert editor.pins() == [pin] and pin.parentItem() is symbol
-    assert rectangle.scene() is None
-    assert copied == ([rectangle] if graphic and how == "cut" else [])
-    assert editor.scene.undo_stack.count() == (1 if graphic else 0)
+    removed = graphic and how != "copy"
+    assert (rectangle.scene() is editor.scene) == (graphic and not removed)
+    assert copied == ([rectangle] if graphic and how != "delete" else [])
+    assert editor.scene.undo_stack.count() == (1 if removed else 0)
 
 
 def test_the_pins_of_a_placed_symbol_stay(editor : _Editor) -> None:

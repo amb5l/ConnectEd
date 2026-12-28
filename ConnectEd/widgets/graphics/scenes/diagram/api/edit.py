@@ -239,11 +239,7 @@ class DiagramSceneApiEditMixin:
     ) -> None:
         host = asDiagramScene(self)
         pos = pos or QPointF(0, 0)
-        # not the outline in the symbol editor, which Delete leaves alone
-        items = [
-            item for item in host._selectedTopItems()
-            if not isinstance(item, SymbolDefinitionItem)
-        ]
+        items = host._clipboardItems()
         if items:
             host.copy(items, pos)
             # delete as Delete does, so the netlist follows the diagram
@@ -258,7 +254,7 @@ class DiagramSceneApiEditMixin:
     ) -> None:
         host = asDiagramScene(self)
         pos = pos or QPointF(0, 0)
-        items = host._selectedTopItems()
+        items = host._clipboardItems()
         if items:
             host.copy(items, pos)
         else:

@@ -63,7 +63,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Undoing an AI tool's delete of an item's label now puts the label back on its item. Before, the diagram could not be saved afterwards.
 - Opening a file made by a newer version of ConnectEd, or one with parts that ConnectEd cannot read, now says so. Saving over such a file would delete those parts, so ConnectEd asks first and offers Save As. Files now record the version of their format, which is added the next time each file is saved.
 - **Place > Pin** in the symbol editor now adds a pin to the symbol. The pin follows the pointer round the outline until you click. Drag a pin to move it round the outline, and press Delete to remove the selected pins.
-- **Delete** and **Cut** in the symbol editor now leave the symbol's outline alone. Before, **Select All** and then **Delete** removed it, with its pins.
+- **Delete** and **Cut** in the symbol editor now leave the symbol's outline alone. Before, **Select All** and then **Delete** removed it, with its pins. **Copy** leaves the outline out too.
 - When you drag several selected pins of a block or a symbol, the pin you grabbed now follows the pointer. Before, any one of them could, so they could jump.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
