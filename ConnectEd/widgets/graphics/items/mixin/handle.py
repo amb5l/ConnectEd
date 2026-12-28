@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Self, cast
 
-from PyQt6.QtCore    import QPointF, QRectF
+from PyQt6.QtCore    import QPointF, QRectF, QSizeF
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QGraphicsEllipseItem
 
 from .....core.check    import checked
+from .....core.defs     import PITCH
 from .....core.required import required
 from .....core.types    import HandleId, RectHandleId, DataKind
 
@@ -110,32 +111,55 @@ class ItemRectHandlesMixin(ItemHandlesMixin):
         id   : RectHandleId,
         d    : QPointF
     ) -> None:
+        """Move or resize the item by moving a handle by a scene offset."""
+        from .transform import ItemTransformMixin, offsetFromScene
+        if not isinstance(self, QGraphicsItem) \
+        or not isinstance(self, ItemTransformMixin):
+            raise TypeError("Bad host")
+        if id == RectHandleId.MIDDLE_CENTER:
+            self.moveBy(d.x(), d.y())
+        else:
+            self.resizeHandleBy(id, offsetFromScene(self, d))
+
+    @checked
+    def resizeHandleBy(
+        self : Self,
+        id   : RectHandleId,
+        d    : QPointF
+    ) -> None:
+        """Move an edge or a corner by an offset in the item's own directions.
+        The opposite one stays where it is in the scene."""
         from ..base_rect import BaseRectangleMixin
-        from .transform import ItemTransformMixin
         if not isinstance(self, QGraphicsRectItem | QGraphicsEllipseItem) \
-        or not isinstance(self, ItemTransformMixin) \
         or not isinstance(self, BaseRectangleMixin):
             raise TypeError("Bad host")
-        p1 = self.pos() - self.transformOriginPoint()
-        p2 = p1 + self.rect().bottomRight()
-        match id:
-            case RectHandleId.TOP_LEFT:
-                self.setPoints(p1 + d, p2)
-            case RectHandleId.TOP_CENTER:
-                self.setPoints(p1.x(), p1.y() + d.y(), p2.x(), p2.y())
-            case RectHandleId.TOP_RIGHT:
-                self.setPoints(p1.x(), p1.y() + d.y(), p2.x() + d.x(), p2.y())
-            case RectHandleId.MIDDLE_LEFT:
-                self.setPoints(p1.x() + d.x(), p1.y(), p2.x(), p2.y())
-            case RectHandleId.MIDDLE_CENTER:
-                self.moveBy(d.x(), d.y())
-            case RectHandleId.MIDDLE_RIGHT:
-                self.setPoints(p1.x(), p1.y(), p2.x() + d.x(), p2.y())
-            case RectHandleId.BOTTOM_LEFT:
-                self.setPoints(p1.x() + d.x(), p1.y(), p2.x(), p2.y() + d.y())
-            case RectHandleId.BOTTOM_CENTER:
-                self.setPoints(p1.x(), p1.y(), p2.x(), p2.y() + d.y())
-            case RectHandleId.BOTTOM_RIGHT:
-                self.setPoints(p1, p2 + d)
-            case _:
-                raise ValueError(f"Invalid handle: {id}")
+
+        def resized(
+            low    : float,
+            high   : float,
+            delta  : float,
+            before : bool,
+            after  : bool
+        ) -> tuple[float, float]:
+            """Move one end of a span, which may take it past the other."""
+            if not before and not after:
+                return low, high
+            fixed, moved = (high, low + delta) if before else (low, high + delta)
+            size = max(abs(moved - fixed), PITCH)
+            if moved == fixed:
+                return (fixed - size, fixed) if before else (fixed, fixed + size)
+            return (fixed - size, fixed) if moved < fixed else (fixed, fixed + size)
+
+        name = id.value
+        rect = self.rect()
+        x1, x2 = resized(
+            rect.left(), rect.right(), d.x(), "Left" in name, "Right" in name
+        )
+        y1, y2 = resized(
+            rect.top(), rect.bottom(), d.y(), "Top" in name, "Bottom" in name
+        )
+        corner = self.mapToParent(QPointF(x1, y1))
+        rect.setSize(QSizeF(x2 - x1, y2 - y1))
+        self.setRect(rect)
+        # That moved the point the item turns about, and so the item
+        self.setPos(self.pos() + corner - self.mapToParent(rect.topLeft()))

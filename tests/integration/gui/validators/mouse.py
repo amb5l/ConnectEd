@@ -1,4 +1,4 @@
-"""Mouse gestures in a diagram, as a user makes them (review December #55, #60)."""
+"""Mouse gestures in a diagram, as a user makes them (review December #55, #56, #60)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtTest    import QTest
 
 from ConnectEd.scripting import Window
+
+from ConnectEd.core.types import RectHandleId
 
 from ConnectEd.widgets.menu import Menu
 
@@ -76,6 +78,7 @@ def validateMouse(window : Window) -> None:
     assert view._zoom == zoom
 
     _validateLabelDrag(view)
+    _validateResize(view)
 
 
 def _validateLabelDrag(view : DiagramView) -> None:
@@ -114,3 +117,35 @@ def _validateLabelDrag(view : DiagramView) -> None:
         QApplication.processEvents()
         error = label.scenePos() - before - moved
         assert error.manhattanLength() < 0.01, f"drop is out by {error}"
+
+
+def _validateResize(view : DiagramView) -> None:
+    """The corner of a turned rectangle follows the pointer, and the opposite
+    corner stays where it is."""
+    scene    = view.scene()
+    viewport = view.viewport()
+    assert scene is not None and viewport is not None
+    left = Qt.MouseButton.LeftButton
+    rect = RectangleItem(QPointF(800, 500), QSizeF(200, 100))
+    rect.setRotation(90.0)
+    scene.addItems([rect], undoable=True)
+    scene.clearSelection()
+    rect.setSelected(True)
+    QApplication.processEvents()
+    corner = rect.getHandle(RectHandleId.BOTTOM_RIGHT)
+    fixed  = rect.getHandle(RectHandleId.TOP_LEFT).scenePos()
+    start  = view.mapFromScene(corner.scenePos())
+    end    = view.mapFromScene(corner.scenePos() + QPointF(-60, 100))
+    QTest.mousePress(viewport, left, pos=start)
+    for step in (1, 2, 3, 4):
+        QTest.mouseMove(viewport, start + (end - start) * step / 4)
+        QApplication.processEvents()
+    target = view._snap(view.mapToScene(end))
+    for when in ("preview", "drop"):
+        if when == "drop":
+            QTest.mouseRelease(viewport, left, pos=end)
+            QApplication.processEvents()
+        error = corner.scenePos() - target
+        assert error.manhattanLength() < 0.01, f"{when} is out by {error}"
+        error = rect.getHandle(RectHandleId.TOP_LEFT).scenePos() - fixed
+        assert error.manhattanLength() < 0.01, f"{when} moved the far corner {error}"

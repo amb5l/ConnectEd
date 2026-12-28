@@ -20,6 +20,17 @@ if TYPE_CHECKING:
     from .handle  import ItemHandlesMixin
 
 
+def offsetFromScene(item : QGraphicsItem, offset : QPointF) -> QPointF:
+    """A scene offset in the item's own directions, however it and its parents
+    are rotated or mirrored."""
+    t = item.sceneTransform()
+    # An offset has no position, so leave out the translation
+    turn, _ok = QTransform(
+        t.m11(), t.m12(), t.m21(), t.m22(), 0.0, 0.0
+    ).inverted()
+    return turn.map(offset)
+
+
 class ItemTransformMixin:
     """Combines previous position, rotation and mirror mixins."""
 
@@ -145,12 +156,7 @@ class ItemTransformMixin:
         if not isinstance(self, QGraphicsItem):
             raise TypeError("Bad host")
         if (parent := self.parentItem()) is not None:
-            t = parent.sceneTransform()
-            # An offset has no position, so leave out the translation
-            turn, _ok = QTransform(
-                t.m11(), t.m12(), t.m21(), t.m22(), 0.0, 0.0
-            ).inverted()
-            offset = turn.map(QPointF(dx, dy))
+            offset = offsetFromScene(parent, QPointF(dx, dy))
             dx, dy = offset.x(), offset.y()
         QGraphicsItem.moveBy(self, dx, dy)
 

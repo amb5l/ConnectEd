@@ -83,10 +83,10 @@ class BlockItem(
 
     @override
     @checked
-    def moveHandleBy(self : Self, id : RectHandleId, d : QPointF) -> None:
+    def resizeHandleBy(self : Self, id : RectHandleId, d : QPointF) -> None:
         d = self.clipHandleDelta(id, d)
         self.rewriteEdgeOffsets(id, d)
-        super().moveHandleBy(id, d)
+        super().resizeHandleBy(id, d)
 
     @override
     def onGeometryChanged(self : Self) -> None:
