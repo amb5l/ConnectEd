@@ -56,6 +56,8 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - A rotated line now keeps its rotation when the diagram is saved, and lines have a **Rotation** property. **X2** and **Y2** are where the second end would be without the rotation. Before, rotating a line caused an error, and it was saved unrotated.
 - The ends of a rotated line, and the handles of a rotated polyline, now follow the pointer, and the other end or side stays where it is.
 - Diagrams with hundreds of labelled wires are much faster to work with. Deselecting 200 of them took over a minute, and now takes a fraction of a second. Deleting many items at once, and undoing that, is also much faster.
+- Saving a diagram again without changing it now gives the same file, so version control shows only real changes. The first save of an older file renumbers its netlist once.
+- Undoing a delete now puts items back at their old depth. Before, they came back in front of everything else.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.

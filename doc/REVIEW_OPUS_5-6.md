@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-28).** #31 to #36, #38 to #52, #55 to #61, #63 to #70, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-28).** #31 to #36, #38 to #52, #55 to #61, #63 to #73 are fixed, and #37 and #53 in part. #74 to #77 were found later, and are open (§3.6). Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -112,9 +112,18 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | # | Where | Problem |
 |---|---|---|
 | 70† | [items/segment.py:154](../ConnectEd/widgets/graphics/items/segment.py#L154), `netlist.py:308` | **Labelled wires scale very badly.** With 200 labelled wires, Select All took 1 s and deselecting took 110 s. With 400, loading took 28 s. Every label lookup scans the whole scene. The `jarv` example (35 wires) is fine. Times are approximate, as the machine was busy. **Fixed:** the netlist keeps a list of the net labels, and rules out those away from the wire first. Timed again, deselecting 200 went from 81 s to 0.3 s, and loading 400 from 8.6 s to 5.4 s. Deleting many items at once, or undoing that, was slow for another reason: the grips of everything selected were hidden and shown again as each item went (`grips.py`). Now only the grips of items that join or leave the selection change: deleting 240 labelled wires went from 17 s to 0.6 s. |
-| 71† | `scenes/diagram/xml.py` | Saving an unchanged file reorders its items, defaults and netlist, so version-control diffs are noisy. Undoing a delete can also change the stacking order. |
+| 71† | `scenes/diagram/xml.py` | Saving an unchanged file reorders its items, defaults and netlist, so version-control diffs are noisy. Undoing a delete can also change the stacking order. **Fixed:** the scene records the order in which items were added. Files are written in that order, with the netlist numbered from it, and undo puts an item or a block pin back at its old depth. The first save of an older file renumbers its netlist once. |
 | 72 | [vhdl_visitor.py:228, 284](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L228) | **The VHDL parser keeps only the first name in a list.** `clk, rst : in std_logic` gives `clk` and drops `rst`, with no error. Generics have the same fault. **Fixed:** each name is a port or generic, in the same group. |
 | 73 | [vhdl_visitor.py:275](../ConnectEd/hdl/vhdl/vhdl_visitor.py#L275) | A port with no mode (`a : bit`, legal VHDL) makes the whole entity vanish, with only a printed warning. **Fixed:** it is an input, as the language says. `signal a : in bit` and VHDL-2019 mode views (`a : view master of bus_t`, read as mode `view`) lost the entity too, and are read now. |
+
+### 3.6 Found since the review
+
+| # | Where | Problem |
+|---|---|---|
+| 74 | [api/util.py:24](../ConnectEd/widgets/graphics/scenes/diagram/api/util.py#L24), `items/base_text.py` `_paint_selected` | `DiagramScene.bitmap()` raises `TypeError: Bad arguments` for each selected text or label. They are painted by a method that insists on a widget, and there is none when drawing to an image. Nothing in the app calls `bitmap()` yet, but an image export would. |
+| 75 | `scenes/diagram/netlist.py` | A net can keep a stale name after a move or its undo. Put a port `z` and a tap on each other, with a net label `c` near them but not on them, then move all three and undo: the net is `c` until something else changes it, or the file is reopened. The items move one at a time, so the link between the pins is stretched under the label for a moment, and nothing names the net again when it shrinks. |
+| 76 | [api/edit.py:254](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L254) | `editDelete` given an item's label, then undone, leaves the label on the sheet without its item, and saving then raises `ValueError`. Pressing Delete leaves labels out, so only a caller that passes the label itself, such as the `delete_items` AI tool, could cause this. Seen at scene level, not tried through the tool. |
+| 77 | `scenes/diagram/private.py` `_topItems` | Copy and Duplicate take the selected items in Qt's arbitrary order, so copies of overlapping items can be stacked differently from the originals. |
 
 ## 4. Project health
 

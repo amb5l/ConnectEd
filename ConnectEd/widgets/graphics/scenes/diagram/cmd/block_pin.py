@@ -1,5 +1,7 @@
 from typing import Self
 
+from PyQt6.QtWidgets import QGraphicsItem
+
 from ......core.check import checked
 from ......core.types import EdgeLoc
 
@@ -64,13 +66,23 @@ class CmdAddBlockPin(CmdBlockPinBase):
 class CmdDeleteBlockPin(CmdBlockPinBase):
     """Command to delete a pin from a pin rect."""
 
+    # instance attributes
+    _above : QGraphicsItem | None  # the block's next part in stacking order
+
     @checked
     def redo(self : Self) -> None:
+        parts = self._parent.childItems()
+        self._above = next((
+            part for part in parts[parts.index(self._pin) + 1:]
+            if part.zValue() == self._pin.zValue()
+        ), None)
         _dropBlockPin(self._pin)
 
     @checked
     def undo(self : Self) -> None:
         self._pin.setParentItem(self._parent)
+        if self._above is not None:  # pins are saved in this order
+            self._pin.stackBefore(self._above)
 
 
 class CmdMoveBlockPins(CmdBlockPinsBase):

@@ -65,6 +65,29 @@ def _iter_xml_tree(item : QGraphicsItem, pins : bool) -> list[QGraphicsItem]:
     return found
 
 
+def _spot(node : NodeItem) -> tuple[float, float]:
+    """Where a node is, less any rounding noise."""
+    pos = node.scenePos()
+    return round(pos.x(), 3) + 0.0, round(pos.y(), 3) + 0.0
+
+
+def _orderedSegments(segments : list[SegmentItem]) -> list[SegmentItem]:
+    """The segments to write to a file, given those in the scene in order.
+
+    First comes one link for each place where pins are on each other: loading
+    it links all the pins there. Then come the wires.
+    """
+    links : dict[tuple[float, float], SegmentItem] = {}
+    wires : list[SegmentItem] = []
+    for segment in segments:
+        node = segment.node1()
+        if segment.isLink() and node is not None:
+            links.setdefault(_spot(node), segment)
+        else:
+            wires.append(segment)
+    return [links[spot] for spot in sorted(links)] + wires
+
+
 class DiagramSceneXmlMixin:
     _XML_TAG = "HdlSchematicDiagram"
 
@@ -83,7 +106,9 @@ class DiagramSceneXmlMixin:
         elif not isinstance(items, list):
             items = [items]
         # filter out unparented items
-        items = [item for item in items if item.parentItem() is None]
+        items = host.inOrder(
+            [item for item in items if item.parentItem() is None]
+        )
         if not items and not full_scene:
             return
         # output
@@ -109,9 +134,10 @@ class DiagramSceneXmlMixin:
                     continue
                 item.toXml(xw)
             # segments
-            for item in items:
-                if isinstance(item, SegmentItem):
-                    item.toXml(xw)
+            for segment in _orderedSegments(
+                [item for item in items if isinstance(item, SegmentItem)]
+            ):
+                segment.toXml(xw)
             host._toXmlNetlist(xw)
             if full_scene:
                 # end scene element
@@ -199,21 +225,34 @@ class DiagramSceneXmlMixin:
     def _toXmlNetlist(self : Self, xw : QXmlStreamWriter) -> None:
         host = asDiagramScene(self)
         toXmlStartElement(xw, "Netlist")
-        id_by_node = {
-            node: node_id for node_id, node in enumerate(host.netlist.nodes())
+        # Number everything afresh from the order of the wires, which is kept in
+        # the file. The netlist's own numbers depend on how it was built up.
+        place : dict[tuple[float, float], int] = {}
+        for segment in _orderedSegments(host.inOrder(host.netlist.segments())):
+            for node in (segment.node1(), segment.node2()):
+                if node is not None:
+                    place.setdefault(_spot(node), len(place))
+        # nodes that are on each other differ only in kind
+        nodes = sorted(host.netlist.nodes(), key=lambda n : (
+            place.get(_spot(n), len(place)), type(n).__name__
+        ))
+        id_by_node = {node: node_id for node_id, node in enumerate(nodes)}
+        subnets = sorted(
+            host.netlist.subnets().values(),
+            key=lambda s : min((id_by_node[n] for n in s.nodes), default=-1),
+        )
+        id_by_subnet = {
+            subnet.id: subnet_id for subnet_id, subnet in enumerate(subnets)
         }
-        for node in sorted(id_by_node, key=lambda n : id_by_node[n]):
+        for node in id_by_node:
             if isinstance(node, FixedNodeItem):
                 node.toXml(xw, id_by_node[node])
             elif isinstance(node, FreeNodeItem) \
             and node.parentItem() is None:
                 node.toXml(xw, id_by_node[node])
-        for subnet in sorted(
-            host.netlist.subnets().values(),
-            key=lambda s : -1 if s.id is None else s.id,
-        ):
+        for subnet in subnets:
             xw.writeStartElement("Subnet")
-            xw.writeAttribute("ID", str(subnet.id))
+            xw.writeAttribute("ID", str(id_by_subnet[subnet.id]))
             xw.writeAttribute(
                 "Nodes",
                 ",".join(
@@ -225,7 +264,10 @@ class DiagramSceneXmlMixin:
                 ),
             )
             xw.writeEndElement()
-        for net in host.netlist.nets().values():
+        for net in sorted(
+            host.netlist.nets().values(),
+            key=lambda n : min((id_by_subnet[sid] for sid in n.subnets), default=-1),
+        ):
             if net.name is None:
                 continue
             xw.writeStartElement("Net")
@@ -235,7 +277,9 @@ class DiagramSceneXmlMixin:
             xw.writeAttribute("Name", net_name)
             xw.writeAttribute(
                 "Subnets",
-                ",".join(str(sid) for sid in sorted(net.subnets)),
+                ",".join(
+                    str(n) for n in sorted(id_by_subnet[sid] for sid in net.subnets)
+                ),
             )
             xw.writeEndElement()
         toXmlEndElement(xw)
@@ -365,7 +409,14 @@ class DiagramSceneXmlMixin:
                         f"got {got_subnet_ids}"
                     )
 
+        def cullNodes() -> None:
+            """Join wires that nothing separates. This waits until every wire
+            is loaded, as the next one may make a junction there, and joining
+            and splitting wires would change their order."""
+            host.cullRedundantNodes(host.netlist.nodes(), undoable=False)
+
         def fromXmlNetlist(xr : QXmlStreamReader) -> None:
+            cullNodes()
             xr.readNext()
             fromXml(xr, {
                 "FixedNode"    : fromXmlFixedNode,
@@ -393,7 +444,7 @@ class DiagramSceneXmlMixin:
                 if x1:
                     p1 = QPointF(float(x1), float(attrs.value("Y1")))
                     p2 = QPointF(float(attrs.value("X2")), float(attrs.value("Y2")))
-                    host.addSegment(p1, p2, undoable=False)
+                    host.addSegment(p1, p2, undoable=False, cull=False)
                 else:
                     logger().warning("Segment missing X1/Y1/X2/Y2 attributes")
             else:
@@ -432,6 +483,7 @@ class DiagramSceneXmlMixin:
 
         try:
             fromXml(xr, xref, ptag=top_element_name)
+            cullNodes()  # in case the file has no netlist
             host.setPropertiesLive(True)
         finally:
             if defaults_token is not None:

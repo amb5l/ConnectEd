@@ -72,14 +72,10 @@ def _xml(item : SymbolDefinitionItem) -> str:
 
 def _beside(scene : SymbolScene) -> list[QGraphicsItem]:
     """The graphics at the top level of the scene, in the order added."""
-    order = scene._addOrder()
-    return sorted(
-        (
-            item for item in scene.items()
-            if item.parentItem() is None and isDecoration(item)
-        ),
-        key = lambda item : order[item],
-    )
+    return scene.inOrder([
+        item for item in scene.items()
+        if item.parentItem() is None and isDecoration(item)
+    ])
 
 
 def _kinds(items : list[QGraphicsItem]) -> list[str]:

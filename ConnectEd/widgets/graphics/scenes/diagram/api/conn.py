@@ -292,17 +292,21 @@ class DiagramSceneApiConnMixin:
         self        : Self,
         p1_or_node1 : QPointF | NodeItem,
         p2_or_node2 : QPointF | NodeItem,
-        undoable    : bool = False
+        undoable    : bool = False,
+        cull        : bool = True
     ) -> None:
         """
         Create or find node at each endpoint.
 
         When undoable, everything this does (endpoint nodes, segment splits,
         new segments, culled nodes) is one undo step.
+
+        Without cull, nodes that only break up a straight line are left for the
+        caller to remove.
         """
         host = asDiagramScene(self)
         with maybeUndoMacro(host.undo_stack, "addSegment", undoable):
-            self._addSegment(p1_or_node1, p2_or_node2, undoable)
+            self._addSegment(p1_or_node1, p2_or_node2, undoable, cull)
 
     def _nodesOnLine(self : Self, p1 : QPointF, p2 : QPointF) -> list[NodeItem]:
         """The nodes along a line, in no particular order."""
@@ -352,6 +356,7 @@ class DiagramSceneApiConnMixin:
         p1_or_node1 : QPointF | NodeItem,
         p2_or_node2 : QPointF | NodeItem,
         undoable    : bool,
+        cull        : bool,
     ) -> None:
         host = asDiagramScene(self)
         # no length: a link between pins, read from a file
@@ -402,7 +407,8 @@ class DiagramSceneApiConnMixin:
         # cull redundant nodes (free, childless, degree 2, colinear neighbours).
         # Sweeping post-add catches both endpoints and any intermediate vertex
         # picked up by the stroker hit-test.
-        host.cullRedundantNodes(nodes, undoable)
+        if cull:
+            host.cullRedundantNodes(nodes, undoable)
 
     @checked
     def removeSegment(

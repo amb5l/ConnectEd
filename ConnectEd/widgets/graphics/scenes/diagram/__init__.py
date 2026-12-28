@@ -21,6 +21,7 @@ from ...properties                      import PropertySpec, PropertiesMixin
 from .api       import DiagramSceneApiMixin
 from .grips     import DiagramSceneGripsMixin
 from .guides    import DiagramSceneGuidesMixin
+from .order     import DiagramSceneOrderMixin
 from .xml       import DiagramSceneXmlMixin
 from .private   import DiagramScenePrivateMixin
 from .resources import DiagramSceneResources
@@ -36,6 +37,7 @@ class DiagramScene(
     DiagramSceneApiMixin,
     DiagramSceneGripsMixin,
     DiagramSceneGuidesMixin,
+    DiagramSceneOrderMixin,
     DiagramSceneXmlMixin,
     DiagramScenePrivateMixin,
     SymbolsMixin,
@@ -101,6 +103,7 @@ class DiagramScene(
         fresh : bool = True
     ) -> None:
         super().__init__()
+        self.initOrder()
         self._uuid = str(uuid.uuid4())
         self._name = "Untitled"
         self._sheet_name = settings().get("defaults/sheet/name")
