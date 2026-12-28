@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-28).** #31 to #36, #38 to #52, #55 to #61, #63 to #73 and #76 are fixed, and #37 and #53 in part. #74 to #77 were found later (§3.6). Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-28).** #31 to #36, #38 to #52, #55 to #61, #63 to #73, #76 and #77 are fixed, and #37 and #53 in part. #74 to #77 were found later (§3.6). Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -123,7 +123,7 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | 74 | [api/util.py:24](../ConnectEd/widgets/graphics/scenes/diagram/api/util.py#L24), `items/base_text.py` `_paint_selected` | `DiagramScene.bitmap()` raises `TypeError: Bad arguments` for each selected text or label. They are painted by a method that insists on a widget, and there is none when drawing to an image. Nothing in the app calls `bitmap()` yet, but an image export would. |
 | 75 | `scenes/diagram/netlist.py` | A net can keep a stale name after a move or its undo. Put a port `z` and a tap on each other, with a net label `c` near them but not on them, then move all three and undo: the net is `c` until something else changes it, or the file is reopened. The items move one at a time, so the link between the pins is stretched under the label for a moment, and nothing names the net again when it shrinks. |
 | 76 | [api/edit.py:254](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py#L254) | `editDelete` given an item's label, then undone, leaves the label on the sheet without its item, and saving then raises `ValueError`. Pressing Delete leaves labels out, so only a caller that passes the label itself, such as the `delete_items` AI tool, could cause this. The tool does cause it, with the ref of a selected label. **Fixed:** the label is deleted as the Properties dialog does it, and undo puts it back on its item. |
-| 77 | `scenes/diagram/private.py` `_topItems` | Copy and Duplicate take the selected items in Qt's arbitrary order, so copies of overlapping items can be stacked differently from the originals. |
+| 77 | `scenes/diagram/private.py` `_topItems` | Copy and Duplicate take the selected items in Qt's arbitrary order, so copies of overlapping items can be stacked differently from the originals. **Fixed:** they are taken in the order that the scene records (#71). The `duplicate_items` AI tool does the same. |
 
 ## 4. Project health
 

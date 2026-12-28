@@ -1,5 +1,6 @@
 """Items keep their order: in the file, so that saving again changes nothing,
-and in depth, when a delete is undone (review December #71)."""
+and in depth, when a delete is undone (review December #71) or items are copied
+(#77)."""
 
 from __future__ import annotations
 
@@ -11,8 +12,10 @@ import pytest
 from collections.abc import Iterator
 from pathlib         import Path
 
-from PyQt6.QtCore    import QByteArray, QPointF, QXmlStreamWriter
+from PyQt6.QtCore    import QByteArray, QMimeData, QPointF, QXmlStreamWriter
 from PyQt6.QtWidgets import QApplication, QGraphicsItem
+
+from typeguard import suppress_type_checks
 
 from ConnectEd.app          import ConnectEdApp
 from ConnectEd.core.session import releaseUndoStacks
@@ -29,7 +32,33 @@ from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
 from ConnectEd.widgets.graphics.items.tap       import TapItem
 from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 
+from ConnectEd.widgets.graphics.views.diagram.interaction.edit import \
+    EditPasteInteraction, EditDuplicateInteraction
+
 EXAMPLE = Path(__file__).parents[4] / "examples" / "jarv" / "jarv_core.sch.hdl.ce"
+
+
+class _FakeClipboard:
+    """Stands in for the system clipboard, so tests leave the user's alone."""
+
+    def __init__(self) -> None:
+        self._data : QMimeData | None = None
+
+    def setMimeData(self, data : QMimeData) -> None:
+        self._data = data
+
+    def mimeData(self) -> QMimeData | None:
+        return self._data
+
+
+class _FakeDiagramView:
+    """Just enough of DiagramView for an interaction (see test_polyline_place)."""
+
+    def __init__(self, scene : DiagramScene) -> None:
+        self._scene = scene
+
+    def scene(self) -> DiagramScene:
+        return self._scene
 
 
 @pytest.fixture
@@ -244,3 +273,62 @@ def test_undoing_the_delete_of_block_pins_restores_the_file(
     scene.redo()
     scene.undo()
     assert _xml(scene) == before
+
+
+# -- copies ----------------------------------------------------------------
+
+def _widths(items : list[QGraphicsItem]) -> list[float]:
+    return [item.width() for item in items if isinstance(item, RectangleItem)]
+
+
+def _selectedStack(scene : DiagramScene) -> list[float]:
+    """The widths of the selected rectangles, the back one first."""
+    return _widths([
+        item for item in reversed(scene.items(scene.sceneRect()))
+        if item.isSelected()
+    ])
+
+
+@pytest.fixture
+def view(scene : DiagramScene, monkeypatch : pytest.MonkeyPatch) -> _FakeDiagramView:
+    """A view of 12 selected rectangles on top of each other, each wider than
+    the one behind it. The clipboard is not the user's."""
+    clipboard = _FakeClipboard()
+    monkeypatch.setattr(QApplication, "clipboard", staticmethod(lambda: clipboard))
+    for i, item in enumerate(_rectangles(scene, 12)):
+        item.setWidth(100.0 + i)
+    # so that the order is not just that in which the items were added
+    scene.editDelete(
+        [item for item in scene.items()
+         if isinstance(item, RectangleItem) and item.width() in (102.0, 107.0)],
+        undoable=True
+    )
+    scene.undo()
+    scene.editSelectAll()
+    return _FakeDiagramView(scene)
+
+
+STACK = [100.0 + i for i in range(12)]
+
+
+def test_duplicates_stack_like_the_originals(
+    scene : DiagramScene, view : _FakeDiagramView
+) -> None:
+    originals = scene.selectedItems()
+    with suppress_type_checks():
+        interaction = EditDuplicateInteraction(view, originals, QPointF(0, 0))  # type: ignore[arg-type]
+    assert interaction.commit(QPointF(0, 300))
+    assert not any(item.isSelected() for item in originals)
+    assert _selectedStack(scene) == STACK
+
+
+def test_pasted_copies_stack_like_the_originals(
+    scene : DiagramScene, view : _FakeDiagramView
+) -> None:
+    originals = scene.selectedItems()
+    scene.editCopy(QPointF(0, 0))
+    with suppress_type_checks():
+        interaction = EditPasteInteraction(view, QPointF(0, 300))  # type: ignore[arg-type]
+    assert interaction.commit(QPointF(0, 300))
+    assert not any(item.isSelected() for item in originals)
+    assert _selectedStack(scene) == STACK

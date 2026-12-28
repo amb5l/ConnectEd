@@ -444,6 +444,27 @@ def test_duplicate_and_copy_paste_make_new_items(call : Call) -> None:
     assert len(_ok(call("get_items"))["items"]) == 3
 
 
+def test_duplicates_stack_like_the_originals(call : Call, scene : DiagramScene) -> None:
+    """In whatever order they are given (review December #77)."""
+    ports = [
+        _ok(call("add_port", name=name, direction="in", x=100, y=100))["ref"]
+        for name in "abc"
+    ]
+    given  = [ports[1], ports[2], ports[0]]
+    copies = _ok(call("duplicate_items", items=given, dx=0, dy=300))["items"]
+    names  = [
+        row["properties"]["Name"]
+        for row in _ok(call("get_item_details", items=copies))["items"]
+    ]
+    assert names == ["b", "c", "a"], \
+        "the reply is in the order given"
+    drawn = [
+        item.name() for item in reversed(scene.items(scene.sceneRect()))
+        if isinstance(item, PortItem) and item.pos().y() == 400
+    ]
+    assert drawn == ["a", "b", "c"]
+
+
 def test_selection_round_trip(call : Call) -> None:
     a = _ok(call("add_port", name="a", direction="in", x=100, y=100))
     b = _ok(call("add_port", name="b", direction="in", x=100, y=140))

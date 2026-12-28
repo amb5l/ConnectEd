@@ -21,17 +21,16 @@ class DiagramScenePrivateMixin:
     ) -> list[QGraphicsItem]:
         if not isinstance(items, list):
             items = [items]
-        return [
+        host = asDiagramScene(self)
+        # in order, as Qt lists items in none, so that copies stack alike
+        return host.inOrder([
             item for item in items
             if not isinstance(item, ChromeItem) and item.parentItem() is None
-        ]
+        ])
 
     def _selectedTopItems(self : Self) -> list[QGraphicsItem]:
         """Returns selected items that are Items, and are not children."""
-        return [
-            item for item in self._selectedItems()
-            if item.parentItem() is None
-        ]
+        return self._topItems(self._selectedItems())
 
     def _selectedItems(self : Self) -> list[QGraphicsItem]:
         """Returns selected items that are Items (includes children)."""

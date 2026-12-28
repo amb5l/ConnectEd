@@ -457,6 +457,10 @@ def duplicate_items(
             clones.append(item.clone())
         else:
             return toolError(f"{_itemKind(item)} items cannot be duplicated")
+    # They stack like the originals, in whatever order those were given.
+    copy_of = dict(zip(items, clones, strict=True))
+    for item in scene.inOrder(items):
+        scene.addItem(copy_of[item])
     return _placeCopies(
         registry, scene, clones, QPointF(arguments["dx"], arguments["dy"])
     )
