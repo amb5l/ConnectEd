@@ -58,6 +58,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Diagrams with hundreds of labelled wires are much faster to work with. Deselecting 200 of them took over a minute, and now takes a fraction of a second. Deleting many items at once, and undoing that, is also much faster.
 - Saving a diagram again without changing it now gives the same file, so version control shows only real changes. The first save of an older file renumbers its netlist once.
 - Undoing a delete now puts items back at their old depth. Before, they came back in front of everything else.
+- Undoing an AI tool's delete of an item's label now puts the label back on its item. Before, the diagram could not be saved afterwards.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.

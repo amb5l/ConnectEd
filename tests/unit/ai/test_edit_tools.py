@@ -8,6 +8,8 @@ import pytest
 from typing          import Any
 from collections.abc import Callable, Iterator
 
+from PyQt6.QtCore import QByteArray, QXmlStreamWriter
+
 from ConnectEd.app import ConnectEdApp
 
 from ConnectEd.ai.refs       import RefRegistry
@@ -15,7 +17,9 @@ from ConnectEd.ai.tools      import callTool
 from ConnectEd.core.session  import Session
 from ConnectEd.core.settings import Settings
 
-from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
+from ConnectEd.widgets.graphics.items.block_pin import BlockPinItem
+from ConnectEd.widgets.graphics.items.port      import PortItem
+from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 
 VIEW = "view:1"
 
@@ -476,6 +480,60 @@ def test_net_label_name_follows_delete_and_undo(call : Call) -> None:
     assert names() == ["clk"]
     _ok(call("undo"))
     assert names() == [None]
+
+
+def _file(scene : DiagramScene) -> str:
+    data   = QByteArray()
+    writer = QXmlStreamWriter(data)
+    scene.toXml(writer)
+    return bytes(data.data()).decode("utf-8")
+
+
+@pytest.mark.parametrize("on", ("port", "pin"))
+def test_deleting_an_items_label_can_be_undone(
+    call : Call, scene : DiagramScene, on : str
+) -> None:
+    """Undo left the label without its item, and the diagram could not be saved
+    (review December #76)."""
+    if on == "port":
+        _ok(call("add_port", name="a", direction="in", x=100, y=100))
+        cls = PortItem
+    else:
+        block = _ok(call("add_block", reference="U1", name="child", left=300, top=300, width=120, height=80))
+        _ok(call("add_block_pins", item=block["ref"], pins=[
+            {"name" : "d", "direction" : "in", "edge" : "left", "offset" : 20},
+        ]))
+        cls = BlockPinItem
+    owner = next(item for item in scene.items() if isinstance(item, cls))
+    label = owner.labelItems()[0]
+    place = label.scenePos()
+    before = _file(scene)
+    scene.clearSelection()
+    label.setSelected(True)
+    ref   = _ok(call("get_selection"))["items"][0]["ref"]
+    steps = scene.undo_stack.index()
+
+    _ok(call("delete_items", items=[ref]))
+    assert label.scene() is None and owner.labelItems() == []
+    assert _file(scene) != before
+    assert scene.undo_stack.index() == steps + 1, "one undo step"
+
+    _ok(call("undo"))
+    assert label.owner() is owner and label.scenePos() == place
+    assert _file(scene) == before
+    scene.redo()
+    assert owner.labelItems() == []
+
+
+def test_a_label_goes_with_its_item(call : Call, scene : DiagramScene) -> None:
+    _ok(call("add_port", name="a", direction="in", x=100, y=100))
+    port   = next(item for item in scene.items() if isinstance(item, PortItem))
+    label  = port.labelItems()[0]
+    before = _file(scene)
+    scene.editDelete([label, port], undoable=True)
+    assert port.scene() is None and label.owner() is port
+    scene.undo()
+    assert _file(scene) == before
 
 
 def test_block_pins_are_one_undo_step_and_checked(call : Call, scene : DiagramScene) -> None:

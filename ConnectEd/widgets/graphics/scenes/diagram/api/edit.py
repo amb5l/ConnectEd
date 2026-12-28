@@ -42,6 +42,16 @@ from ..cmd.edit.text       import CmdEditText
 from ..cmd.edit.appearance import CmdEditAppearance
 
 
+def _isPartOfAny(item : QGraphicsItem, items : Sequence[QGraphicsItem]) -> bool:
+    """Whether an item is inside one of the others, at any depth."""
+    parent = item.parentItem()
+    while parent is not None:
+        if parent in items:
+            return True
+        parent = parent.parentItem()
+    return False
+
+
 class DiagramSceneApiEditMixin:
 
     def _execAndConnect(
@@ -274,18 +284,26 @@ class DiagramSceneApiEditMixin:
             parent = item.parentItem()
             if isinstance(parent, BlockItem) and parent not in items:
                 pins.append(item)
-        # Filter out items with parents apart from labels, and free nodes: a
-        # junction dot belongs to its wires, and goes when they do.
+        # An item's labels. One whose item goes too is deleted with it.
+        labels = [
+            item for item in items
+            if isinstance(item, LabelItem) and item.owner() is not None
+            and not _isPartOfAny(item, [*items, *pins])
+        ]
+        # Filter out items with parents, and free nodes: a junction dot belongs
+        # to its wires, and goes when they do.
         items = [
             item for item in items
-            if (item.parentItem() is None or isinstance(item, LabelItem))
-            and not isinstance(item, FreeNodeItem)
+            if item.parentItem() is None and not isinstance(item, FreeNodeItem)
         ]
         # check that there is something to do
-        if items == [] and pins == []:
+        if items == [] and pins == [] and labels == []:
             logger().warning("No items to delete")
             return
         with maybeUndoMacro(host.undo_stack, "editDelete", undoable):
+            for label in labels:
+                if (owner := label.owner()) is not None:
+                    host.delLabel(owner, label, undoable)
             for pin in pins:
                 block = pin.parentItem()
                 if not isinstance(block, BlockItem):
