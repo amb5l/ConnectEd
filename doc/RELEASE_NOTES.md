@@ -61,6 +61,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Net names are now right after every move and undo. Before, a net could keep the name of a label that it had only passed over, and a wire that stretched onto a label did not take its name until the file was reopened.
 - Copies of overlapping items, made with Duplicate or Copy and Paste, now overlap in the same way as the originals.
 - Undoing an AI tool's delete of an item's label now puts the label back on its item. Before, the diagram could not be saved afterwards.
+- Opening a file made by a newer version of ConnectEd, or one with parts that ConnectEd cannot read, now says so. Saving over such a file would delete those parts, so ConnectEd asks first and offers Save As. Files now record the version of their format, which is added the next time each file is saved.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.

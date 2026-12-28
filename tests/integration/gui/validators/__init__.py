@@ -14,6 +14,7 @@ from .properties   import validateProperties
 from .query        import validateQuery
 from .rename       import validateRename
 from .rotate       import validateGroupRotate
+from .unread       import validateUnreadContents
 from .unsupported  import validateUnsupportedDocs
 from .windows      import validateWindows
 
@@ -33,6 +34,7 @@ __all__ = [
     "validateProperties",
     "validateQuery",
     "validateRename",
+    "validateUnreadContents",
     "validateUnsavedClose",
     "validateUnsupportedDocs",
     "validateWindows",

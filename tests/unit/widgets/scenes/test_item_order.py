@@ -88,6 +88,7 @@ def _resave(path : Path, to : Path) -> str:
     """Open a file, save it unchanged under another name, and return that."""
     doc = HdlSchematicDiagramDoc.load(str(path))
     assert doc is not None
+    assert doc.loadReport() is None, "all that was written is read"
     try:
         assert doc.save(str(to))
     finally:

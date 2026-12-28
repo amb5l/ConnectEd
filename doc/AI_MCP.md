@@ -84,7 +84,7 @@ The server and the full set of diagram editing tools are built and tested. The i
 
 **Rules that protect the user**
 
-- `save_document` over a different existing file, and `close_document` with `discard`, ask the user in a dialog first. Developer mode and `mcp/confirm_destructive = false` skip the question.
+- `save_document` over a different existing file, or over a file with parts that could not be read, and `close_document` with `discard`, ask the user in a dialog first. Developer mode and `mcp/confirm_destructive = false` skip the question.
 - While that question is open, every tool call is refused. The answer must be the user's.
 - An agent can read a dialog (`get_dialog`) and cancel it (`cancel_dialog`). It cannot press any other button.
 

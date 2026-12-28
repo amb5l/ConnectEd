@@ -10,7 +10,7 @@ from .....app import logger
 from .....core.check import checked
 from .....core.utils import val2str
 from .....core.xml   import toXmlStartElement, toXmlEndElement, \
-                            fromXml, copyXml, pasteXml, XmlProtocol
+                            fromXml, copyXml, pasteXml, noteUnread, XmlProtocol
 
 from ...xml import toXmlProperties, fromXmlProperties, \
                    surveyXmlDefaults, writeXmlDefaults, \
@@ -446,7 +446,7 @@ class DiagramSceneXmlMixin:
                     p2 = QPointF(float(attrs.value("X2")), float(attrs.value("Y2")))
                     host.addSegment(p1, p2, undoable=False, cull=False)
                 else:
-                    logger().warning("Segment missing X1/Y1/X2/Y2 attributes")
+                    noteUnread("Segment without X1, Y1, X2 and Y2")
             else:
                 if not isinstance(item := item_cls.fromXml(xr), QGraphicsItem):
                     raise TypeError("Bad item")

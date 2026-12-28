@@ -72,11 +72,21 @@ class NavigatorApiMixin:
         group_item = self._group_items.get(doc_type.group, None)
         parent = self._model if group_item is None else group_item
         self._addDoc(parent, doc, doc.path())
+        if report and (unread := doc.loadReport()) is not None:
+            QMessageBox.warning(
+                window(),
+                "Not everything was read",
+                f"{doc.path()}\n\n{unread.text()}\n\nSaving over the file "
+                f"would delete what was not read. Use Save As to keep it.",
+            )
         return doc
 
     def docSave(self : Self, doc : Doc) -> None:
-        """Save a document."""
-        if not session().save(doc):
+        """Save a document. Asks first if that would delete things from the
+        file that were not read."""
+        if doc.saveLoses() and not self._mayLose(doc):
+            return
+        if not session().save(doc, lossy=True):
             self._warn("Save failed", f"Could not save '{doc.name()}' to {doc.path()}.")
 
     def docSaveAs(self : Self, doc : Doc, path : str) -> None:
@@ -89,8 +99,33 @@ class NavigatorApiMixin:
                 f"'{other.name()}'.\n\nClose it first, or choose another name.",
             )
             return
-        if not session().saveAs(doc, path):
+        if doc.saveLoses(path) and not self._mayLose(doc):
+            return
+        if not session().saveAs(doc, path, lossy=True):
             self._warn("Save failed", f"Could not save '{doc.name()}' to {path}.")
+
+    def _mayLose(self : Self, doc : Doc) -> bool:
+        """Ask whether to save over a file that holds things that were not
+        read. Returns True to go ahead. Save As, which keeps the file, is done
+        here."""
+        if (report := doc.loadReport()) is None:
+            return True
+        box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            "Save over the file?",
+            f"{doc.path()}\n\n{report.text()}\n\nSaving over the file "
+            f"deletes what was not read. This cannot be undone.",
+            parent=window(),
+        )
+        save_as = box.addButton("Save As...", QMessageBox.ButtonRole.AcceptRole)
+        save    = box.addButton("Save Anyway", QMessageBox.ButtonRole.DestructiveRole)
+        cancel  = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(save_as)
+        box.setEscapeButton(cancel)
+        box.exec()
+        if box.clickedButton() is save_as:
+            self.docSaveAsPrompt(doc)
+        return box.clickedButton() is save
 
     def _warn(self : Self, title : str, text : str) -> None:
         logger().error(text)

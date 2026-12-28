@@ -1,5 +1,7 @@
 from typing          import Self, Protocol, Any, cast, runtime_checkable
 from collections.abc import Callable, Mapping
+from dataclasses     import dataclass
+from contextvars     import ContextVar
 
 from PyQt6.QtCore    import QXmlStreamWriter, QXmlStreamReader, \
                             QBuffer, QFile, QIODevice, QByteArray, QMimeData, QSaveFile
@@ -13,6 +15,49 @@ from .utils import cleanPath, cleanText, diskPath
 
 
 XmlHandler = Callable[[QXmlStreamReader], Any]
+
+# The version of the file format, written in every file. Raise it when files
+# gain something that an older ConnectEd would not read, and so would lose.
+FORMAT_VERSION = 1
+
+_VERSION = "Version"
+
+# What the file being loaded holds that cannot be read, and how many of each
+_unread : ContextVar[dict[str, int] | None] = ContextVar("unread", default=None)
+
+
+@dataclass(frozen=True)
+class LoadReport:
+    """Why saving over a file would lose some of what is in it."""
+    newer  : bool            # saved by a newer version of ConnectEd
+    unread : dict[str, int]  # what was not read, and how many of each
+
+    def text(self : Self) -> str:
+        parts : list[str] = []
+        if self.newer:
+            parts.append(f"The file was saved by a newer version of {APP_NAME}.")
+        if self.unread:
+            names = [
+                name if count == 1 else f"{name} (x{count})"
+                for name, count in self.unread.items()
+            ]
+            shown = ", ".join(names[:_MAX_NAMES])
+            if (more := len(names) - _MAX_NAMES) > 0:
+                shown += f" and {more} more"
+            parts.append(f"These parts of the file could not be read: {shown}.")
+        else:
+            parts.append("Some of it may not have been read.")
+        return " ".join(parts)
+
+
+_MAX_NAMES = 8
+
+
+def noteUnread(what : str) -> None:
+    """Note something in the XML being read that is left out."""
+    logger().warning(f"Not read: {what}")
+    if (unread := _unread.get()) is not None:
+        unread[what] = unread.get(what, 0) + 1
 
 
 def cleanXmlText(name : str, value : str, block : bool = False) -> str:
@@ -48,6 +93,9 @@ class FileXmlProtocol(XmlProtocol, Protocol):
     def setPath(self : Self, path : str) -> None:
         ...
 
+    def setLoadReport(self : Self, report : LoadReport) -> None:
+        ...
+
 
 def toXmlStartElement(
     xw         : QXmlStreamWriter,
@@ -77,7 +125,10 @@ def fromXml(
             tag = xr.name()
             handler = xref.get(tag)
             if handler is None:
-                logger().warning(f"Unknown element: {tag}")
+                # with all that is in it, which would be read as if it were
+                # outside
+                noteUnread(tag)
+                xr.skipCurrentElement()
             else:
                 if isinstance(handler, type):
                     obj = cast(type[XmlProtocol], handler).fromXml(xr)
@@ -102,19 +153,33 @@ def fromXmlWrapper(
     return fromXml(xr, xref, ptag=tag), attributes
 
 
+def _writeFile(xw : QXmlStreamWriter, instance : XmlProtocol) -> None:
+    xw.setAutoFormatting(True)
+    xw.setAutoFormattingIndent(2)
+    xw.writeStartDocument()
+    toXmlStartElement(xw, APP_NAME, {_VERSION: str(FORMAT_VERSION)})
+    instance.toXml(xw)
+    toXmlEndElement(xw)
+    xw.writeEndDocument()
+
+
+def _isNewer(version : str) -> bool:
+    """Whether a file with this version is from a newer ConnectEd. The first
+    files have none."""
+    if version == "":
+        return False
+    try:
+        return int(version) > FORMAT_VERSION
+    except ValueError:
+        return True  # not a form that this version writes
+
+
 def xmlText(instance : FileXmlProtocol) -> str:
     """The XML that ``saveXml`` would write for ``instance``, as text."""
     buffer = QBuffer()
     # Not Text mode: the caller wants plain line feeds on every platform.
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    xw = XmlWriter(buffer)
-    xw.setAutoFormatting(True)
-    xw.setAutoFormattingIndent(2)
-    xw.writeStartDocument()
-    toXmlStartElement(xw, APP_NAME)
-    instance.toXml(xw)
-    toXmlEndElement(xw)
-    xw.writeEndDocument()
+    _writeFile(XmlWriter(buffer), instance)
     return bytes(buffer.data().data()).decode("utf-8")
 
 
@@ -139,13 +204,7 @@ def saveXml(
         return None
     try:
         xw = XmlWriter(file)
-        xw.setAutoFormatting(True)
-        xw.setAutoFormattingIndent(2)
-        xw.writeStartDocument()
-        toXmlStartElement(xw, APP_NAME)
-        instance.toXml(xw)
-        toXmlEndElement(xw)
-        xw.writeEndDocument()
+        _writeFile(xw, instance)
     except Exception:
         logger().exception(f"Failed to save {save_path}")
         file.cancelWriting()
@@ -171,6 +230,7 @@ def loadXml(
 
     *elements* maps XML tag names to document classes (``fromXml`` handlers).
     Returns the loaded instance with ``setPath`` applied, or ``None`` on failure.
+    If the file holds things that were not read, ``setLoadReport`` says so.
 
     Note: ``elements`` values are typed as ``type`` at runtime so typeguard accepts
     concrete ``Doc`` subclasses; static callers should pass ``type[FileXmlProtocol]``.
@@ -187,7 +247,9 @@ def loadXml(
     if file.size() == 0:
         logger().error(f"File is empty: {path}")
         return None
-    xr = QXmlStreamReader(file)
+    xr     = QXmlStreamReader(file)
+    unread : dict[str, int] = {}
+    token  = _unread.set(unread)
     try:
         while not xr.atEnd():
             if xr.isStartElement() and xr.name() == APP_NAME:
@@ -196,6 +258,7 @@ def loadXml(
         else:
             logger().error(f"No {APP_NAME} root element in {path}")
             return None
+        newer = _isNewer(xr.attributes().value(_VERSION))
         while not xr.atEnd():
             xr.readNext()
             if xr.isEndElement() and xr.name() == APP_NAME:
@@ -221,8 +284,19 @@ def loadXml(
                 )
                 return None
             doc.setPath(diskPath(path))
+            # a file has one document
+            while not xr.atEnd():
+                xr.readNext()
+                if xr.isStartElement():
+                    noteUnread(xr.name())
+                    xr.skipCurrentElement()
+            if newer or unread:
+                report = LoadReport(newer, unread)
+                logger().warning(f"{path}: {report.text()}")
+                doc.setLoadReport(report)
             return doc
     finally:
+        _unread.reset(token)
         file.close()
     return None
 

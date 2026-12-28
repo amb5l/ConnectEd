@@ -14,6 +14,7 @@ from ....app          import logger
 from ....core.check import checked
 from ....core.types import DataKind, RectHandleId
 from ....core.utils import val2str
+from ....core.xml   import noteUnread
 
 from ...dialogs.arc   import ArcDialog
 
@@ -517,9 +518,7 @@ class PolylineItem(
                             case "Sweep":
                                 sweep = float(xml_attr.value())
                             case _:
-                                logger().warning(
-                                    f"Unexpected attribute: {xml_attr.name()}"
-                                )
+                                noteUnread(f"{xml_attr.name()} of a polyline segment")
                     if x is not None and y is not None:
                         # XML stores local coords (relative to polyline origin);
                         # addVertex expects parent coords.
@@ -527,7 +526,8 @@ class PolylineItem(
                 elif item_name == "ClosingSegment":
                     closing_sweep = float(xr.attributes().value("Sweep"))
                 elif not instance.fromXmlChild(xr):
-                    logger().warning(f"Unexpected element: {item_name}")
+                    noteUnread(item_name)
+                    xr.skipCurrentElement()
             xr.readNext()
         if closed:
             instance.close(closing_sweep)

@@ -59,6 +59,7 @@ def _docFields(
     from ...app import session
     doc_type = session().docTypeForDoc(doc)
     active, _err = _activeDiagramView(window)
+    report = doc.loadReport()
     return {
         "ref"      : registry.issue("doc", doc),
         "name"     : doc.name(),
@@ -69,6 +70,7 @@ def _docFields(
             {**_viewFields(registry, view), "active" : view is active}
             for view in _docViews(window, doc)
         ],
+        **({} if report is None else {"not_read" : report.text()}),
     }
 
 
@@ -142,7 +144,9 @@ def new_document(
 @aitool(
     description = (
         "Open a document file. Returns the document. If the file is "
-        "already open, its window is brought forward."
+        "already open, its window is brought forward. not_read, if present, "
+        "says what the file holds that could not be read; saving over the "
+        "file would delete that."
     ),
     parameters  = {
         "type"       : "object",
@@ -174,11 +178,25 @@ def open_document(
     return toolOk(**_docFields(window, registry, doc))
 
 
+_LOSS_DECLINED = "The user declined. Give another path to keep the original file."
+
+
+def _confirmLoss(window : Window, doc : Doc) -> bool:
+    """Ask before saving over a file that holds things that were not read."""
+    report = doc.loadReport()
+    return report is None or confirmDestructive(
+        window,
+        f"An AI agent wants to save '{doc.name()}' over its file:\n\n"
+        f"{doc.path()}\n\n{report.text()} Saving deletes what was not read.",
+    )
+
+
 @aitool(
     description = (
         "Save a document to its file, or to a new path. A document that "
         "was never saved needs a path. Overwriting an existing file with a "
-        "new path asks the user first."
+        "new path asks the user first, and so does saving over a file that "
+        "was not fully read (see open_document)."
     ),
     parameters  = {
         "type"       : "object",
@@ -211,7 +229,9 @@ def save_document(
     if path is None:
         if not doc.path():
             return toolError("The document has never been saved; give a path")
-        saved = session().save(doc)
+        if doc.saveLoses() and not _confirmLoss(window, doc):
+            return toolError(_LOSS_DECLINED)
+        saved = session().save(doc, lossy=True)
     else:
         if not os.path.isabs(path):
             return toolError("path must be absolute")
@@ -228,7 +248,9 @@ def save_document(
             f"file:\n\n{path}",
         ):
             return toolError("The user declined")
-        saved = session().saveAs(doc, path)
+        if doc.saveLoses(path) and not _confirmLoss(window, doc):
+            return toolError(_LOSS_DECLINED)
+        saved = session().saveAs(doc, path, lossy=True)
     if not saved:
         return toolError("The document could not be saved. See the log.")
     return toolOk(**_docFields(window, registry, doc))

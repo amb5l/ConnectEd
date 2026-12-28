@@ -5,7 +5,7 @@ from typing_extensions import override
 
 from PyQt6.QtCore import QSize, QXmlStreamWriter, QXmlStreamReader
 
-from ....app       import logger, window
+from ....app       import window
 from ....resources import getIconPath
 
 from ....core.check   import checked
@@ -13,7 +13,8 @@ from ....core.session import DocType, Session
 from ....core.types   import MenuSub, MenuAction, MenuSeparator, MenuEntry
 from ....core.doc     import NavItemSpec, DocSubjectProtocol, Doc, DocBinding
 from ....core.icon    import SvgIconSingleton
-from ....core.xml     import toXmlStartElement, toXmlEndElement, fromXml, loadXml
+from ....core.xml     import toXmlStartElement, toXmlEndElement, fromXml, loadXml, \
+                              noteUnread
 from ....core.utils   import space2underscore, cleanPath
 
 from ....widgets.dialogs.unsaved_changes import UnsavedChangesDialog
@@ -104,13 +105,16 @@ class HdlSchematicLibraryDoc(Doc[HdlSchematicLibrary]):
     ) -> Self:
         doc = cls()
         if xr.isStartElement() and xr.name() == cls._XML_TAG:
-            if xr.attributes().hasAttribute("name"):
-                doc.setName(xr.attributes().value("name"))
+            for attribute in xr.attributes():
+                if attribute.name() == "name":
+                    doc.setName(attribute.value())
+                else:
+                    noteUnread(f"{attribute.name()} of the library")
             xr.readNext()  # past the library's own start element
         symbols = fromXml(xr, {"Symbol" : SymbolDefinitionItem}, cls._XML_TAG)
         for symbol in symbols:
             if doc._object.getSymbol(symbol.name()) is not None:
-                logger().warning(f"Symbol {symbol.name()} is in the library twice")
+                noteUnread(f"second symbol called {symbol.name()!r}")
                 continue
             doc._object.addSymbol(symbol)
         return doc

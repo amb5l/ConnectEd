@@ -5,11 +5,9 @@ from typing import Self, Any
 from PyQt6.QtCore    import QXmlStreamWriter, QXmlStreamReader
 from PyQt6.QtWidgets import QGraphicsItem
 
-from .....app        import logger
-
 from .....core.check import checked
 from .....core.utils import underscore2space
-from .....core.xml   import toXmlStartElement, toXmlEndElement, fromXml
+from .....core.xml   import toXmlStartElement, toXmlEndElement, fromXml, noteUnread
 
 from ...properties import PropertiesMixin
 from ...xml        import toXmlProperties, fromXmlProperties
@@ -103,9 +101,7 @@ class ItemXmlMixin:
                 None
             )
             if name is None or name not in self.properties:
-                logger().warning(
-                    f"Label for unknown property: {name}"
-                )
+                noteUnread(f"Label for unknown property {name!r}")
                 _skipXmlElement(xr, tag)
                 return True
             label = self.labelAdd(self.properties[name])
@@ -126,7 +122,8 @@ class ItemXmlMixin:
         tag = type(self).xmlTag()
         def dispatch(xr : QXmlStreamReader) -> None:
             if not self.fromXmlChild(xr):
-                logger().warning(f"Unexpected child item: {xr.name()}")
+                noteUnread(xr.name())
+                xr.skipCurrentElement()
             return None
         fromXml(
             xr,

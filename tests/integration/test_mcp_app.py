@@ -102,7 +102,7 @@ def test_edit_a_diagram_over_mcp(app : tuple[subprocess.Popen, int, Path]) -> No
         uris = [str(r.uri) for r in (await client.list_resources()).resources]
         xml  = next(uri for uri in uris if uri.endswith("/xml"))
         text = (await client.read_resource(xml)).contents[0].text
-        assert "<ConnectEd>" in text and "Port" in text
+        assert '<ConnectEd Version="1">' in text and "Port" in text
 
         shot = await client.call_tool("screenshot", {"view" : view, "fit" : True})
         assert "image" in [content.type for content in shot.content]

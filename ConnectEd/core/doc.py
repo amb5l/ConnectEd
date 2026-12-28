@@ -10,9 +10,10 @@ from PyQt6.QtGui  import QIcon
 from ..app        import session
 
 from ..core.types import MenuEntry, MenuAction
-from ..core.xml   import cleanPath, saveXml, FileXmlProtocol
+from ..core.xml   import cleanPath, saveXml, FileXmlProtocol, LoadReport
 
-from .check       import checked
+from .check import checked
+from .utils import samePath
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -51,8 +52,9 @@ class Doc(ABC, Generic[T]):
     _XML_TAG : str
 
     # instance attributes
-    _object : T
-    _path   : str
+    _object      : T
+    _path        : str
+    _load_report : LoadReport | None = None  # what loading left out, if any
 
     @checked
     def onChanged(self : Self) -> None:
@@ -93,6 +95,22 @@ class Doc(ABC, Generic[T]):
         self._path = path
         self.onChanged()
 
+    @checked
+    def loadReport(self : Self) -> LoadReport | None:
+        """What the document's file holds that the document does not."""
+        return self._load_report
+
+    @checked
+    def setLoadReport(self : Self, report : LoadReport) -> None:
+        self._load_report = report
+
+    @checked
+    def saveLoses(self : Self, path : str | None = None) -> bool:
+        """Whether saving to a path (by default, the document's own) would
+        delete things from the file that were not read."""
+        return self._load_report is not None \
+            and (path is None or samePath(path, self._path))
+
     @abstractmethod
     def name(self : Self) -> str:
         ...
@@ -128,6 +146,7 @@ class Doc(ABC, Generic[T]):
             return False
         if (save_path := saveXml(self, path)) is None:
             return False
+        self._load_report = None  # the document now has all that its file has
         if path is not None and self.path() != save_path:
             self.setPath(save_path)
         else:

@@ -98,28 +98,47 @@ class Session(QObject):
         self._open_docs.append(cast(Doc, doc))
         return cast(Doc, doc)
 
-    def save(self : Self, doc : Doc) -> bool:
-        """Save a document to its path. Returns False if it was not saved."""
+    def save(self : Self, doc : Doc, lossy : bool = False) -> bool:
+        """Save a document to its path. Returns False if it was not saved.
+
+        Refused if the file holds things that were not read, which saving
+        would delete, unless ``lossy``: ask the user first.
+        """
         for open_doc in self._open_docs:
             if open_doc == doc:
                 if doc.path() == "":
                     logger().warning(f"Document has no path: {doc}")
                     return False
+                if not lossy and doc.saveLoses():
+                    self._refuseLoss(doc)
+                    return False
                 return doc.save()
         logger().warning(f"Document not found: {doc}")
         return False
 
-    def saveAs(self : Self, doc : Doc, path : str) -> bool:
+    def saveAs(
+        self : Self, doc : Doc, path : str, lossy : bool = False
+    ) -> bool:
         """Save a document to a path. Refused, returning False, if another
-        open document has that path: each would overwrite the other."""
+        open document has that path: each would overwrite the other. As for
+        ``lossy``, see ``save``."""
         if self.otherDocForPath(doc, path) is not None:
             logger().warning(f"Not saved: {path} is open as another document")
             return False
         for open_doc in self._open_docs:
             if open_doc == doc:
+                if not lossy and doc.saveLoses(path):
+                    self._refuseLoss(doc)
+                    return False
                 return doc.save(path)
         logger().warning(f"Document not found: {doc}")
         return False
+
+    def _refuseLoss(self : Self, doc : Doc) -> None:
+        logger().error(
+            f"Not saved: {doc.path()} holds things that were not read, and "
+            f"saving would delete them"
+        )
 
     def openDocs(self : Self) -> list[Doc]:
         """Open documents (a copy: closing one does not disturb iteration)."""

@@ -386,7 +386,7 @@ Notes:
 - Reference states by **name** (unique per body, ignoring case), not by index or uuid, so the file diffs and merges sensibly.
 - The initial marker's position is presentation only; `Initial=` on the body is the semantic fact.
 - Keep **semantic** data (names, conditions, actions, priorities, targets) separate from **presentation** (X/Y/size/sweep/label positions) in the attribute naming so a future generator or external tool can ignore presentation. This is Fizzim's lesson: the file should be consumable without the GUI.
-- Add a `Version` attribute on `HdlStateDiagram` from day one; the schematic format has none that I could find.
+- Files have a `Version` attribute on `<ConnectEd>` (`FORMAT_VERSION` in `core/xml.py`). Raise it when state diagrams change what an older ConnectEd can read.
 - Reuse `toXmlProperties`/`fromXmlProperties`, `ItemXmlMixin`, and the copy/paste XML path (`copyXml`/`pasteXml` in `core/xml.py`) so clipboard works across diagrams.
 
 ### 4.4 Semantics (decide early; they drive validation and codegen)
