@@ -7,14 +7,13 @@ from PyQt6.QtCore    import Qt, QPointF, QRectF, QPoint
 from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui     import QPainterPath, QAction, QCursor
 
-from .....app              import settings, window, logger
+from .....app              import settings, window
 
 from .....core.check       import checked
 
 from ....menu              import Menu
 
-from ...items.block     import BlockItem
-from ...items.block_pin import BlockPinItem
+from ...items.edge_pin import EdgePinItem, edgePinParent
 
 from ...items.mixin.select import ItemSelectMixin
 
@@ -155,23 +154,24 @@ class DiagramViewPrivateMixin:
         ]
 
     @checked
-    def _siblingBlockPins(
+    def _siblingEdgePins(
         self  : Self,
         items : list[QGraphicsItem]
-    ) -> list[BlockPinItem]:
-        pins : list[BlockPinItem] = []
+    ) -> list[EdgePinItem]:
+        """The pins among the items, if they can be moved together: all on one
+        block, or on the symbol being edited, with nothing else but their own
+        parts. Otherwise none."""
+        pins : list[EdgePinItem] = []
         common_parent = None
         for item in items:
-            if not isinstance(item, BlockPinItem):
+            if not isinstance(item, EdgePinItem):
                 continue
-            item_parent = item.parentItem()
-            if not isinstance(item_parent, BlockItem):
-                logger().error("Block pin item has non-block parent")
+            if (item_parent := edgePinParent(item)) is None:
                 return []
             if common_parent is None:
                 common_parent = item_parent
             elif item_parent != common_parent:
-                return []  # multiple blocks - no go
+                return []  # more than one block - no go
             pins.append(item)
         if common_parent is None:
             return []

@@ -15,8 +15,8 @@ from ....query  import QueryWindow
 from ....scenes import withScene
 
 from ....items.port      import PortItem
-from ....items.block     import BlockItem
 from ....items.block_pin import BlockPinItem
+from ....items.edge_pin  import EdgePinItem, edgePinParent
 from ....items.segment   import SegmentItem
 
 from ..interaction import RotateItemMixin
@@ -24,7 +24,7 @@ from ..host        import asDiagramView
 
 from ..interaction.edit import EditDuplicateInteraction
 from ..interaction.move import MoveInteraction, MoveGripInteraction, \
-                               MoveBlockPinsInteraction
+                               MoveEdgePinsInteraction
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -161,21 +161,22 @@ class DiagramViewApiEditMixin:
     @checked
     def editMovePins(
         self  : Self,
-        pin   : BlockPinItem,
+        pin   : EdgePinItem,
         slide : bool = True
     ) -> None:
-        """Move a block pin along its block's edge, with any selected sibling
-        pins. Slide keeps the pins' wires attached; Move leaves them."""
+        """Move a pin round the outline of its block, or of the symbol being
+        edited, with any selected sibling pins. Slide keeps the pins' wires
+        attached; Move leaves them."""
         host = asDiagramView(self)
-        if not isinstance(block := pin.parentItem(), BlockItem):
-            raise TypeError("Block pin is not on a block")
-        scene = block.scene()
+        if (parent := edgePinParent(pin)) is None:
+            raise TypeError("Pin cannot be moved")
+        scene = parent.scene()
         selected = scene.selectedItems() if scene is not None else []
-        pins = host._siblingBlockPins(selected)
+        pins = host._siblingEdgePins(selected)
         if pin not in pins:
             pins = [pin]
         host.state.interact(
-            MoveBlockPinsInteraction(host, block, pins, slide=slide),
+            MoveEdgePinsInteraction(host, parent, pins, slide=slide),
             host.stateEditMovePins
         )
 

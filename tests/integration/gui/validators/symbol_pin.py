@@ -1,4 +1,4 @@
-"""Placing a pin on a symbol, as a user does (review December #53)."""
+"""Placing, moving and deleting a pin of a symbol, as a user does (review December #53)."""
 
 from __future__ import annotations
 
@@ -65,5 +65,22 @@ def validateSymbolPin(window : Window) -> None:
     [pin] = [i for i in symbol.childItems() if isinstance(i, SymbolPinItem)]
     assert pin.name() == "clk" and pin.loc() == EdgeLoc(Edge.LEFT, 20.0)
     assert "<SymbolPin " in Path(doc.path()).read_text(encoding="utf-8")
+
+    # drag it to the other side, then delete it
+    [shown] = [i for i in view.scene().items() if isinstance(i, SymbolPinItem)]
+    start = view.mapFromScene((shown.scenePos() + shown.node().scenePos()) / 2)
+    end   = view.mapFromScene(QPointF(100.0, 40.0))
+    QTest.mousePress(viewport, Qt.MouseButton.LeftButton, pos=start)
+    for step in range(1, 5):
+        QTest.mouseMove(viewport, start + (end - start) * step / 4)
+    QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=end)
+    QApplication.processEvents()
+    assert shown.loc() == EdgeLoc(Edge.RIGHT, 40.0)
+    QTest.keyClick(view, Qt.Key.Key_Delete)
+    QApplication.processEvents()
+    assert shown.scene() is None
+    assert doc.save()
+    assert "<SymbolPin " not in Path(doc.path()).read_text(encoding="utf-8")
+
     assert window.navigator().docClose(doc)
     _settle()

@@ -32,7 +32,7 @@ from ConnectEd.widgets.graphics.items.tap       import TapItem
 from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 
 from ConnectEd.widgets.graphics.views.diagram.interaction.move import \
-    MoveBlockPinsInteraction, MoveInteraction
+    MoveEdgePinsInteraction, MoveInteraction
 
 from ConnectEd.widgets.graphics.views.diagram.interaction.place import \
     DiagramPlacePortInteraction
@@ -337,7 +337,7 @@ def test_moving_a_block_pin_onto_a_wire_connects(
     scene.addItems([block], undoable=True)
     assert pin.node().degree() == 0
     with suppress_type_checks():
-        interaction = MoveBlockPinsInteraction(
+        interaction = MoveEdgePinsInteraction(
             _FakeDiagramView(scene), block, [pin], slide  # type: ignore[arg-type]
         )
         assert interaction.commit(QPointF(210, 50))

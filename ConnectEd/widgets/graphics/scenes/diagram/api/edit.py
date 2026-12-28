@@ -18,9 +18,8 @@ from ....items.grip       import GripItem, HandleGripItem
 from ....items.polyline   import PolylineItem, PolySegItem
 from ....items.text       import TextItem
 from ....items.port_pin   import PortPinMixin, PortPinPathItem
-from ....items.block_pin  import BlockPinItem
 from ....items.symbol_pin import SymbolPinItem
-from ....items.block      import BlockItem
+from ....items.edge_pin   import EdgePinItem, edgePinParent
 from ....items.label      import LabelItem
 from ....items.segment    import SegmentItem
 from ....items.node       import NodeItem, FreeNodeItem, fixedNodes
@@ -33,7 +32,7 @@ from ..cmd  import CmdBase, cmdExec, CmdMove, CmdMoveGrip, CmdRotateCW, CmdRotat
                    CmdDelete
 from ..host import asDiagramScene
 
-from ..cmd.block_pin import CmdDeleteBlockPin, CmdMoveBlockPins
+from ..cmd.edge_pin import CmdDeleteEdgePin, CmdMoveEdgePins
 
 from ..cmd.edit.pin        import CmdEditPortPin, CmdEditPinDot, CmdEditPinClk
 from ..cmd.edit.origin     import CmdEditOrigin
@@ -277,13 +276,14 @@ class DiagramSceneApiEditMixin:
         else:
             items = list(items)
             pool  = items
-        pins : list[BlockPinItem] = []
-        for item in pool:
-            if not isinstance(item, BlockPinItem):
-                continue
-            parent = item.parentItem()
-            if isinstance(parent, BlockItem) and parent not in items:
-                pins.append(item)
+        # Pins of a block, or of the symbol being edited. One whose parent goes
+        # too is deleted with it.
+        pins = [
+            item for item in pool
+            if isinstance(item, EdgePinItem)
+            and (parent := edgePinParent(item)) is not None
+            and parent not in items
+        ]
         # An item's labels. One whose item goes too is deleted with it.
         labels = [
             item for item in items
@@ -305,12 +305,11 @@ class DiagramSceneApiEditMixin:
                 if (owner := label.owner()) is not None:
                     host.delLabel(owner, label, undoable)
             for pin in pins:
-                block = pin.parentItem()
-                if not isinstance(block, BlockItem):
+                if (parent := edgePinParent(pin)) is None:
                     continue
                 # Its wires stay, ending on a free node where the pin was.
                 host.detachFixedNode(pin.node(), undoable)
-                cmdExec(host, CmdDeleteBlockPin(block, pin), undoable)
+                cmdExec(host, CmdDeleteEdgePin(parent, pin), undoable)
             # remove segments (netlist aware)
             ends : list[NodeItem] = []
             for item in items[:]:
@@ -472,14 +471,12 @@ class DiagramSceneApiEditMixin:
         cmdExec(host, cmd, undoable)
 
     @checked
-    def editMoveBlockPins(
+    def editMoveEdgePins(
         self     : Self,
-        parent   : BlockItem,
-        pins     : list[BlockPinItem],
-        after    : dict[BlockPinItem, EdgeLoc],
-        before   : dict[BlockPinItem, EdgeLoc],
+        after    : dict[EdgePinItem, EdgeLoc],
+        before   : dict[EdgePinItem, EdgeLoc],
         undoable : bool = False
     ) -> None:
         host = asDiagramScene(self)
-        cmd = CmdMoveBlockPins(parent, pins, after, before)
+        cmd = CmdMoveEdgePins(after, before)
         cmdExec(host, cmd, undoable)

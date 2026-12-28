@@ -179,8 +179,8 @@ START_INTERACTION : dict[str, Callable[[_Diagram], DiagramInteraction]] = {
     "slide wire"   : lambda d: move.MoveInteraction(d.view, [_segment(d)], START, True),
     "move wire"    : lambda d: move.MoveInteraction(d.view, [_segment(d)], START, False),
     "slide port"   : lambda d: move.MoveInteraction(d.view, [d.port], START, True),
-    "slide pin"    : lambda d: move.MoveBlockPinsInteraction(d.view, d.block, [d.pin], True),
-    "move pin"     : lambda d: move.MoveBlockPinsInteraction(d.view, d.block, [d.pin], False),
+    "slide pin"    : lambda d: move.MoveEdgePinsInteraction(d.view, d.block, [d.pin], True),
+    "move pin"     : lambda d: move.MoveEdgePinsInteraction(d.view, d.block, [d.pin], False),
     "resize"       : lambda d: move.MoveGripInteraction(
         d.view, next(iter(d.rectangle._handles.values()))._grip, START
     ),

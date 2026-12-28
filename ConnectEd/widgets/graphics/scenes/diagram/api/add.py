@@ -19,9 +19,8 @@ from ....items.segment    import SegmentPastePreviewItem
 from ..cmd  import cmdExec, CmdAdd
 from ..host import asDiagramScene
 
-from ..cmd.polyline   import CmdAddPolyVtx
-from ..cmd.block_pin  import CmdAddBlockPin
-from ..cmd.symbol_pin import CmdAddSymbolPin
+from ..cmd.polyline import CmdAddPolyVtx
+from ..cmd.edge_pin import CmdAddEdgePin
 
 
 class DiagramSceneApiAddMixin:
@@ -91,11 +90,11 @@ class DiagramSceneApiAddMixin:
         """Add a pin to a block, and connect it to any wire or pin it is
         on. When undoable, this is one undo step."""
         host = asDiagramScene(self)
-        cmd = CmdAddBlockPin(parent, pin)
+        cmd = CmdAddEdgePin(parent, pin)
         with maybeUndoMacro(host.undo_stack, cmd.text(), undoable):
             cmdExec(host, cmd, undoable)
-            host.connectFixedNode(cmd.pin().node(), undoable)
-        return cmd.pin()
+            host.connectFixedNode(pin.node(), undoable)
+        return pin
 
     @checked
     def addSymbolPin(
@@ -107,5 +106,5 @@ class DiagramSceneApiAddMixin:
         """Add a pin to the symbol being edited. There is nothing to connect
         it to: a symbol has no wires."""
         host = asDiagramScene(self)
-        cmdExec(host, CmdAddSymbolPin(parent, pin), undoable)
+        cmdExec(host, CmdAddEdgePin(parent, pin), undoable)
         return pin

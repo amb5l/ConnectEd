@@ -32,7 +32,7 @@ from ConnectEd.widgets.graphics.items.tap       import TapItem
 from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 
 from ConnectEd.widgets.graphics.views.diagram.interaction.move import \
-    MoveBlockPinsInteraction, MoveInteraction
+    MoveEdgePinsInteraction, MoveInteraction
 
 HERE = QPointF(500, 500)
 Nets = list[tuple[str, list[tuple[float, float]]]]
@@ -259,7 +259,7 @@ def test_moving_a_block_pin_onto_and_off_a_pin(
     for y, joined in ((50, True), (100, False)):
         before = _nets(scene)
         with suppress_type_checks():
-            interaction = MoveBlockPinsInteraction(
+            interaction = MoveEdgePinsInteraction(
                 _FakeDiagramView(scene), block, [item], slide  # type: ignore[arg-type]
             )
             assert interaction.commit(QPointF(210, y))
@@ -462,7 +462,7 @@ def test_sliding_a_block_pin_round_the_edge(doc : HdlSchematicDiagramDoc) -> Non
     left, right = _pair(scene, 1)
     pin  = next(item for item in right.childItems() if isinstance(item, BlockPinItem))
     with suppress_type_checks():
-        interaction = MoveBlockPinsInteraction(
+        interaction = MoveEdgePinsInteraction(
             _FakeDiagramView(scene), right, [pin], True  # type: ignore[arg-type]
         )
         rect = right.sceneBoundingRect()

@@ -12,8 +12,8 @@ from ConnectEd.widgets.graphics.items.block     import BlockItem
 from ConnectEd.widgets.graphics.items.block_pin import BlockPinItem
 from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
 
-from ConnectEd.widgets.graphics.scenes.diagram.cmd.block_pin import \
-    CmdDeleteBlockPin
+from ConnectEd.widgets.graphics.scenes.diagram.cmd.edge_pin import \
+    CmdDeleteEdgePin
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_delete_block_pin_leaves_the_scene(
     pin   = BlockPinItem()
     scene.addItem(block)
     pin.setParentItem(block)
-    cmd = CmdDeleteBlockPin(block, pin)
+    cmd = CmdDeleteEdgePin(block, pin)
     cmd.redo()
     assert pin.scene() is None
     assert pin.parentItem() is None

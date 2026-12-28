@@ -11,8 +11,8 @@ from ....items.grip      import GripItem, MoveGripItem, ResizeGripItem
 from ....items.polyline  import PolySegItem, PolylineItem
 from ....items.text      import TextItem
 from ....items.label     import LabelItem
-from ....items.block     import BlockItem
 from ....items.block_pin import BlockPinItem
+from ....items.edge_pin  import EdgePinItem, edgePinParent
 from ....items.mixin     import ItemMixin
 
 from ..mouse import MouseModifier
@@ -21,7 +21,7 @@ from ..interaction.edit import EditAdjustPolySegInteraction, \
                                EditDuplicateInteraction
 
 from ..interaction.move import MoveInteraction,          \
-                               MoveBlockPinsInteraction, \
+                               MoveEdgePinsInteraction, \
                                MoveGripInteraction
 
 from .base                   import DiagramViewState
@@ -91,16 +91,16 @@ class DiagramViewStateIdle(DiagramViewState):
             elif isinstance(item, GripItem):
                 grips_at.append(item)
         # grips
-        # Alt on a block-pin grip still moves the pin, but leaves its wires.
+        # Alt on a pin grip still moves the pin, but leaves its wires.
         alt = bool(modifiers & MouseModifier.ALT)
         if len(grips_at) == 1:
             grip = grips_at[0]
             owner = grip.item() if grip.movable() else None
-            parent = owner.parentItem() if owner is not None else None
+            parent = edgePinParent(owner)
             pin_drag = (
                 isinstance(grip, MoveGripItem | ResizeGripItem)
-                and isinstance(owner, BlockPinItem)
-                and isinstance(parent, BlockItem)
+                and isinstance(owner, EdgePinItem)
+                and parent is not None
             )
             if not alt or pin_drag:
                 if grip.movable():
@@ -117,16 +117,16 @@ class DiagramViewStateIdle(DiagramViewState):
                         )
                     elif (
                         isinstance(grip, MoveGripItem | ResizeGripItem)
-                        and isinstance(owner, BlockPinItem)
-                        and isinstance(parent, BlockItem)
+                        and isinstance(owner, EdgePinItem)
+                        and parent is not None
                     ):
-                        pins = self.view._siblingBlockPins(
+                        pins = self.view._siblingEdgePins(
                             self.scene.selectedItems()
                         )
                         if owner not in pins:
                             pins = [owner]
                         self.interact(
-                            MoveBlockPinsInteraction(
+                            MoveEdgePinsInteraction(
                                 self.view, parent, pins, slide=not alt
                             ),
                             self.view.stateEditMovePins
@@ -169,15 +169,14 @@ class DiagramViewStateIdle(DiagramViewState):
             return
         items = self.scene.selectedItems()
         if items: # slide/move
-            pins = self.view._siblingBlockPins(items)
+            pins = self.view._siblingEdgePins(items)
             if pins:
                 # move pins
-                block = pins[0].parentItem()
-                if not isinstance(block, BlockItem):
-                    raise RuntimeError("Expected block parent")
+                if (parent := edgePinParent(pins[0])) is None:
+                    raise RuntimeError("Expected a pin that can be moved")
                 self.interact(
-                    MoveBlockPinsInteraction(
-                        self.view, block, pins, slide=not alt
+                    MoveEdgePinsInteraction(
+                        self.view, parent, pins, slide=not alt
                     ),
                     self.view.stateEditMovePins
                 )

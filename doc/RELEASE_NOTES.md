@@ -62,7 +62,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Copies of overlapping items, made with Duplicate or Copy and Paste, now overlap in the same way as the originals.
 - Undoing an AI tool's delete of an item's label now puts the label back on its item. Before, the diagram could not be saved afterwards.
 - Opening a file made by a newer version of ConnectEd, or one with parts that ConnectEd cannot read, now says so. Saving over such a file would delete those parts, so ConnectEd asks first and offers Save As. Files now record the version of their format, which is added the next time each file is saved.
-- **Place > Pin** in the symbol editor now adds a pin to the symbol. The pin follows the pointer round the outline until you click.
+- **Place > Pin** in the symbol editor now adds a pin to the symbol. The pin follows the pointer round the outline until you click. Drag a pin to move it round the outline, and press Delete to remove the selected pins.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.

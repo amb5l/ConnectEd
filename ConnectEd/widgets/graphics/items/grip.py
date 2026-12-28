@@ -174,8 +174,20 @@ class MoveGripItem(OriginGripShapeMixin, HandleGripItem):
         view : DiagramView,
         spos : QPointF
     ) -> list[QAction | QMenu]:
+        from .block_pin import BlockPinItem  # circular: these import grip
+        from .edge_pin  import edgePinParent
         if (item := self.item()) is None:
             raise TypeError("No item")
+        if edgePinParent(item) is not None:
+            # A pin's grips move it round the outline, as dragging does. A
+            # symbol has no wires for a slide to keep.
+            move = view.action("Move", lambda: view.editMovePins(item, slide=False))
+            if not isinstance(item, BlockPinItem):
+                return [move]
+            return [
+                view.action("Slide", lambda: view.editMovePins(item, slide=True)),
+                move
+            ]
         # QAction.triggered passes a checked flag, so the lambdas take no
         # parameters: a defaulted one (lambda i=item) would receive it.
         entries : list[QAction | QMenu] = [
@@ -208,15 +220,9 @@ class ResizeGripItem(MoveGripItem):
         view : DiagramView,
         spos : QPointF
     ) -> list[QAction | QMenu]:
-        from .block     import BlockItem     # circular: these import grip
-        from .block_pin import BlockPinItem
-        item = self.item()
-        if isinstance(item, BlockPinItem) and isinstance(item.parentItem(), BlockItem):
-            # A pin's grips move it along its block's edge, as dragging does.
-            return [
-                view.action("Slide", lambda: view.editMovePins(item, slide=True)),
-                view.action("Move", lambda: view.editMovePins(item, slide=False)),
-            ]
+        from .edge_pin import edgePinParent  # circular: it imports grip
+        if edgePinParent(self.item()) is not None:
+            return super().ctxMenuItems(view, spos)
         entries : list[QAction | QMenu] = [
             view.action("Resize", lambda: view.editMoveGrip(self, self.scenePos())),
         ]

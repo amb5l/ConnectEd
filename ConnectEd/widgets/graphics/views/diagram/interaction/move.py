@@ -22,7 +22,7 @@ from ....items.tap       import TapItem
 from ....items.port      import PortItem
 from ....items.gate      import GateItem
 from ....items.block     import BlockItem
-from ....items.block_pin import BlockPinItem
+from ....items.edge_pin  import EdgePinItem, EdgePinParentItem
 from ....items.symbol    import SymbolInstanceItem
 from ....items.net_label import NetLabelItem
 from ....items.rubber    import RubberItem, RubberJogItem, RubberLinkItem, \
@@ -708,14 +708,17 @@ class MoveInteraction(
         return other
 
 
-class MoveBlockPinsInteraction(
+class MoveEdgePinsInteraction(
     RubberPreviewMixin,
     PreviewStateMixin,
     DiagramInteraction,
 ):
+    """Move pins round the outline of a block, or of the symbol being edited.
+    A symbol has no wires, so nothing there is slid or connected."""
+
     # instance attributes
-    _block    : BlockItem
-    _pins     : list[BlockPinItem]  # first item is primary pin
+    _parent   : EdgePinParentItem
+    _pins     : list[EdgePinItem]  # first item is primary pin
     _slide    : bool                # true => retain connections
     _vacated  : list[tuple[SegmentItem, FixedNodeItem]]
     _loc_snap : EdgeLoc | None
@@ -723,16 +726,16 @@ class MoveBlockPinsInteraction(
 
     @checked
     def __init__(
-        self  : Self,
-        view  : DiagramView,
-        block : BlockItem,
-        pins  : list[BlockPinItem],
-        slide : bool = True
+        self   : Self,
+        view   : DiagramView,
+        parent : EdgePinParentItem,
+        pins   : list[EdgePinItem],
+        slide  : bool = True
     ) -> None:
         super().__init__(view)
-        self._block    = block
+        self._parent   = parent
         self._pins     = pins
-        self._slide    = slide
+        self._slide    = slide and isinstance(parent, BlockItem)
         self._vacated  = []
         self._loc_snap = None
         self._corner   = None
@@ -756,7 +759,7 @@ class MoveBlockPinsInteraction(
 
     def valid(self : Self) -> bool:
         return \
-            self._block is not None and \
+            self._parent is not None and \
             hasattr(self, "_pins") and \
             len(self._pins) > 0
 
@@ -764,16 +767,16 @@ class MoveBlockPinsInteraction(
         pos_snap = self._scene._snap(pos, snap) if snap is not None else pos
         primary = self._pins[0]
         loc_old = primary.loc()
-        loc_new = self._block.pos2loc(pos)
-        loc_new_snap = self._block.pos2loc(pos_snap)
-        offset = self._block.locDelta(loc_old, loc_new_snap)
-        snap_pressure = self._block.locDelta(loc_new, loc_new_snap)
+        loc_new = self._parent.pos2loc(pos)
+        loc_new_snap = self._parent.pos2loc(pos_snap)
+        offset = self._parent.locDelta(loc_old, loc_new_snap)
+        snap_pressure = self._parent.locDelta(loc_new, loc_new_snap)
         corner = +1 if snap_pressure > 0 else -1 if snap_pressure < 0 else 0
         if loc_new_snap == self._loc_snap and corner == self._corner:
             return  # filter redundant updates
         self._pins[0].setLoc(loc_new_snap)
         for pin in self._pins[1:]:
-            pin.setLoc(self._block.locOffset(pin.loc(), offset, corner))
+            pin.setLoc(self._parent.locOffset(pin.loc(), offset, corner))
         if self._slide:
             self._updateJogs()
         self._loc_snap = loc_new_snap
@@ -791,17 +794,12 @@ class MoveBlockPinsInteraction(
             vacated = list(self._vacated)
             self._previewRestore()
             self._undo_stack.setIndex(0)
-            with undoMacro(self._scene.undo_stack, "editMoveBlockPins"):
+            with undoMacro(self._scene.undo_stack, "editMoveEdgePins"):
                 free_nodes = _detachByNode(self._scene, vacated)
-                self._scene.editMoveBlockPins(
-                    self._block,
-                    self._pins,
-                    after,
-                    before,
-                    undoable=True
-                )
-                for pin in self._pins:
-                    self._scene.connectFixedNode(pin.node(), undoable=True)
+                self._scene.editMoveEdgePins(after, before, undoable=True)
+                if isinstance(self._parent, BlockItem):
+                    for pin in self._pins:
+                        self._scene.connectFixedNode(pin.node(), undoable=True)
                 self._scene.cullRedundantNodes(free_nodes, undoable=True)
             return True
         rubber_lines = [
@@ -811,7 +809,7 @@ class MoveBlockPinsInteraction(
         mobile = {pin.node() for pin in self._pins}
         self._previewRestore()
         self._undo_stack.setIndex(0)
-        with undoMacro(self._scene.undo_stack, "editMoveBlockPins"):
+        with undoMacro(self._scene.undo_stack, "editMoveEdgePins"):
             if rubber_segs:
                 self._scene.editDelete(rubber_segs, undoable=True)
             for pin in self._pins:
@@ -820,13 +818,7 @@ class MoveBlockPinsInteraction(
                     seg for seg in node.segments()
                     if seg.otherNode(node) not in mobile
                 ], node, undoable=True)
-            self._scene.editMoveBlockPins(
-                self._block,
-                self._pins,
-                after,
-                before,
-                undoable=True
-            )
+            self._scene.editMoveEdgePins(after, before, undoable=True)
             for line in rubber_lines:
                 self._scene.addSegment(line.p1(), line.p2(), undoable=True)
             for pin in self._pins:
@@ -838,15 +830,15 @@ class MoveBlockPinsInteraction(
         self._previewRestore()
         self._undo_stack.setIndex(0)
 
-    def _previewTargets(self : Self) -> list[BlockPinItem]:
+    def _previewTargets(self : Self) -> list[EdgePinItem]:
         return self._pins
 
-    def _previewSaveTarget(self : Self, target : BlockPinItem) -> EdgeLoc:
+    def _previewSaveTarget(self : Self, target : EdgePinItem) -> EdgeLoc:
         return target.loc()
 
     def _previewRestoreTarget(
         self   : Self,
-        target : BlockPinItem,
+        target : EdgePinItem,
         state  : EdgeLoc
     ) -> None:
         target.setLoc(state)
