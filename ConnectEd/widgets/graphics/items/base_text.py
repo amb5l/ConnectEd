@@ -840,12 +840,12 @@ class TextRendererMixin(ItemShapeMixin):
         widget  : QWidget                  | None
     ) -> None:
         """
-        Paint method override for selected state.
+        Paint method override for selected state. There is no widget when the
+        scene is drawn to an image.
         """
         if not isinstance(self, QGraphicsItem) \
         or not isinstance(painter, QPainter) \
-        or not isinstance(option, QStyleOptionGraphicsItem) \
-        or not isinstance(widget, QWidget):
+        or not isinstance(option, QStyleOptionGraphicsItem):
             raise TypeError("Bad arguments")
         option.state &= ~QStyle.StateFlag.State_Selected
         qtItemClass(self).paint(self, painter, option, widget)
@@ -971,11 +971,11 @@ class TextLineRenderer(TextRendererMixin, QGraphicsSimpleTextItem):
         widget  : QWidget                  | None
     ) -> None:
         """
-        Paint method override for selected state with clipping.
+        Paint method override for selected state with clipping. There is no
+        widget when the scene is drawn to an image.
         """
         if not isinstance(painter, QPainter) \
-        or not isinstance(option, QStyleOptionGraphicsItem) \
-        or not isinstance(widget, QWidget):
+        or not isinstance(option, QStyleOptionGraphicsItem):
             raise TypeError("Bad arguments")
         option.state &= ~QStyle.StateFlag.State_Selected
         painter.save()
