@@ -51,6 +51,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - Dragging a selection rectangle with Shift now adds to the selection, and with Ctrl toggles the items inside it. Before, both dropped the existing selection first.
 - Alt+click, where items overlap, now lets you choose which one to select. Before, choosing one failed with an error. Pressing Esc leaves the selection as it was.
 - Each window now keeps its zoom and position when you switch to another window and back, or minimize, restore or maximize it. Before, it went back to showing the whole sheet.
+- Dragging a label now moves it with the pointer when its item is rotated or mirrored, as every input port is, and it lands where you drop it. Before, it could move the wrong way.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.

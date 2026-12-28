@@ -140,19 +140,19 @@ class ItemTransformMixin:
         dx   : float,
         dy   : float
     ) -> None:
-        """Move item by scene offset, accounting for parent scene rotation."""
+        """Move item by a scene offset, however its parents are rotated or
+        mirrored."""
         if not isinstance(self, QGraphicsItem):
             raise TypeError("Bad host")
-        a = self.parentSceneRotation()
-        match a:
-            case 0   : QGraphicsItem.moveBy(self,  dx,  dy)
-            case 90  : QGraphicsItem.moveBy(self,  dy, -dx)
-            case 180 : QGraphicsItem.moveBy(self, -dx, -dy)
-            case 270 : QGraphicsItem.moveBy(self, -dy,  dx)
-            case _   :
-                transform = QTransform().rotate(-a)
-                rotated_offset = transform.map(QPointF(dx, dy))
-                QGraphicsItem.moveBy(self, rotated_offset.x(), rotated_offset.y())
+        if (parent := self.parentItem()) is not None:
+            t = parent.sceneTransform()
+            # An offset has no position, so leave out the translation
+            turn, _ok = QTransform(
+                t.m11(), t.m12(), t.m21(), t.m22(), 0.0, 0.0
+            ).inverted()
+            offset = turn.map(QPointF(dx, dy))
+            dx, dy = offset.x(), offset.y()
+        QGraphicsItem.moveBy(self, dx, dy)
 
     @checked
     def rotateCW(self : Self) -> None:

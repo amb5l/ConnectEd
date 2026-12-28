@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-27).** #31 to #36, #38 to #52, #57 to #61, #63 to #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-28).** #31 to #36, #38 to #52, #55, #57 to #61, #63 to #69, #72 and #73 are fixed, and #37 and #53 in part. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -84,7 +84,7 @@ I reproduced these by script, using a real window on Qt's offscreen platform. Bu
 | 52† | [api/edit.py:84](../ConnectEd/widgets/graphics/views/diagram/api/edit.py#L84) | Duplicate (menu and Ctrl+D) does nothing and leaves the view swallowing clicks until Esc. Ctrl+drag raises if the selection includes a label. **Fixed:** Duplicate holds a copy at the mouse until you click, as Ctrl+drag does. Labels go with their item. It is greyed out when nothing selected can be duplicated. |
 | 53† | [menu_bar/\_\_init\_\_.py:185](../ConnectEd/widgets/window/menu_bar/__init__.py#L185), `state/place.py:339`, [symbol_pin.py:81](../ConnectEd/widgets/graphics/items/symbol_pin.py#L81) | **No pin can be added to a symbol.** The symbol editor shows the diagram's Place menu, the Pin action raises if triggered directly, and right-clicking an existing pin raises `NameError`. **Partly fixed:** the symbol editor has its own Place menu, and right-clicking a pin works. Placing a pin still raises: it needs an interaction like the block pin's. |
 | 54 | (missing) | **No symbol can be placed from the UI or over MCP.** Instances come only from loading or pasting. REVIEW.md says this "appears to be missing"; it is. |
-| 55† | [interaction/move.py:588](../ConnectEd/widgets/graphics/views/diagram/interaction/move.py#L588) | Dragging a label on a rotated item previews in the wrong direction. This affects every input port, since they are placed at 180°. On a mirrored item it also lands wrongly. |
+| 55† | [interaction/move.py:588](../ConnectEd/widgets/graphics/views/diagram/interaction/move.py#L588) | Dragging a label on a rotated item previews in the wrong direction. This affects every input port, since they are placed at 180°. On a mirrored item it also lands wrongly. **Fixed:** The label follows the pointer and lands there. So does one moved by its centre handle, which went wrong in the same way. |
 | 56† | `items/mixin/handle.py` | Rotated rectangles cannot be resized correctly from their handles. Ellipses use the same code. |
 | 57† | [views/diagram/\_\_init\_\_.py:91](../ConnectEd/widgets/graphics/views/diagram/__init__.py#L91) | Zoom and pan are reset each time a window is shown again, including after switching windows. Worth confirming on a real desktop. **Fixed:** Confirmed. A view is fitted to the sheet only when its window opens. The status bar shows the zoom of the active window. |
 | 58† | `graphics/query.py:106` | Edit > Query raises when an item is selected. **Fixed.** Every kind of value is shown as text, as in the Properties dialog, and the window is read-only. A second error, raised when a diagram was closed after using Query, is fixed too. |

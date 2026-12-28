@@ -468,7 +468,7 @@ class BaseTextItem(
         origin_name = self.origin().value
         handle_name = id.value
         if handle_name == RectHandleId.MIDDLE_CENTER.value:
-            self.moveBy(pd.x(), pd.y())
+            self.moveBy(d.x(), d.y())  # takes a scene offset
             return
 
         def _nudge(

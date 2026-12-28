@@ -1,4 +1,4 @@
-"""Mouse gestures in a diagram, as a user makes them (review December #60)."""
+"""Mouse gestures in a diagram, as a user makes them (review December #55, #60)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,12 @@ from ConnectEd.scripting import Window
 
 from ConnectEd.widgets.menu import Menu
 
+from ConnectEd.widgets.graphics.items.port      import PortItem
 from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
+
+from ConnectEd.widgets.graphics.views.diagram   import DiagramView
+
+from ConnectEd.widgets.graphics.views.diagram.interaction.move import MoveInteraction
 
 from .context_menu import _newDiagramView
 
@@ -69,3 +74,43 @@ def validateMouse(window : Window) -> None:
     QApplication.processEvents()
     view.state.mouseLeftClick(*view._mouseArgs())  # not a double click
     assert view._zoom == zoom
+
+    _validateLabelDrag(view)
+
+
+def _validateLabelDrag(view : DiagramView) -> None:
+    """The label of an input port, which is turned by 180 degrees, follows
+    the pointer and stays where it is dropped. So does a mirrored one."""
+    scene    = view.scene()
+    viewport = view.viewport()
+    assert scene is not None and viewport is not None
+    left = Qt.MouseButton.LeftButton
+    for y, rotation, mirror in ((600, 180.0, False), (700, 90.0, True)):
+        port = PortItem()
+        port.setName("clock")
+        port.setPos(QPointF(600, y))
+        port.setRotation(rotation)
+        port.setMirrorH(mirror)
+        scene.addItems([port], undoable=True)
+        scene.clearSelection()
+        QApplication.processEvents()
+        [label] = port.labelItems()
+        before = label.scenePos()
+        middle = label.sceneBoundingRect().center()
+        start  = view.mapFromScene(middle)
+        end    = view.mapFromScene(middle + QPointF(100, 60))
+        QTest.mousePress(viewport, left, pos=start)
+        for step in (1, 2, 3, 4):
+            QTest.mouseMove(viewport, start + (end - start) * step / 4)
+            QApplication.processEvents()
+        drag = view.interaction
+        assert isinstance(drag, MoveInteraction), "the drag did not start"
+        # it is measured from where the pointer was when the drag began
+        moved = view._snap(view.mapToScene(end)) - drag._ipos
+        assert moved.manhattanLength() > 100
+        error = label.scenePos() - before - moved
+        assert error.manhattanLength() < 0.01, f"preview is out by {error}"
+        QTest.mouseRelease(viewport, left, pos=end)
+        QApplication.processEvents()
+        error = label.scenePos() - before - moved
+        assert error.manhattanLength() < 0.01, f"drop is out by {error}"

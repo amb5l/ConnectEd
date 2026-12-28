@@ -665,7 +665,8 @@ class MoveInteraction(
         for item in self._items:
             if isinstance(item, SegmentItem):
                 continue  # geometry follows endpoint nodes via onGeometryChanged
-            item.setPos(item.pos() + offset)
+            # not setPos, which is in the parent's own directions
+            item.moveBy(offset.x(), offset.y())
 
     def _previewTargets(self : Self) -> list[Any]:
         return [
