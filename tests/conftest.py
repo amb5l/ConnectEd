@@ -5,7 +5,8 @@
   integration tests inherit this through the environment of their subprocess.
 - One ``ConnectEdApp`` exists for the whole session. Qt allows a single
   application object per process, so fixtures must reuse this one rather
-  than create their own.
+  than create their own. It draws nothing on the screen, unless
+  ``CONNECTED_TEST_SHOW=1`` is set.
 """
 
 import os
@@ -21,6 +22,7 @@ if str(_tests_dir) not in sys.path:
     sys.path.insert(0, str(_tests_dir))
 
 # Before any ConnectEd import, so nothing can read the real store first.
+from launch                  import showWindows       # noqa: E402
 from ConnectEd.core.settings import SETTINGS_DIR_ENV  # noqa: E402
 
 _settings_dir = tempfile.mkdtemp(prefix="connected-test-settings-")
@@ -39,6 +41,10 @@ def _connect_ed_app_instance():
 
     app = QApplication.instance()
     if app is None:
-        app = ConnectEdApp()
+        with pytest.MonkeyPatch.context() as patch:
+            # Only for this process: launch.py hides the ones that tests start
+            if "QT_QPA_PLATFORM" not in os.environ and not showWindows():
+                patch.setenv("QT_QPA_PLATFORM", "offscreen")
+            app = ConnectEdApp()
     assert isinstance(app, ConnectEdApp), "another QApplication was created first"
     yield app

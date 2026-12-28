@@ -2,10 +2,8 @@
 
 import asyncio
 import json
-import os
 import socket
 import subprocess
-import sys
 import time
 import httpx2
 import pytest
@@ -14,9 +12,9 @@ from typing          import Any
 from collections.abc import Iterator
 from pathlib         import Path
 
-from mcp import Client
+from launch import command, environment
+from mcp    import Client
 
-from ConnectEd.core.settings    import SETTINGS_DIR_ENV
 from mcp.client.streamable_http import streamable_http_client
 
 _START_TIMEOUT = 60.0
@@ -33,17 +31,12 @@ def _freePort() -> int:
 def app(tmp_path : Path) -> Iterator[tuple[subprocess.Popen, int, Path]]:
     """A running app serving MCP on a free port, with its own settings."""
     port = _freePort()
-    env  = dict(os.environ)
-    env[SETTINGS_DIR_ENV] = str(tmp_path)
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH", "")]
-    )
     process = subprocess.Popen(
-        [
-            sys.executable, "-m", "ConnectEd.main",
+        command(
+            "-m", "ConnectEd.main",
             "--nosplash", "--dev", "--mcp", "--mcp-port", str(port),
-        ],
-        env    = env,
+        ),
+        env    = environment(tmp_path),
         cwd    = tmp_path,
         stdout = subprocess.DEVNULL,
         stderr = subprocess.DEVNULL,

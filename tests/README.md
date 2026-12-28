@@ -35,6 +35,38 @@ python -m pytest -m slow tests/unit/widgets/test_text_item_geometry.py --save-ds
 
 `tests/fixtures/dsn/gen_text_permutations.py` does the same.
 
+## Windows on your screen
+
+Tests do not put windows on your screen or take the keyboard, so you can keep
+working while they run.
+
+- **Unit tests** use Qt's `offscreen` platform, which draws no windows.
+- **Integration tests** start the real program, with real windows. They do it
+  through [`tests/launch.py`](launch.py), which on Windows gives the program a
+  desktop of its own that is not displayed. Linux and macOS have no such
+  desktop, so there the windows do appear.
+
+To watch the tests, set `CONNECTED_TEST_SHOW` to `1`:
+
+```powershell
+$env:CONNECTED_TEST_SHOW = "1"
+.venv\Scripts\python.exe -m pytest tests/integration/
+Remove-Item Env:CONNECTED_TEST_SHOW
+```
+
+**When you write a test, or a script to try something out**, never start
+ConnectEd directly. In a test, pass `launch.command(...)` and
+`launch.environment(...)` to `subprocess`, or use `runScript`
+(`tests/integration/scripted.py`). For a script, use the command line:
+
+```powershell
+.venv\Scripts\python.exe tests/launch.py my_script.py
+.venv\Scripts\python.exe tests/launch.py -m ConnectEd.main --nosplash
+```
+
+This also gives the program temporary settings, so yours are not changed. The
+clipboard is still shared with your desktop: do not write to it in a test.
+
 ## Isolation
 
 - **Settings.** `tests/conftest.py` sets `CONNECTED_SETTINGS_DIR` to a
@@ -63,12 +95,12 @@ process, so each test runs its own file as a subprocess
 directory. To run one directly and watch it:
 
 ```powershell
-$env:PYTHONPATH = ".;tests"
-.venv\Scripts\python.exe tests/integration/test_scripted_gui.py
+$env:CONNECTED_TEST_SHOW = "1"
+.venv\Scripts\python.exe tests/launch.py tests/integration/test_scripted_gui.py
 ```
 
 If a scripted test fails, `main()` shuts the app down and re-raises the
 exception, so you get a normal traceback and a non-zero exit code.
 
-The GUI test needs a real display: modal dialogs never become active on
-Qt's `offscreen` platform.
+The GUI test needs real windows: modal dialogs never become active on
+Qt's `offscreen` platform. They do on the hidden desktop.

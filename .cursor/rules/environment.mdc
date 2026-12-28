@@ -35,7 +35,7 @@ python -m venv .venv
 
 ## Tests
 
-Run from repository root. See `tests/README.md` for details.
+Run from repository root. See `tests/README.md` for details, and `AGENTS.md` for how to start ConnectEd without disturbing the user.
 
 ```powershell
 .venv\Scripts\python.exe tests/run_tests.py

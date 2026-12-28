@@ -5,20 +5,16 @@ fresh process: one ``QApplication``, its own command line, and a clean exit.
 Each script runs with settings and its log file in a temporary directory, so
 a test never touches the user's preferences or writes into the repository.
 Scripts run with ``--dev``, so a script that fails with unsaved changes
-exits without waiting for an answer to the save prompt.
+exits without waiting for an answer to the save prompt. ``launch.py`` keeps
+its windows off the user's desktop.
 """
 
-import os
 import subprocess
-import sys
 
 from collections.abc import Sequence
 from pathlib         import Path
 
-from ConnectEd.core.settings import SETTINGS_DIR_ENV
-
-_TESTS_DIR = Path(__file__).resolve().parents[1]
-_REPO_DIR  = _TESTS_DIR.parent
+from launch import command, environment
 
 
 def runScript(
@@ -29,16 +25,10 @@ def runScript(
 ) -> str:
     """Run ``script`` with Python and ``args``; fail with its output if it
     exits non-zero. Returns its stdout and stderr."""
-    env = dict(os.environ)
-    env[SETTINGS_DIR_ENV] = str(work_dir)
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(_REPO_DIR), str(_TESTS_DIR), env.get("PYTHONPATH", "")]
-    )
-    env["PYTHONUNBUFFERED"] = "1"
     result = subprocess.run(
-        [sys.executable, str(script), *args],
+        command(str(script), *args),
         cwd            = work_dir,
-        env            = env,
+        env            = environment(work_dir),
         capture_output = True,
         text           = True,
         timeout        = timeout,

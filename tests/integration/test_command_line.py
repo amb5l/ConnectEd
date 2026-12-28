@@ -1,32 +1,26 @@
 """The real program acts on its command line (review December #67)."""
 
 import json
-import os
 import subprocess
-import sys
 import time
 
 import pytest
 
 from pathlib import Path
 
-from mcp import Client
+from launch import command, environment
+from mcp    import Client
 
 from integration.test_mcp_app import _call, _freePort, _run
-
-from ConnectEd.core.settings import SETTINGS_DIR_ENV
 
 _REPO_DIR = Path(__file__).resolve().parents[2]
 _TIMEOUT  = 60.0
 
 
 def _start(work_dir : Path, *args : str) -> subprocess.Popen:
-    env = dict(os.environ)
-    env[SETTINGS_DIR_ENV] = str(work_dir)
-    env["PYTHONPATH"] = os.pathsep.join([str(_REPO_DIR), env.get("PYTHONPATH", "")])
     return subprocess.Popen(
-        [sys.executable, "-m", "ConnectEd.main", *args],
-        env    = env,
+        command("-m", "ConnectEd.main", *args),
+        env    = environment(work_dir),
         cwd    = work_dir,
         stdout = subprocess.DEVNULL,
         stderr = subprocess.PIPE,
