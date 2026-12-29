@@ -35,6 +35,7 @@ class NodeState(StrEnum):
     UNCONNECTED = "unconnected"
     CONNECTED   = "connected"
     JUNCTION    = "junction"
+    NO_CONNECT  = "no_connect"
 
 
 class NodeItem(
@@ -49,7 +50,7 @@ class NodeItem(
     _JUNCTION_THRESHOLD : int
 
     # instance attributes
-    _state : NodeState
+    _state : NodeState  # from the connections alone: see state()
 
     @checked
     def __init__(self : Self, parent : QGraphicsItem | None = None) -> None:
@@ -70,6 +71,15 @@ class NodeItem(
             NodeState.CONNECTED   if n >= 1 else \
             NodeState.UNCONNECTED
         self.onSceneChanged()  # update pen, brush and graphics
+
+    def state(self : Self) -> NodeState:
+        """What to draw."""
+        return self._state
+
+    @withScene
+    def refresh(self : Self, scene : DiagramScene) -> None:
+        """Draw it again, as its state may have changed."""
+        self.onSceneChanged(scene)
 
     def degree(self : Self) -> int:
         from ..scenes.diagram import DiagramScene
@@ -124,12 +134,12 @@ class NodeItem(
 
     @override
     def _resourceKey(self : Self) -> tuple[NodeState, bool]:
-        return (self._state, self.isSelected())
+        return (self.state(), self.isSelected())
 
     @override
     def _updateGraphics(self : Self, scene : DiagramScene) -> None:
         self.setPath(
-            scene.resources.path(self.resourcesName(), self._state)
+            scene.resources.path(self.resourcesName(), self.state())
         )
 
 
@@ -169,6 +179,16 @@ class FreeNodeItem(NodeItem):
 
 class FixedNodeItem(NodeItem):
     _JUNCTION_THRESHOLD = 2
+
+    @override
+    def state(self : Self) -> NodeState:
+        """A pin marked no connect shows it even with a wire on it, so that the
+        mistake can be seen."""
+        from .port_pin import PortPinMixin
+        parent = self.parentItem()
+        if isinstance(parent, PortPinMixin) and parent.nc():
+            return NodeState.NO_CONNECT
+        return super().state()
 
     @override
     @checked

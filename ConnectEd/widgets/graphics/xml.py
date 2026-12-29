@@ -186,6 +186,13 @@ def toXmlProperties(obj : PropertiesMixin, xw : QXmlStreamWriter) -> None:
     _writeDefaultedProperties(obj, xw, state.by_tag.get(tag, {}))
 
 
+def _hasDeclaredDefault(prop : Property) -> bool:
+    """Whether the value is the default that the property declares. A file
+    older than the property leaves it out, and that is no cause to warn."""
+    value = prop.value(raw=True)
+    return value is not None and prop.default() == value
+
+
 def _applyXmlDefaults(
     obj   : PropertiesMixin,
     state : XmlDefaults,
@@ -207,7 +214,7 @@ def _applyXmlDefaults(
                     f"{tag} default {name}={defaults[name]!r} "
                     f"disagrees with {code!r}"
                 )
-        elif name not in attrs:
+        elif name not in attrs and not _hasDeclaredDefault(prop):
             logger().warning(
                 f"{tag} omits {name}, which has no default"
             )

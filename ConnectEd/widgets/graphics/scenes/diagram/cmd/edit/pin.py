@@ -48,6 +48,30 @@ class CmdEditPortPin(CmdSceneItem[PortPinMixin]):
         self._item.setDirection(self._before.direction)
 
 
+class CmdEditPinNc(CmdSceneItem[PortPinMixin]):
+    _before : bool
+    _after  : bool
+
+    @checked
+    def __init__(
+        self   : Self,
+        scene  : DiagramScene,
+        item   : PortPinMixin,
+        enable : bool
+    ) -> None:
+        super().__init__(scene, item)
+        self._before = item.nc()
+        self._after  = enable
+
+    @checked
+    def redo(self : Self) -> None:
+        self._item.setNc(self._after)
+
+    @checked
+    def undo(self : Self) -> None:
+        self._item.setNc(self._before)
+
+
 class CmdEditPinDot(CmdSceneItem[PortPinPathItem]):
     _before : bool
     _after  : bool

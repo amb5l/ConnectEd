@@ -13,9 +13,11 @@ class ThemePalette:
     FreeNodeUnconnected  : QColor
     FreeNodeConnected    : QColor
     FreeNodeJunction     : QColor
+    FreeNodeNoConnect    : QColor
     FixedNodeUnconnected : QColor
     FixedNodeConnected   : QColor
     FixedNodeJunction    : QColor
+    FixedNodeNoConnect   : QColor
     SegmentUnresolved    : QColor
     SegmentScalar        : QColor
     SegmentVector        : QColor
@@ -121,9 +123,11 @@ palette_dark = ThemePalette(
     FreeNodeUnconnected  = bright_yellow,
     FreeNodeConnected    = bright_yellow,
     FreeNodeJunction     = bright_red,
+    FreeNodeNoConnect    = bright_red,
     FixedNodeUnconnected = bright_yellow,
     FixedNodeConnected   = bright_yellow,
     FixedNodeJunction    = bright_red,
+    FixedNodeNoConnect   = bright_red,
     SegmentUnresolved    = dark_green,
     SegmentScalar        = dark_green,
     SegmentVector        = dark_green,
@@ -193,9 +197,11 @@ palette_light_mono = ThemePalette(
     FreeNodeUnconnected  = black,
     FreeNodeConnected    = black,
     FreeNodeJunction     = black,
+    FreeNodeNoConnect    = black,
     FixedNodeUnconnected = black,
     FixedNodeConnected   = black,
     FixedNodeJunction    = black,
+    FixedNodeNoConnect   = black,
     SegmentUnresolved    = black,
     SegmentScalar        = black,
     SegmentVector        = black,

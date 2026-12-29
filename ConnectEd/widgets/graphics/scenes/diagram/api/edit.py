@@ -35,7 +35,8 @@ from ..host import asDiagramScene
 
 from ..cmd.edge_pin import CmdDeleteEdgePin, CmdMoveEdgePins
 
-from ..cmd.edit.pin        import CmdEditPortPin, CmdEditPinDot, CmdEditPinClk
+from ..cmd.edit.pin        import CmdEditPortPin, CmdEditPinNc, \
+                                 CmdEditPinDot, CmdEditPinClk
 from ..cmd.edit.origin     import CmdEditOrigin
 from ..cmd.edit.polyline   import CmdEditPolylineClosed, CmdEditPolySeg
 from ..cmd.edit.text       import CmdEditText
@@ -341,6 +342,17 @@ class DiagramSceneApiEditMixin:
     ) -> None:
         host = asDiagramScene(self)
         cmd = CmdEditPortPin(host, item, name, direction)
+        cmdExec(host, cmd, undoable)
+
+    @checked
+    def editPinNc(
+        self     : Self,
+        item     : PortPinMixin,
+        enable   : bool,
+        undoable : bool = False
+    ) -> None:
+        host = asDiagramScene(self)
+        cmd = CmdEditPinNc(host, item, enable)
         cmdExec(host, cmd, undoable)
 
     @checked

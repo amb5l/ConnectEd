@@ -36,6 +36,7 @@ class SymbolPinItem(ItemEdgeLocChildMixin, PortPinPathItem):
     # properties (X, Y, Rotation, MirrorH, MirrorV) that a gate pin has.
     _PROPERTIES = \
         PortPinMixin._PROPERTIES | \
+        PortPinMixin._PROPERTIES_NC | \
         PortPinPathItem._PROPERTIES_DOT_CLK | \
         ItemEdgeLocChildMixin._PROPERTIES
     _LABELS = {
@@ -90,7 +91,21 @@ class SymbolPinItem(ItemEdgeLocChildMixin, PortPinPathItem):
                         item=self, enable=not self._clock
                     ),
                     checked=self._clock
+                ),
+                view.action(
+                    "No Connect",
+                    lambda: view.editPinNc(item=self, enable=not self._nc),
+                    checked=self._nc
                 )
             ]
         else:
-            return []
+            # The pins of a placed symbol follow its definition, and are not
+            # saved with the diagram, so this only shows the definition's mark.
+            return [
+                view.action(
+                    "No Connect",
+                    lambda: None,
+                    checked=self._nc,
+                    enabled=False
+                )
+            ]

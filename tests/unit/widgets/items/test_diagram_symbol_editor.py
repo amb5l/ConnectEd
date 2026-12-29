@@ -171,7 +171,9 @@ def test_a_pin_has_a_context_menu_in_the_symbol_editor(
     )
     view = SymbolView(editor.scene)
     [pin] = [i for i in editor.scene.items() if isinstance(i, SymbolPinItem)]
-    assert [a.text() for a in pin.ctxMenuItems(view, QPointF())] == ["Dot", "Clock"]
+    assert [a.text() for a in pin.ctxMenuItems(view, QPointF())] == [
+        "Dot", "Clock", "No Connect"
+    ]
     view.setScene(None)
 
 

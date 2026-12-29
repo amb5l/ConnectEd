@@ -622,6 +622,11 @@ class DiagramSceneResources:
             case NodeState.JUNCTION:
                 # circle
                 path.addEllipse(QRectF(-size/2, -size/2, size, size))
+            case NodeState.NO_CONNECT:
+                path.moveTo(-size/2, -size/2)
+                path.lineTo(size/2, size/2)
+                path.moveTo(size/2, -size/2)
+                path.lineTo(-size/2, size/2)
             case _:
                 raise ValueError(f"Invalid node state: {state}")
         return path

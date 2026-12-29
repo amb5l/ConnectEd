@@ -37,6 +37,10 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 **File > Page Setup...** changes the size of the sheet, for example from A4 to A3. Choose a standard size, A4 to A0 or A to E, in landscape or portrait, or give a width and height of your own. The items stay where they are. The change is one step in the undo history.
 
+### Marking ports and pins no connect
+
+The right-click menu of a port, a block pin, or a pin in the symbol editor now has **No Connect**, with a tick when it is on. Use it to mark a port or pin that you mean to leave unconnected. The mark is saved with the diagram or symbol, and is also in the **Properties** dialog. It is off to begin with. A cross is drawn on the end of a marked port or pin, and stays there if you connect a wire to it, so that you can see the mistake. Nets are worked out as before. The pins of a placed symbol show the mark set in the symbol editor.
+
 ### Fixes
 
 - An installed copy of ConnectEd now has its icons, fonts and primitives library, and starts with the `connected` command.

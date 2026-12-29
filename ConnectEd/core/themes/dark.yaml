@@ -62,9 +62,11 @@ presets:
   FreeNodeUnconnected  : highlight
   FreeNodeConnected    : highlight
   FreeNodeJunction     : rose
+  FreeNodeNoConnect    : max_red
   FixedNodeUnconnected : highlight
   FixedNodeConnected   : highlight
   FixedNodeJunction    : rose
+  FixedNodeNoConnect   : max_red
   SegmentUnresolved    : highlight
   SegmentScalar        : mint
   SegmentVector        : mint
@@ -155,6 +157,14 @@ items:
       fill:
         color : '@FreeNodeJunction'
         style : SolidPattern
+    no_connect:
+      line:
+        color : '@FreeNodeNoConnect'
+        width : 1
+        style : SolidLine
+      fill:
+        color : '@FreeNodeNoConnect'
+        style : NoBrush
   FixedNode:
     size : 3
     unconnected:
@@ -181,6 +191,14 @@ items:
       fill:
         color : '@FreeNodeJunction'
         style : SolidPattern
+    no_connect:
+      line:
+        color : '@FixedNodeNoConnect'
+        width : 1
+        style : SolidLine
+      fill:
+        color : '@FixedNodeNoConnect'
+        style : NoBrush
   Segment:
     line:
       unresolved:

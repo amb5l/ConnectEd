@@ -70,6 +70,11 @@ class PortItem(ItemTransformMixin, PortPinLineItem):
                 "Rotate CCW", lambda: view.editRotateCCW(items=[self]), shortcut="["
             ),
             view.action("Edit...", lambda: view.editPort(self)),
+            view.action(
+                "No Connect",
+                lambda: view.editPinNc(item=self, enable=not self._nc),
+                checked=self._nc
+            ),
             view.separator(),
             view.action("Properties...", lambda: view.editItemProperties(self))
         ]

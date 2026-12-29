@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from ....scenes.diagram   import DiagramScene
     from ....items.grip       import GripItem
     from ....items.text       import TextItem
-    from ....items.port_pin   import PortPinPathItem
+    from ....items.port_pin   import PortPinMixin, PortPinPathItem
     from ....items.symbol_pin import SymbolPinItem
 
 
@@ -347,6 +347,18 @@ class DiagramViewApiEditMixin:
     ) -> None:
         host = asDiagramView(self)
         host.state.go(host.stateEditBlockPin, [item])
+
+    @withScene
+    @checked
+    def editPinNc(
+        self   : Self,
+        scene  : DiagramScene,
+        item   : PortPinMixin,
+        enable : bool
+    ) -> None:
+        if enable == item.nc():
+            return
+        scene.editPinNc(item, enable, undoable=True)
 
     @withScene
     @checked

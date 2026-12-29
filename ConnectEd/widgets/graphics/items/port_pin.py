@@ -75,13 +75,25 @@ class PortPinMixin(FunctionalItem, PrimaryItemMixin):
                 setter = lambda self, value: self.setComment(value)
             )
         }
+    # Not for gate pins, which are not saved.
+    _PROPERTIES_NC = {
+        "No Connect" : PropertySpec["PortPinMixin"](
+            kind    = DataKind.BOOL,
+            worthy  = lambda self: self.nc(),
+            default = lambda self: False,
+            getter  = lambda self: self.nc(),
+            setter  = lambda self, value: self.setNc(value),
+            tip     = "Do not connect"
+        )
+    }
 
     # instance attributes
-    _node      : FixedNodeItem
-    _arrow     : PortPinArrowItem
+    _node      : FixedNodeItem     # associated node instance
+    _arrow     : PortPinArrowItem  # associated arrow instance
     _name      : str
     _direction : Direction
     _comment   : str
+    _nc        : bool              # no connect
     _bus       : bool
 
     @checked
@@ -97,6 +109,7 @@ class PortPinMixin(FunctionalItem, PrimaryItemMixin):
         # Unbound Qt __init__; parent may be None and set later (XML load).
         qtItemClass(self).__init__(self, parent)
         # node
+        self._nc = False  # the node asks for it
         self._node = FixedNodeItem(parent=self)
         self._node.setPos(self._NODE_POS, 0)
         # arrow
@@ -176,6 +189,18 @@ class PortPinMixin(FunctionalItem, PrimaryItemMixin):
         if isinstance(self, PropertiesMixin):
             self.properties["Comment"].notify()
 
+    def nc(self : Self) -> bool:
+        """Whether this is marked no connect: deliberately left unconnected."""
+        return self._nc
+
+    @checked
+    def setNc(self : Self, value : bool) -> None:
+        self._nc = value
+        self._node.refresh()
+        if isinstance(self, PropertiesMixin) \
+        and "No Connect" in self.properties:
+            self.properties["No Connect"].notify()
+
     def bus(self : Self) -> bool:
         return self._bus
 
@@ -226,6 +251,9 @@ class PortPinLineItem(PortPinMixin, QGraphicsLineItem):
     """
     Base class for ports and block pins.
     """
+
+    # class attributes
+    _PROPERTIES = PortPinMixin._PROPERTIES | PortPinMixin._PROPERTIES_NC
 
     def _updateGraphics(self : Self, scene : DiagramScene) -> None:
         self.setLine(scene.resources.line(self.resourcesName()))
