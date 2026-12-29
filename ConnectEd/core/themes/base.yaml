@@ -1,0 +1,387 @@
+# What the themes share. A theme gives a color for each preset (@Name) here, and
+# may repeat any setting below, by the same path, to give it another value.
+background : '@Background'
+origin:
+  color : '@Origin'
+  size  : 12
+sheet  : '@Sheet'
+border : '@Border'
+items:
+  FreeNode:
+    size : 3
+    unconnected:
+      line:
+        color : '@FreeNodeUnconnected'
+        width : 0
+        style : SolidLine
+      fill:
+        color : '@FreeNodeUnconnected'
+        style : NoBrush
+    connected:
+      line:
+        color : '@FreeNodeConnected'
+        width : 0
+        style : NoPen
+      fill:
+        color : '@FreeNodeConnected'
+        style : NoBrush
+    junction:
+      line:
+        color : '@FreeNodeJunction'
+        width : 0
+        style : NoPen
+      fill:
+        color : '@FreeNodeJunction'
+        style : SolidPattern
+    no_connect:
+      line:
+        color : '@FreeNodeNoConnect'
+        width : 1
+        style : SolidLine
+      fill:
+        color : '@FreeNodeNoConnect'
+        style : NoBrush
+  FixedNode:
+    size : 3
+    unconnected:
+      line:
+        color : '@FixedNodeUnconnected'
+        width : 0
+        style : SolidLine
+      fill:
+        color : '@FixedNodeUnconnected'
+        style : NoBrush
+    connected:
+      line:
+        color : '@FixedNodeConnected'
+        width : 0
+        style : NoPen
+      fill:
+        color : '@FixedNodeConnected'
+        style : NoBrush
+    junction:
+      line:
+        color : '@FixedNodeJunction'
+        width : 0
+        style : NoPen
+      fill:
+        color : '@FixedNodeJunction'
+        style : SolidPattern
+    no_connect:
+      line:
+        color : '@FixedNodeNoConnect'
+        width : 1
+        style : SolidLine
+      fill:
+        color : '@FixedNodeNoConnect'
+        style : NoBrush
+  Segment:
+    line:
+      unresolved:
+        color : '@SegmentUnresolved'
+        width : 0.5
+        style : SolidLine
+      scalar:
+        color : '@SegmentScalar'
+        width : 1
+        style : SolidLine
+      vector:
+        color : '@SegmentVector'
+        width : 2
+        style : SolidLine
+  SegmentPreview1:
+    line:
+      color : '@SegmentPreview1'
+      width : 1
+      style : SolidLine
+  SegmentPreview2:
+    line:
+      color : '@SegmentPreview2'
+      width : 1
+      style : DashDotDotLine
+  Tap:
+    line:
+      unresolved:
+        color : '@TapUnresolved'
+        width : 0.5
+        style : SolidLine
+      scalar:
+        color : '@TapScalar'
+        width : 1
+        style : SolidLine
+      vector:
+        color : '@TapVector'
+        width : 2
+        style : SolidLine
+  NetLabel:
+    text:
+      color     : '@NetLabel'
+      font      : 'Liberation Sans'
+      size      : 5
+      bold      : false
+      italic    : false
+      underline : false
+  Port:
+    pin:
+      wire:
+        line:
+          color : '@PortPinWire'
+          width : 1
+          style : SolidLine
+      bus:
+        line:
+          color : '@PortPinBus'
+          width : 2
+          style : SolidLine
+    arrow:
+      size : 6
+      line:
+        color : '@PortArrowLine'
+        width : 1
+        style : SolidLine
+      fill:
+        color : '@PortArrowFill'
+        style : SolidPattern
+  PortName:
+    text:
+      color     : '@PortName'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  PortComment:
+    text:
+      color     : '@PortComment'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  Gate:
+    line:
+      color : '@GateLine'
+      width : 1
+      style : SolidLine
+    fill:
+      color : '@GateFill'
+      style : SolidPattern
+  GatePin:
+    pin:
+      wire:
+        line:
+          color : '@GatePinWire'
+          width : 1
+          style : SolidLine
+      bus:
+        line:
+          color : '@GatePinBus'
+          width : 2
+          style : SolidLine
+      dot:
+        size : 2.5
+      clock:
+        size : 2.5
+    arrow:
+      size : 3
+      line:
+        color : '@GatePinArrowLine'
+        width : 0.5
+        style : SolidLine
+      fill:
+        color : '@GatePinArrowFill'
+        style : SolidPattern
+  Block:
+    line:
+      color : '@BlockLine'
+      width : 1
+      style : SolidLine
+    fill:
+      color : '@BlockFill'
+      style : SolidPattern
+  BlockReference:
+    text:
+      color     : '@BlockReference'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  BlockName:
+    text:
+      color     : '@BlockName'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  BlockPin:
+    pin:
+      wire:
+        line:
+          color : '@BlockPinWire'
+          width : 1
+          style : SolidLine
+      bus:
+        line:
+          color : '@BlockPinBus'
+          width : 2
+          style : SolidLine
+    arrow:
+      size : 6
+      line:
+        color : '@BlockPinArrowLine'
+        width : 1
+        style : SolidLine
+      fill:
+        color : '@BlockPinArrowFill'
+        style : SolidPattern
+  BlockPinName:
+    text:
+      color     : '@BlockPinName'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  BlockPinComment:
+    text:
+      color     : '@BlockPinComment'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  SymbolBody:
+    line:
+      color : '@SymbolBodyLine'
+      width : 1
+      style : DotLine
+    fill:
+      color : '@SymbolBodyFill'
+      style : NoBrush
+  SymbolPin:
+    pin:
+      wire:
+        line:
+          color : '@SymbolPinWire'
+          width : 1
+          style : SolidLine
+      bus:
+        line:
+          color : '@SymbolPinBus'
+          width : 2
+          style : SolidLine
+      dot:
+        size : 2.5
+      clock:
+        size : 2.5
+    arrow:
+      size : 3
+      line:
+        color : '@SymbolPinArrowLine'
+        width : 0.5
+        style : SolidLine
+      fill:
+        color : '@SymbolPinArrowFill'
+        style : SolidPattern
+  SymbolPinName:
+    text:
+      color     : '@SymbolPinName'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  SymbolPinComment:
+    text:
+      color     : '@SymbolPinComment'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  Label:
+    text:
+      color     : '@Label'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+  Line:
+    line:
+      color : '@Line'
+      width : 1
+      style : SolidLine
+  Rectangle:
+    line:
+      color : '@RectangleLine'
+      width : 1
+      style : SolidLine
+    fill:
+      color : '@RectangleFill'
+      style : NoBrush
+  Ellipse:
+    line:
+      color : '@EllipseLine'
+      width : 1
+      style : SolidLine
+    fill:
+      color : '@EllipseFill'
+      style : NoBrush
+  Polyline:
+    line:
+      color : '@PolylineLine'
+      width : 1
+      style : SolidLine
+    fill:
+      color : '@PolylineFill'
+      style : NoBrush
+  Text:
+    text:
+      color     : '@Text'
+      font      : 'Liberation Sans'
+      size      : 7
+      bold      : false
+      italic    : false
+      underline : false
+selected:
+  line:
+    color : '@SelectedLine'
+  fill:
+    color : '@SelectedFill'
+  text:
+    color : '@SelectedText'
+  items:
+    FreeNode:
+      line:
+        style : SolidLine
+grip:
+  size : 12
+  line:
+    color : '@SelectedLine'
+    width : 0
+    style : NoPen
+  fill:
+    color : '@SelectedLine'
+    style : SolidPattern
+tether:
+  line:
+    color : '@SelectedLine'
+    width : 0
+    style : DotLine
+rubber:
+  line:
+    color : '@Rubber'
+    width : 0
+    style : DotLine
+grid:
+  line : '@Grid'
+properties:
+  deleted:
+    color : '@PropertyDeleted'
+  changed:
+    color : '@PropertyChanged'
+  added:
+    color : '@PropertyAdded'

@@ -123,6 +123,40 @@ def coerceTheme(
 
 
 @checked
+def loadBase() -> dict[str, Any]:
+    """The settings that the themes share."""
+    path = Path(__file__).resolve().parent / "base.yaml"
+    with path.open(encoding="utf-8") as f:
+        doc = yaml.safe_load(f)
+    if not isinstance(doc, dict):
+        raise ValueError(f"Theme file {path} must be a mapping")
+    return doc
+
+
+@checked
+def mergeTheme(
+    base      : dict[str, Any],
+    overrides : dict[str, Any],
+    theme     : str,
+    path      : str = "",
+) -> dict[str, Any]:
+    """The base, with the theme's own values in place of some of its values."""
+    merged = dict(base)
+    for key, value in overrides.items():
+        here = f"{path}/{key}" if path else str(key)
+        if key not in base:
+            raise ValueError(f"Theme {theme!r}: {here!r} is not in base.yaml")
+        if isinstance(value, dict) != isinstance(base[key], dict):
+            raise ValueError(
+                f"Theme {theme!r}: {here!r} must be a "
+                f"{'mapping' if isinstance(base[key], dict) else 'value'}"
+            )
+        merged[key] = mergeTheme(base[key], value, theme, here) \
+            if isinstance(value, dict) else value
+    return merged
+
+
+@checked
 def loadTheme(
     yaml_path : Path,
     theme_id  : str | None = None,
@@ -156,5 +190,5 @@ def loadTheme(
     presets_str = resolvePresets(presets_str, palette_str, tid)
     validatePresets(tid, presets_str)
 
-    tree = coerceTheme(doc, presets_str, tid)
+    tree = coerceTheme(mergeTheme(loadBase(), doc, tid), presets_str, tid)
     return tid, tree

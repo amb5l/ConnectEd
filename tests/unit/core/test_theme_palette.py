@@ -5,7 +5,8 @@ from pathlib import Path
 from PyQt6.QtGui import QColor
 
 from ConnectEd.core.settings import loadFactorySettings
-from ConnectEd.core.themes   import loadTheme, resolvePresets
+from ConnectEd.core.themes   import BUILTIN_THEMES, loadBase, loadTheme, \
+                                    mergeTheme, resolvePresets
 
 
 def _writeTheme(path : Path, text : str) -> None:
@@ -153,3 +154,50 @@ background : '@Background'
     _writeTheme(path, yaml_text)
     with pytest.raises(ValueError, match="unresolved preset references"):
         loadTheme(path)
+
+
+def test_themes_repeat_nothing_from_the_base() -> None:
+    """A setting is in base.yaml, and in a theme only if it differs there."""
+    from ConnectEd.core.settings import _loadYaml, _resourcePath
+
+    def repeated(theme : dict, base : dict, path : str = "") -> list[str]:
+        found : list[str] = []
+        for key, value in theme.items():
+            if isinstance(value, dict):
+                found += repeated(value, base[key], f"{path}/{key}")
+            elif value == base[key]:
+                found.append(f"{path}/{key}")
+        return found
+
+    for theme_id in BUILTIN_THEMES:
+        doc = _loadYaml(_resourcePath(f"themes/{theme_id}.yaml"))
+        for block in ("meta", "palette", "presets"):
+            doc.pop(block)
+        assert repeated(doc, loadBase()) == []
+
+
+def test_theme_overrides_the_base() -> None:
+    base   = {"a": {"x": 1, "y": 2}, "b": 3}
+    merged = mergeTheme(base, {"a": {"y": 5}}, "test")
+    assert merged == {"a": {"x": 1, "y": 5}, "b": 3}
+    assert base   == {"a": {"x": 1, "y": 2}, "b": 3}
+
+
+@pytest.mark.parametrize(("overrides", "message"), [
+    ({"a": {"z": 1}}, "'a/z' is not in base.yaml"),
+    ({"a": 1},        "'a' must be a mapping"),
+    ({"b": {"x": 1}}, "'b' must be a value"),
+])
+def test_bad_override_raises(overrides : dict, message : str) -> None:
+    with pytest.raises(ValueError, match=message):
+        mergeTheme({"a": {"x": 1}, "b": 3}, overrides, "test")
+
+
+def test_light_mono_draws_in_black() -> None:
+    """Not in the yellow of its origin marker."""
+    items = loadFactorySettings()["themes"]["light_mono"]["items"]
+    black = QColor("#000000")
+    assert items["Port"]["pin"]["wire"]["line"]["color"] == black
+    assert items["Block"]["line"]["color"] == black
+    for name in ("PortName", "BlockName", "BlockPinName", "Label", "Text"):
+        assert items[name]["text"]["color"] == black

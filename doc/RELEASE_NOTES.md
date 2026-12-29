@@ -79,6 +79,7 @@ The right-click menu of a port, a block pin, or a pin in the symbol editor now h
 - The right-click menus of ports, gates and block pins no longer offer **Appearance**, as these have no colors or lines of their own to change.
 - **Appearance** now works with different kinds of item selected, as after **Select All**. A setting that differs between them is shown without a value, and is changed only if you choose a new one. Before, it failed with an error.
 - **Rotate CW** and **Rotate CCW** in the symbol editor now leave the symbol's outline alone and turn whatever else is selected. Before, they failed with an error if the outline was selected.
+- The light theme now draws ports, pins, gates, blocks, wire ends, labels and text in black. Before, they were yellow and hard to read.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.
