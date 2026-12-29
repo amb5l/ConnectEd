@@ -149,6 +149,10 @@ class Slots:
             # handle other types of subwindows
             pass
 
+    @withMdiWidget(DiagramView)
+    def filePageSetup(self : Self, view : DiagramView) -> None:
+        view.editPageSetup()
+
     def fileOpenMRU1(self : Self) -> None:
         window().navigator().docLoad(settings().getMRU()[0])
 

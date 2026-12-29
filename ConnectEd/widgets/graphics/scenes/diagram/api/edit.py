@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing          import Self, cast
 from collections.abc import Sequence
 
-from PyQt6.QtCore    import Qt, QPointF
+from PyQt6.QtCore    import Qt, QPointF, QRectF, QSizeF
 from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui     import QColor
 
@@ -437,6 +437,40 @@ class DiagramSceneApiEditMixin:
             color, font, size, bold, italic, underline
         )
         cmdExec(host, cmd, undoable)
+
+    @checked
+    def itemsOutside(self : Self, size : QSizeF) -> int:
+        """How many items would be at least partly off a sheet of this size."""
+        host  = asDiagramScene(self)
+        sheet = QRectF(host._sheet_rect.topLeft(), size)
+        return sum(
+            not sheet.contains(item.sceneBoundingRect())
+            for item in host._topItems(host.items())
+            if not isinstance(item, FreeNodeItem)
+        )
+
+    @checked
+    def editSheet(
+        self     : Self,
+        name     : str,
+        size     : QSizeF,
+        undoable : bool = False
+    ) -> None:
+        """Change the sheet to one of this name and size, keeping its top left
+        corner and all items where they are."""
+        host    = asDiagramScene(self)
+        changes = {
+            property : value for property, value in (
+                (host.properties["Sheet Name"]  , name),
+                (host.properties["Sheet Width"] , size.width()),
+                (host.properties["Sheet Height"], size.height())
+            ) if property.value() != value
+        }
+        if not changes:
+            return
+        with maybeUndoMacro(host.undo_stack, "editSheet", undoable):
+            for property, value in changes.items():
+                host.editProperty(host, property, value=value, undoable=undoable)
 
     @checked
     def editAppearance(

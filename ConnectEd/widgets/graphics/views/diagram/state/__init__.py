@@ -24,6 +24,7 @@ from .edit  import (
     DiagramViewStateEditAppearance,
     DiagramViewStateEditItemProperties,
     DiagramViewStateEditDiagramProperties,
+    DiagramViewStateEditPageSetup,
     DiagramViewStateEditQuery,
     DiagramViewStateEditText,
     DiagramViewStateEditLabel,
@@ -71,6 +72,7 @@ class DiagramViewStateMixin:
     stateEditAppearance         : DiagramViewStateEditAppearance          # noqa N815
     stateEditItemProperties     : DiagramViewStateEditItemProperties      # noqa N815
     stateEditDiagramProperties  : DiagramViewStateEditDiagramProperties   # noqa N815
+    stateEditPageSetup          : DiagramViewStateEditPageSetup           # noqa N815
     stateEditQuery              : DiagramViewStateEditQuery               # noqa N815
     stateEditText               : DiagramViewStateEditText                # noqa N815
     stateEditPort               : DiagramViewStateEditPort                # noqa N815
@@ -116,6 +118,7 @@ class DiagramViewStateMixin:
         host.stateEditAppearance         = DiagramViewStateEditAppearance         (host)
         host.stateEditItemProperties     = DiagramViewStateEditItemProperties     (host)
         host.stateEditDiagramProperties  = DiagramViewStateEditDiagramProperties  (host)
+        host.stateEditPageSetup          = DiagramViewStateEditPageSetup          (host)
         host.stateEditQuery              = DiagramViewStateEditQuery              (host)
         host.stateEditText               = DiagramViewStateEditText               (host)
         host.stateEditPort               = DiagramViewStateEditPort               (host)

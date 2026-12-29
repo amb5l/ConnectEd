@@ -10,6 +10,7 @@ from ....core.defs  import MIME_TYPE
 
 from ....widgets.graphics.views.diagram  import DiagramView
 from ....widgets.graphics.scenes.diagram import DiagramScene
+from ....widgets.graphics.scenes.symbol  import SymbolScene
 
 from ...action                           import Action
 
@@ -32,6 +33,7 @@ class Actions:
         self.fileSave           = Action( window(), "Save"          , "Save document"                       , "Ctrl+S"                     )  # noqa E501
         self.fileSaveAs         = Action( window(), "Save As..."    , "Save document as"                    , None                         )  # noqa E501
         self.fileClose          = Action( window(), "Close"         , "Close database"                      , None                         )  # noqa E501
+        self.filePageSetup      = Action( window(), "Page Setup...", "Change the size of the sheet"        , None                         )  # noqa E501
         self.fileOpenMRU1       = Action( window(), "&1:"           , "Open recent document"                , None                         )  # noqa E501
         self.fileOpenMRU2       = Action( window(), "&2:"           , "Open recent document"                , None                         )  # noqa E501
         self.fileOpenMRU3       = Action( window(), "&3:"           , "Open recent document"                , None                         )  # noqa E501
@@ -102,6 +104,7 @@ class Actions:
         self.fileSave           .triggered.connect(slots.fileSave)
         self.fileSaveAs         .triggered.connect(slots.fileSaveAs)
         self.fileClose          .triggered.connect(slots.fileClose)
+        self.filePageSetup      .triggered.connect(slots.filePageSetup)
         self.fileOpenMRU1       .triggered.connect(slots.fileOpenMRU1)
         self.fileOpenMRU2       .triggered.connect(slots.fileOpenMRU2)
         self.fileOpenMRU3       .triggered.connect(slots.fileOpenMRU3)
@@ -203,6 +206,8 @@ class Actions:
         self._scene = scene
         # the rest need a diagram
         en = scene is not None
+        # in the symbol editor the sheet is only a backdrop
+        self.filePageSetup   .setEnabled(en and not isinstance(scene, SymbolScene))
         self.editCancel      .setEnabled(en)
         self.editSelectArea  .setEnabled(en)
         self.editSelectAll   .setEnabled(en)

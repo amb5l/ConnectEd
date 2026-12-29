@@ -137,9 +137,11 @@ class MenuBar(QMenuBar):
         self.file_menu.addAction(a.fileSave)
         self.file_menu.addAction(a.fileSaveAs)
         self.file_menu.addAction(a.fileClose)
+        self.file_menu.addSeparator()
+        self.file_menu.addAction(a.filePageSetup)
+        self.file_menu.addSeparator()
         mru = settings().getMRU()
         if mru:
-            self.file_menu.addSeparator()
             for i, file_name in enumerate(mru):
                 if file_name == "":
                     break

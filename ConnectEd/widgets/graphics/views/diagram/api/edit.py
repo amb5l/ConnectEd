@@ -281,6 +281,11 @@ class DiagramViewApiEditMixin:
         host = asDiagramView(self)
         host.state.go(host.stateEditDiagramProperties)
 
+    @checked
+    def editPageSetup(self : Self) -> None:
+        host = asDiagramView(self)
+        host.state.go(host.stateEditPageSetup)
+
     @withScene
     @checked
     def editQuery(

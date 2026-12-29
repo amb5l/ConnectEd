@@ -2,7 +2,7 @@ from typing            import Self, cast
 from typing_extensions import override
 from collections.abc   import Sequence
 
-from PyQt6.QtCore    import QPoint, QPointF
+from PyQt6.QtCore    import QPoint, QPointF, QSizeF
 from PyQt6.QtWidgets import QGraphicsItem
 
 from ......app                        import logger
@@ -10,6 +10,7 @@ from ......app                        import logger
 from ......core.check                 import checked
 
 from .....dialogs.appearance import AppearanceDialog
+from .....dialogs.page_setup import PageSetupDialog
 from .....dialogs.properties import PropertiesDialog
 
 from .....dialogs.items.text     import TextItemDialog
@@ -265,6 +266,29 @@ class DiagramViewStateEditDiagramProperties(DiagramViewState):
         dialog = PropertiesDialog([self.scene], self.view)
         if dialog.exec():
             self.scene.editProperties(dialog.getEdits(), undoable=True)
+        self.view.state.go(self.view.stateIdle)
+
+
+class DiagramViewStateEditPageSetup(DiagramViewState):
+    STATUS = "Page Setup: choose the size of the sheet"
+
+    @override
+    @checked
+    def entry(
+        self  : Self,
+        items : Sequence[QGraphicsItem],
+        spos  : QPointF
+    ) -> None:
+        dialog = PageSetupDialog(
+            self.scene.getSheetName(),
+            QSizeF(self.scene.getSheetWidth(), self.scene.getSheetHeight()),
+            self.scene.itemsOutside,
+            self.view
+        )
+        if dialog.exec():
+            self.scene.editSheet(
+                dialog.sheetName(), dialog.sheetSize(), undoable=True
+            )
         self.view.state.go(self.view.stateIdle)
 
 

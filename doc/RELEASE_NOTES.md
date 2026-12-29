@@ -33,6 +33,10 @@ The AI chat panel inside ConnectEd has been removed. In its place, ConnectEd can
 
 Wires in the selection now turn with it, and stay connected to the items that turn with them. So **Select All** followed by `]` turns a whole wired diagram. Before, a wire in the selection caused an error. As with Move, a wire you leave out of the selection stays where it is and is detached from the items that turn, and a turned wire joins whatever it lands on.
 
+### Changing the size of a diagram
+
+**File > Page Setup...** changes the size of the sheet, for example from A4 to A3. Choose a standard size, A4 to A0 or A to E, in landscape or portrait, or give a width and height of your own. The items stay where they are, and the dialog tells you if any will not fit on the new sheet. The change is one step in the undo history.
+
 ### Fixes
 
 - An installed copy of ConnectEd now has its icons, fonts and primitives library, and starts with the `connected` command.
