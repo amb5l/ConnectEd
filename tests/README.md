@@ -99,6 +99,11 @@ $env:CONNECTED_TEST_SHOW = "1"
 .venv\Scripts\python.exe tests/launch.py tests/integration/test_scripted_gui.py
 ```
 
+`test_every_action.py` triggers every action of every menu, on a diagram, a
+symbol editor and a library, and fails if one raises. What is known to fail, or
+is not written yet, is listed at the top of the file. Take an entry out when you
+put it right; the test tells you to.
+
 If a scripted test fails, `main()` shuts the app down and re-raises the
 exception, so you get a normal traceback and a non-zero exit code.
 

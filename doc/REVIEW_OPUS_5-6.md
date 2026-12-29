@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-28).** #31 to #36, #38 to #53, #55 to #79 are fixed, and #37 in part. #74 to #79 were found later (§3.6). Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-28).** #31 to #36, #38 to #53, #55 to #79 are fixed, and #37 in part. #74 to #85 were found later (§3.6). #80 to #85 were found by the test of every menu action, and are open. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -31,14 +31,14 @@ In order. Steps 1 to 3 come before any FSM work on the canvas.
 1. **Stop losing work.** Fix #31 to #37. Most are small: a missing import, an early `return`, a window attribute, an off-by-one index.
 2. **Make the netlist trustworthy.** Fix #38 to #46. Add one invariant test: after any edit, the live netlist must equal the netlist after save and reload. That test would have found most of this group.
 3. **Close the test gap that let these through.**
-   - Trigger every menu action, context-menu entry and navigator entry on a small diagram, a symbol editor and a library, and assert that nothing raises. REVIEW.md §9 already recommends this.
+   - **Done** (`tests/integration/test_every_action.py`): Trigger every menu action, context-menu entry and navigator entry on a small diagram, a symbol editor and a library, and assert that nothing raises. REVIEW.md §9 already recommends this.
    - **Done:** Turn on ruff rule `TC004`. It flags the imports behind #31 and #53 today, plus a dormant copy of the same fault in `updateViewMenu`.
    - Turn CI back on. `5b57fa61` left the workflow manual-only.
 4. **Repair the everyday editing commands** in §3.3, starting with the Properties dialog (#47).
 5. **Correct `EXPRESSIONS.md` (§5.1), and settle the open FSM semantics (§5.2).** This is document work and can happen at any time.
 6. **Start FSM Phase 1a**, the Qt-free `hdl/expr`, `hdl/fsm` and `hdl/unit` packages. It touches none of the code above, so it can run alongside steps 1 to 4. Check its output in NVC and Questa from the first day; both are installed on this machine.
 7. **FSM Phase 0 and 1b** (parameters, signals, canvas items), once steps 1 to 3 are done.
-8. **Reword the README now.** It still claims Verilog support, HDL export and HDL parsing, and the app has none of them.
+8. **Done:** Reword the README now. It still claims Verilog support, HDL export and HDL parsing, and the app has none of them.
 
 If you want a visible HDL feature sooner, creating a block from a VHDL entity is the closest, because the parser exists. (#72, which silently dropped ports, is fixed.)
 
@@ -126,6 +126,12 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | 77 | `scenes/diagram/private.py` `_topItems` | Copy and Duplicate take the selected items in Qt's arbitrary order, so copies of overlapping items can be stacked differently from the originals. **Fixed:** they are taken in the order that the scene records (#71). The `duplicate_items` AI tool does the same. |
 | 78 | [api/edit.py](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py) `editDelete`, `editCut` | In the symbol editor, Select All and then Delete or Cut removes the symbol's outline and its pins, so there is nothing left to put pins on. **Fixed:** both leave the outline alone, with its pins unless they are selected themselves. Copy leaves the outline out too, as it would paste as a placed symbol. |
 | 79 | `views/diagram/private.py` `_siblingEdgePins` | Dragging several selected pins puts the first of them under the pointer, and Qt lists selected items in no order, so the pins can jump and a different one than was grabbed follows the pointer. **Fixed:** the pin that was grabbed comes first. |
+| 80 | [items/symbol.py](../ConnectEd/widgets/graphics/items/symbol.py) | Right-clicking a placed symbol, or the outline in the symbol editor, raises `NotImplementedError`, so there is no menu: neither class has `ctxMenuItems`. |
+| 81 | [items/port.py](../ConnectEd/widgets/graphics/items/port.py) `ctxMenuItems` | **Edit...** in a port's menu raises. The action passes its `checked` flag to `editPort`, which wants a port. |
+| 82 | [items/text.py](../ConnectEd/widgets/graphics/items/text.py) `TextState` | Every change to a text item from its menu raises: **Edit...** when accepted, **Origin**, **Alignment** and **Mirror**. The saved state is built without its `text` and `block`, and **Origin** also passes a name where a `RectHandleId` is wanted. |
+| 83 | [dialogs/private.py](../ConnectEd/widgets/dialogs/private.py) | **Appearance...** raises `Line themes differ` when items of different kinds are selected, as after Select All. |
+| 84 | [api/edit.py](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py) | **Rotate CW** and **CCW** raise `Bad item` in the symbol editor when the outline is selected, as after Select All. |
+| 85 | [widgets/menu.py](../ConnectEd/widgets/menu.py) `addEntries` | A submenu is deleted before the menu opens, as nothing keeps it. So a library's menu in the navigator has no **New**. |
 
 ## 4. Project health
 
