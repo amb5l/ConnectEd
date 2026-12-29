@@ -123,12 +123,7 @@ class GateItem(
         spos : QPointF
     ) -> list[QAction | QMenu]:
         return [
-            view.action(
-                "Rotate CW", lambda: view.editRotateCW(items=[self]), shortcut="]"
-            ),
-            view.action(
-                "Rotate CCW", lambda: view.editRotateCCW(items=[self]), shortcut="["
-            )
+            view.action("Properties...", lambda: view.editItemProperties(self))
         ]
 
 

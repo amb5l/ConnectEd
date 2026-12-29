@@ -156,6 +156,20 @@ def test_no_appearance(make : Callable[..., DiagramView], cls : type) -> None:
     assert "Appearance..." not in _actions(view, item)
 
 
+def test_gate_menu(
+    make : Callable[..., DiagramView], monkeypatch : pytest.MonkeyPatch
+) -> None:
+    """Rotate is in the part of the menu that every item shares."""
+    gate = AndGateItem(2)
+    view = make(gate)
+    asked : list[object] = []
+    monkeypatch.setattr(view, "editItemProperties", asked.append)
+    actions = _actions(view, gate)
+    assert list(actions) == ["Properties..."]
+    actions["Properties..."].trigger()
+    assert asked == [gate]
+
+
 # --- text (#82) --------------------------------------------------------------
 
 
