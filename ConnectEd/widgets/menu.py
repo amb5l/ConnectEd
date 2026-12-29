@@ -43,7 +43,7 @@ class Menu(QMenu):
     def addEntries(self : Self, entries : list[MenuEntry]) -> None:
         for entry in entries:
             if isinstance(entry, MenuSub):
-                menu = Menu(entry.label)
+                menu = Menu(entry.label, self)  # addMenu does not keep it
                 menu.addEntries(entry.items)
                 self.addMenu(menu)
             elif isinstance(entry, MenuAction):

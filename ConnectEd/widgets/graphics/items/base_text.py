@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QGraphicsItem, QMenu, \
                             QStyleOptionGraphicsItem, QStyle, QWidget, \
                             QGraphicsSceneContextMenuEvent, \
                             QGraphicsSimpleTextItem, QGraphicsTextItem
-from PyQt6.QtGui     import QColor, QFont, QAction, QPainter, QPainterPath, \
+from PyQt6.QtGui     import QColor, QFont, QAction, QIcon, QPainter, QPainterPath, \
                             QTransform, QTextCursor
 
 from ....core.utils      import qtItemClass
@@ -553,62 +553,25 @@ class BaseTextItem(
         return self._brect
 
     def originMenu(self : Self, view : DiagramView) -> QMenu:
+        def _action(origin : RectHandleId, icon : QIcon) -> QAction:
+            return view.action(
+                origin.value,
+                lambda: view.editText(item=self, origin=origin),
+                checked = self.origin() == origin,
+                icon    = icon
+            )
+
         menu = QMenu("Origin", view)
         menu.addActions([
-            view.action(
-                "Top Left",
-                lambda: view.editText(item=self, origin="Top Left"),
-                checked = self.origin() == "Top Left",
-                icon = AnchorTopLeftIcon().get()
-            ),
-            view.action(
-                "Top Center",
-                lambda: view.editText(item=self, origin="Top Center"),
-                checked = self.origin() == "Top Center",
-                icon = AnchorTopCenterIcon().get()
-            ),
-            view.action(
-                "Top Right",
-                lambda: view.editText(item=self, origin="Top Right"),
-                checked = self.origin() == "Top Right",
-                icon = AnchorTopRightIcon().get()
-            ),
-            view.action(
-                "Middle Left",
-                lambda: view.editText(item=self, origin="Middle Left"),
-                checked = self.origin() == "Middle Left",
-                icon = AnchorMiddleLeftIcon().get()
-            ),
-            view.action(
-                "Middle Center",
-                lambda: view.editText(item=self, origin="Middle Center"),
-                checked = self.origin() == "Middle Center",
-                icon = AnchorMiddleCenterIcon().get()
-            ),
-            view.action(
-                "Middle Right",
-                lambda: view.editText(item=self, origin="Middle Right"),
-                checked = self.origin() == "Middle Right",
-                icon = AnchorMiddleRightIcon().get()
-            ),
-            view.action(
-                "Bottom Left",
-                lambda: view.editText(item=self, origin="Bottom Left"),
-                checked = self.origin() == "Bottom Left",
-                icon = AnchorBottomLeftIcon().get()
-            ),
-            view.action(
-                "Bottom Center",
-                lambda: view.editText(item=self, origin="Bottom Center"),
-                checked = self.origin() == "Bottom Center",
-                icon = AnchorBottomCenterIcon().get()
-            ),
-            view.action(
-                "Bottom Right",
-                lambda: view.editText(item=self, origin="Bottom Right"),
-                checked = self.origin() == "Bottom Right",
-                icon = AnchorBottomRightIcon().get()
-            )
+            _action(RectHandleId.TOP_LEFT,      AnchorTopLeftIcon().get()),
+            _action(RectHandleId.TOP_CENTER,    AnchorTopCenterIcon().get()),
+            _action(RectHandleId.TOP_RIGHT,     AnchorTopRightIcon().get()),
+            _action(RectHandleId.MIDDLE_LEFT,   AnchorMiddleLeftIcon().get()),
+            _action(RectHandleId.MIDDLE_CENTER, AnchorMiddleCenterIcon().get()),
+            _action(RectHandleId.MIDDLE_RIGHT,  AnchorMiddleRightIcon().get()),
+            _action(RectHandleId.BOTTOM_LEFT,   AnchorBottomLeftIcon().get()),
+            _action(RectHandleId.BOTTOM_CENTER, AnchorBottomCenterIcon().get()),
+            _action(RectHandleId.BOTTOM_RIGHT,  AnchorBottomRightIcon().get())
         ])
         return menu
 
@@ -711,7 +674,7 @@ class BaseTextItem(
     ) -> list[QAction | QMenu]:
         """Return context menu items for Text item."""
         items = [
-            view.action("Edit...", view.editTextDialog),
+            view.action("Edit...", lambda: view.editTextDialog(self)),
             view.separator(),
             self.originMenu(view),
             self.alignmentMenu(view),

@@ -65,6 +65,10 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 - **Place > Pin** in the symbol editor now adds a pin to the symbol. The pin follows the pointer round the outline until you click. Drag a pin to move it round the outline, and press Delete to remove the selected pins.
 - **Delete** and **Cut** in the symbol editor now leave the symbol's outline alone. Before, **Select All** and then **Delete** removed it, with its pins. **Copy** leaves the outline out too.
 - When you drag several selected pins of a block or a symbol, the pin you grabbed now follows the pointer. Before, any one of them could, so they could jump.
+- Right-clicking a symbol, or the outline in the symbol editor, now opens a menu. Before, it failed with an error.
+- In the right-click menu of a text item, **Edit**, **Origin**, **Alignment** and **Mirror** now work, and so does **Edit** in the menu of a port. Before, they failed with an error.
+- **Appearance** now works with different kinds of item selected, as after **Select All**. A setting that differs between them is shown without a value, and is changed only if you choose a new one. Before, it failed with an error.
+- **Rotate CW** and **Rotate CCW** in the symbol editor now leave the symbol's outline alone and turn whatever else is selected. Before, they failed with an error if the outline was selected.
 - **Zoom Area** with an empty rectangle now does nothing. Before, it zoomed out to 1%.
 - Renaming a diagram, a library or a symbol in the navigator now counts as an unsaved change: the asterisk appears, and closing asks you to save. Before, the new name could be lost without a word.
 - A symbol library now shows its own name in the navigator and its window title. Before, it always showed as "Untitled", and a new name given in the navigator was not saved.

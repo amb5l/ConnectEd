@@ -301,6 +301,7 @@ class DiagramViewStateEditText(DiagramViewState):
                 self.scene.editText(
                     item       = dialog_item,
                     text       = dialog.getText(),
+                    block      = dialog.getBlock(),
                     rotation   = dialog.getRotation(),
                     mirror_h   = dialog.getMirrorH(),
                     mirror_v   = dialog.getMirrorV(),

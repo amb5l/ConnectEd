@@ -6,7 +6,7 @@ from PyQt6.QtGui     import QColor
 from .....core.check import checked
 from .....core.types import NoChange
 
-from ....graphics.presentation import TextTheme, TextOverrides
+from ....graphics.presentation import TextTheme, TextThemes, TextOverrides
 
 from ..layout.text_typography  import TextTypographyPreviewLayout
 
@@ -17,10 +17,10 @@ class TextTypographyPreviewGroupBox(QGroupBox):
     @checked
     def __init__(
         self     : Self,
-        theme    : TextTheme,
+        theme    : TextTheme | TextThemes,
         override : TextOverrides,
         title    : str = "Appearance",
-        parent   : QWidget | None = None
+        parent   : QWidget   | None = None
     ) -> None:
         super().__init__(title, parent)
         self._layout = TextTypographyPreviewLayout(theme, override, parent)

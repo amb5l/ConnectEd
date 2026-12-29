@@ -36,6 +36,8 @@ from integration.gui.every_action import (
 # of here when it is put right: the test fails if one of these works, as it does
 # if anything else does not.
 NOT_IMPLEMENTED = {
+    "navigator, library > New > Symbol",
+    "navigator, library > New > Block",
     "navigator, library's symbol > Duplicate",
     "navigator, library's symbol > Delete",
     "navigator, diagram's symbol > Duplicate",
@@ -45,19 +47,7 @@ NOT_IMPLEMENTED = {
     "navigator focused > Edit > Copy",
     "navigator focused > Edit > Paste",
 }
-KNOWN_FAILURES = {  # pattern -> its number in doc/REVIEW_OPUS_5-6.md
-    "*, SymbolInstance: the menu did not open: *"     : 80,
-    "*, SymbolDefinition: the menu did not open: *"   : 80,
-    "*, Port > Edit: *"                               : 81,
-    "*, Text > Edit: *"                               : 82,
-    "*, Text > Alignment > *"                         : 82,
-    "*, Text > Mirror *"                              : 82,
-    "*, Text > Origin > *"                            : 82,
-    "* selected > Edit > Appearance: *"               : 83,
-    "*, selection > Appearance: *"                    : 83,
-    "symbol editor, selection > Rotate *"             : 84,
-    "navigator, library: not in the menu: New > *"    : 85,
-}
+KNOWN_FAILURES : dict[str, int] = {}  # pattern -> its number in the review
 
 # Exit ends the test. The server outlasts the action, and has tests of its own.
 NOT_RUN = {"File > Exit", "AI > MCP Server"}

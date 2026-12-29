@@ -9,7 +9,7 @@ from PyQt6.QtGui     import QColor, QFont
 from .....core.check import checked
 from .....core.types import NoChange
 
-from ....graphics.presentation import TextTheme, TextOverrides
+from ....graphics.presentation import TextTheme, TextThemes, TextOverrides
 
 from ..combo.color       import ColorComboBox
 from ..combo.font_family import FontFamilyComboBox
@@ -18,7 +18,7 @@ from ..combo.font_bool   import FontBoolComboBox
 
 
 class TextTypographyLayout(QVBoxLayout):
-    _theme           : TextTheme
+    _theme           : TextTheme | TextThemes
     _overrides       : TextOverrides
     _options_layout  : QGridLayout
     _color_label     : QLabel
@@ -37,9 +37,9 @@ class TextTypographyLayout(QVBoxLayout):
     @checked
     def __init__(
         self     : Self,
-        theme    : TextTheme,
+        theme    : TextTheme | TextThemes,
         override : TextOverrides,
-        parent   : QWidget | None = None
+        parent   : QWidget   | None = None
     ) -> None:
         super().__init__(parent)
         self._theme    = theme
@@ -102,7 +102,7 @@ _T = TypeVar("_T")
 def _previewValue(
     value     : _T | None | NoChange,
     overrides : _T | None | NoChange,
-    theme     : _T
+    theme     : _T        | NoChange
 ) -> _T | NoChange:
     if isinstance(value, NoChange):
         value = overrides
@@ -117,9 +117,9 @@ class TextTypographyPreviewLayout(TextTypographyLayout):
     @checked
     def __init__(
         self     : Self,
-        theme    : TextTheme,
+        theme    : TextTheme | TextThemes,
         override : TextOverrides,
-        parent   : QWidget | None = None
+        parent   : QWidget   | None = None
     ) -> None:
         super().__init__(theme, override, parent)
         self._preview = QLabel("Sample Text")

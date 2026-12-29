@@ -4,7 +4,8 @@ from typing            import Self
 from typing_extensions import override
 
 from PyQt6.QtCore    import QPointF, QRectF, QSizeF, QXmlStreamWriter
-from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem
+from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QMenu
+from PyQt6.QtGui     import QAction
 
 from ....core.check import checked
 from ....core.defs  import PITCH
@@ -27,6 +28,10 @@ from .mixin.clone        import ItemCloneMixin, _copyPropertyDisplay, \
                                 copyPropertiesAndLabels
 from .mixin.xml          import ItemXmlMixin
 from .mixin.menu         import ItemMenuMixin
+
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from ..views.diagram import DiagramView
 
 
 # Tags of the graphics that can be drawn inside a symbol.
@@ -277,6 +282,17 @@ class SymbolBaseItem(
             self.properties["VHDL Architecture"].notify()
 
     @override
+    @checked
+    def ctxMenuItems(
+        self : Self,
+        view : DiagramView,
+        spos : QPointF
+    ) -> list[QAction | QMenu]:
+        return [
+            view.action("Properties...", lambda: view.editItemProperties(self))
+        ]
+
+    @override
     def _resourceKey(self : Self) -> tuple[bool, bool]:
         from ..scenes.symbol import SymbolScene
         return (isinstance(self.scene(), SymbolScene), self.isSelected())
@@ -314,6 +330,19 @@ class SymbolDefinitionItem(SymbolBaseItem):
         for child in self.decorations():
             if isinstance(child, ItemXmlMixin):
                 child.toXml(xw)
+
+    @override
+    @checked
+    def ctxMenuItems(
+        self : Self,
+        view : DiagramView,
+        spos : QPointF
+    ) -> list[QAction | QMenu]:
+        return [
+            view.action("Add Pin...", lambda: view.placeSymbolPin()),
+            view.separator(),
+            *super().ctxMenuItems(view, spos)
+        ]
 
     @checked
     def syncFromDefinition(self : Self, item : SymbolDefinitionItem) -> None:

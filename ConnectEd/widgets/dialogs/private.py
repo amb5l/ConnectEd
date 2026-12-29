@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-from typing import Any
+from typing          import Any
+from collections.abc import Sequence
+from dataclasses     import fields
 
 from ...core.check import checked
 from ...core.types import NO_CHANGE
 
-from ..graphics.presentation import LineTheme, LineOverrides, \
-                                    FillTheme, FillOverrides, \
-                                    TextTheme, TextOverrides
+from ..graphics.presentation import LineThemes, LineOverrides, \
+                                    FillThemes, FillOverrides, \
+                                    TextThemes, TextOverrides
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -30,92 +32,64 @@ def _combinedValue(
     return result
 
 
-def _lineTheme(items : list[ItemPresentationMixin]) -> LineTheme:
+def _common(values : Sequence[Any]) -> dict[str, Any]:
+    """What dataclasses of one type agree on, field by field: NO_CHANGE where
+    they differ."""
+    first = values[0]
+    return {
+        field.name: getattr(first, field.name) if all(
+            getattr(value, field.name) == getattr(first, field.name)
+            for value in values[1:]
+        ) else NO_CHANGE
+        for field in fields(first)
+    }
+
+
+def _lineThemes(items : list[ItemPresentationMixin]) -> LineThemes:
     themes = [item.lineTheme() for item in items if item.hasLine()]
     if len(themes) == 0:
         raise TypeError("No line items")
-    theme = themes[0]
-    if any(other != theme for other in themes[1:]):
-        raise TypeError("Line themes differ")
-    return theme
+    return LineThemes(**_common(themes))
 
 
 def _lineOverrides(items : list[ItemPresentationMixin]) -> LineOverrides:
     overrides = [item.lineOverride() for item in items if item.hasLine()]
     if len(overrides) == 0:
         raise TypeError("No line items")
-
-    def _field(name : str) -> Any:
-        values = [getattr(override, name) for override in overrides]
-        first = values[0]
-        return first if all(value == first for value in values[1:]) else NO_CHANGE
-
-    return LineOverrides(
-        color = _field("color"),
-        width = _field("width"),
-        style = _field("style")
-    )
+    return LineOverrides(**_common(overrides))
 
 
-def _fillTheme(items : list[ItemPresentationMixin]) -> FillTheme:
+def _fillThemes(items : list[ItemPresentationMixin]) -> FillThemes:
     themes = [item.fillTheme() for item in items if item.hasFill()]
     if len(themes) == 0:
         raise TypeError("No fill items")
-    theme = themes[0]
-    if any(other != theme for other in themes[1:]):
-        raise TypeError("Fill themes differ")
-    return theme
+    return FillThemes(**_common(themes))
 
 
 def _fillOverrides(items : list[ItemPresentationMixin]) -> FillOverrides:
     overrides = [item.fillOverride() for item in items if item.hasFill()]
     if len(overrides) == 0:
         raise TypeError("No fill items")
-
-    def _field(name : str) -> Any:
-        values = [getattr(override, name) for override in overrides]
-        first = values[0]
-        return first if all(value == first for value in values[1:]) else NO_CHANGE
-
-    return FillOverrides(
-        color = _field("color"),
-        style = _field("style")
-    )
+    return FillOverrides(**_common(overrides))
 
 
-def _textTheme(items : list[ItemPresentationMixin]) -> TextTheme:
+def _textThemes(items : list[ItemPresentationMixin]) -> TextThemes:
     themes = [item.textTheme() for item in items if item.hasText()]
     if len(themes) == 0:
         raise TypeError("No text items")
-    theme = themes[0]
-    if any(other != theme for other in themes[1:]):
-        raise TypeError("Text themes differ")
-    return theme
+    return TextThemes(**_common(themes))
 
 
 def _textOverrides(items : list[ItemPresentationMixin]) -> TextOverrides:
     overrides = [item.textOverride() for item in items if item.hasText()]
     if len(overrides) == 0:
         raise TypeError("No text items")
-
-    def _field(name : str) -> Any:
-        values = [getattr(override, name) for override in overrides]
-        first = values[0]
-        return first if all(value == first for value in values[1:]) else NO_CHANGE
-
-    return TextOverrides(
-        color     = _field("color"),
-        font      = _field("font"),
-        size      = _field("size"),
-        bold      = _field("bold"),
-        italic    = _field("italic"),
-        underline = _field("underline")
-    )
+    return TextOverrides(**_common(overrides))
 
 
 __all__ = [
     "_combinedValue",
-    "_lineTheme", "_lineOverrides",
-    "_fillTheme", "_fillOverrides",
-    "_textTheme", "_textOverrides"
+    "_lineThemes", "_lineOverrides",
+    "_fillThemes", "_fillOverrides",
+    "_textThemes", "_textOverrides"
 ]

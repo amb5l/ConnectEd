@@ -4,7 +4,7 @@ Reviewed 2026-12-22: branch `dev` at `aa9b143d`, plus the uncommitted `FSM.md`, 
 
 ## 1. Summary
 
-> **Status (2026-12-28).** #31 to #36, #38 to #53, #55 to #79 are fixed, and #37 in part. #74 to #85 were found later (§3.6). #80 to #85 were found by the test of every menu action, and are open. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
+> **Status (2026-12-28).** #31 to #36, #38 to #53, #55 to #85 are fixed, and #37 in part. #74 to #85 were found later (§3.6). #80 to #85 were found by the test of every menu action. Ruff rule `TC004` is on. The rest of this document is as found on 2026-12-22, except that fixed rows in §3 say so.
 
 ConnectEd is in much better shape than at the 1 December review. The tests run and pass, file writing is atomic, the MCP server is well built, and the app can be packaged. The bugs that review listed are largely fixed.
 
@@ -126,12 +126,12 @@ These navigator entries raise `NotImplementedError`: New Symbol, New Block, Dupl
 | 77 | `scenes/diagram/private.py` `_topItems` | Copy and Duplicate take the selected items in Qt's arbitrary order, so copies of overlapping items can be stacked differently from the originals. **Fixed:** they are taken in the order that the scene records (#71). The `duplicate_items` AI tool does the same. |
 | 78 | [api/edit.py](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py) `editDelete`, `editCut` | In the symbol editor, Select All and then Delete or Cut removes the symbol's outline and its pins, so there is nothing left to put pins on. **Fixed:** both leave the outline alone, with its pins unless they are selected themselves. Copy leaves the outline out too, as it would paste as a placed symbol. |
 | 79 | `views/diagram/private.py` `_siblingEdgePins` | Dragging several selected pins puts the first of them under the pointer, and Qt lists selected items in no order, so the pins can jump and a different one than was grabbed follows the pointer. **Fixed:** the pin that was grabbed comes first. |
-| 80 | [items/symbol.py](../ConnectEd/widgets/graphics/items/symbol.py) | Right-clicking a placed symbol, or the outline in the symbol editor, raises `NotImplementedError`, so there is no menu: neither class has `ctxMenuItems`. |
-| 81 | [items/port.py](../ConnectEd/widgets/graphics/items/port.py) `ctxMenuItems` | **Edit...** in a port's menu raises. The action passes its `checked` flag to `editPort`, which wants a port. |
-| 82 | [items/text.py](../ConnectEd/widgets/graphics/items/text.py) `TextState` | Every change to a text item from its menu raises: **Edit...** when accepted, **Origin**, **Alignment** and **Mirror**. The saved state is built without its `text` and `block`, and **Origin** also passes a name where a `RectHandleId` is wanted. |
-| 83 | [dialogs/private.py](../ConnectEd/widgets/dialogs/private.py) | **Appearance...** raises `Line themes differ` when items of different kinds are selected, as after Select All. |
-| 84 | [api/edit.py](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py) | **Rotate CW** and **CCW** raise `Bad item` in the symbol editor when the outline is selected, as after Select All. |
-| 85 | [widgets/menu.py](../ConnectEd/widgets/menu.py) `addEntries` | A submenu is deleted before the menu opens, as nothing keeps it. So a library's menu in the navigator has no **New**. |
+| 80 | [items/symbol.py](../ConnectEd/widgets/graphics/items/symbol.py) | Right-clicking a placed symbol, or the outline in the symbol editor, raises `NotImplementedError`, so there is no menu: neither class has `ctxMenuItems`. **Fixed:** Both have a menu now, with **Properties...**, and **Add Pin...** for the outline. A symbol has no colors or lines of its own to change, so there is no **Appearance...**. |
+| 81 | [items/port.py](../ConnectEd/widgets/graphics/items/port.py) `ctxMenuItems` | **Edit...** in a port's menu raises. The action passes its `checked` flag to `editPort`, which wants a port. **Fixed:** It edits the port whose menu it is. |
+| 82 | [items/text.py](../ConnectEd/widgets/graphics/items/text.py) `TextState` | Every change to a text item from its menu raises: **Edit...** when accepted, **Origin**, **Alignment** and **Mirror**. The saved state is built without its `text` and `block`, and **Origin** also passes a name where a `RectHandleId` is wanted. **Fixed:** All of them work, and undo. **Edit...** also edits the item whose menu it is, not whatever is selected, and keeps a change between a line and a block of text, which it dropped. |
+| 83 | [dialogs/private.py](../ConnectEd/widgets/dialogs/private.py) | **Appearance...** raises `Line themes differ` when items of different kinds are selected, as after Select All. **Fixed:** A setting that differs between the items is shown without a value, and stays as it is on each unless a new one is chosen. |
+| 84 | [api/edit.py](../ConnectEd/widgets/graphics/scenes/diagram/api/edit.py) | **Rotate CW** and **CCW** raise `Bad item` in the symbol editor when the outline is selected, as after Select All. **Fixed:** Rotate leaves the outline alone, and turns whatever else is selected. |
+| 85 | [widgets/menu.py](../ConnectEd/widgets/menu.py) `addEntries` | A submenu is deleted before the menu opens, as nothing keeps it. So a library's menu in the navigator has no **New**. **Fixed:** The submenu belongs to its menu. **New > Symbol** and **New > Block** now show, but are still not implemented. |
 
 ## 4. Project health
 

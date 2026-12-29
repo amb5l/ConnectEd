@@ -18,6 +18,7 @@ from ....items.port      import PortItem
 from ....items.block_pin import BlockPinItem
 from ....items.edge_pin  import EdgePinItem, edgePinParent
 from ....items.segment   import SegmentItem
+from ....items.symbol    import SymbolDefinitionItem
 
 from ..interaction import RotateItemMixin
 from ..host        import asDiagramView
@@ -195,6 +196,7 @@ class DiagramViewApiEditMixin:
         stay on it. The parts of other items (labels, pins) only ever turn in
         place. A wire has no place to turn in, so a selection with a wire in
         it always turns as a group, and any such parts are left out of it.
+        The outline in the symbol editor does not turn.
         """
         host = asDiagramView(self)
         if items is None:
@@ -202,6 +204,7 @@ class DiagramViewApiEditMixin:
             items = [item for item in selected if item.parentItem() not in selected]
         elif not isinstance(items, list):
             items = [items]
+        items = [item for item in items if not isinstance(item, SymbolDefinitionItem)]
         if any(isinstance(item, SegmentItem) for item in items):
             items = [item for item in items if item.parentItem() is None]
         elif len(items) < 2 \
@@ -365,9 +368,9 @@ class DiagramViewApiEditMixin:
         scene.editPinClk(item, enable, undoable=True)
 
     @checked
-    def editTextDialog(self : Self) -> None:
+    def editTextDialog(self : Self, item : TextItem) -> None:
         host = asDiagramView(self)
-        host.state.go(host.stateEditText)
+        host.state.go(host.stateEditText, [item])
 
     @withScene
     @checked

@@ -7,7 +7,7 @@ from PyQt6.QtGui     import QColor
 from .....core.check import checked
 from .....core.types import NoChange, NO_CHANGE
 
-from ....graphics.presentation import LineTheme, LineOverrides
+from ....graphics.presentation import LineTheme, LineThemes, LineOverrides
 
 from ..combo.color      import ColorComboBox
 from ..combo.line_width import LineWidthComboBox
@@ -15,7 +15,7 @@ from ..combo.line_style import LineStyleComboBox
 
 
 class LineAppearanceLayout(QVBoxLayout):
-    _theme       : LineTheme
+    _theme       : LineTheme | LineThemes
     _overrides   : LineOverrides
     color_layout : QHBoxLayout
     color_label  : QLabel
@@ -30,9 +30,9 @@ class LineAppearanceLayout(QVBoxLayout):
     @checked
     def __init__(
         self      : Self,
-        theme     : LineTheme,
+        theme     : LineTheme | LineThemes,
         overrides : LineOverrides,
-        parent    : QWidget | None = None
+        parent    : QWidget   | None = None
     ) -> None:
         super().__init__(parent)
         self._theme     = theme

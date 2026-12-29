@@ -17,8 +17,9 @@ class TextItem(DecorativeItem, BaseTextItem):
 
 @dataclass
 class TextState(BaseTextAppearanceState):
-    text  : str
-    block : bool
+    # fromItem builds the rest first, then fills these in
+    text  : str  = ""
+    block : bool = False
 
     @override
     @classmethod

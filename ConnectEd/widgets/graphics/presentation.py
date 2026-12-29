@@ -14,6 +14,15 @@ class LineTheme:
 
 
 @dataclass
+class LineThemes:
+    """Several items, so a field may be ``NoChange`` when they disagree."""
+
+    color : QColor      | NoChange
+    width : float       | NoChange
+    style : Qt.PenStyle | NoChange
+
+
+@dataclass
 class LineOverride:
     color : QColor      | None = None
     width : float       | None = None
@@ -33,6 +42,14 @@ class LineOverrides:
 class FillTheme:
     color : QColor
     style : Qt.BrushStyle
+
+
+@dataclass
+class FillThemes:
+    """Several items, so a field may be ``NoChange`` when they disagree."""
+
+    color : QColor        | NoChange
+    style : Qt.BrushStyle | NoChange
 
 
 @dataclass
@@ -57,6 +74,18 @@ class TextTheme:
     bold      : bool
     italic    : bool
     underline : bool
+
+
+@dataclass
+class TextThemes:
+    """Several items, so a field may be ``NoChange`` when they disagree."""
+
+    color     : QColor | NoChange
+    font      : str    | NoChange
+    size      : float  | NoChange
+    bold      : bool   | NoChange
+    italic    : bool   | NoChange
+    underline : bool   | NoChange
 
 
 @dataclass

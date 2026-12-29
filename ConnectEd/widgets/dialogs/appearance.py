@@ -9,9 +9,9 @@ from ...core.types import NoChange, NO_CHANGE
 
 from ..graphics.items.mixin.presentation import ItemPresentationMixin
 
-from .private                            import _lineTheme, _lineOverrides, \
-                     _fillTheme, _fillOverrides, \
-                     _textTheme, _textOverrides
+from .private                            import _lineThemes, _lineOverrides, \
+                     _fillThemes, _fillOverrides, \
+                     _textThemes, _textOverrides
 
 from .components.layout.line_appearance import LineAppearanceLayout
 from .components.layout.fill_appearance import FillAppearanceLayout
@@ -45,7 +45,7 @@ class AppearanceDialog(QDialog):
         if line_count > 0:
             self._line_group_box = QGroupBox("Line") if category_count > 1 else None
             self._line_layout = LineAppearanceLayout(
-                _lineTheme(items), _lineOverrides(items)
+                _lineThemes(items), _lineOverrides(items)
             )
             if category_count > 1:
                 if self._line_group_box is None:
@@ -60,7 +60,7 @@ class AppearanceDialog(QDialog):
         if fill_count > 0:
             self._fill_group_box = QGroupBox("Fill") if category_count > 1 else None
             self._fill_layout = FillAppearanceLayout(
-                _fillTheme(items), _fillOverrides(items)
+                _fillThemes(items), _fillOverrides(items)
             )
             if category_count > 1:
                 if self._fill_group_box is None:
@@ -75,7 +75,7 @@ class AppearanceDialog(QDialog):
         if text_count > 0:
             self._text_group_box = QGroupBox("Text") if category_count > 1 else None
             self._text_layout = TextTypographyPreviewLayout(
-                _textTheme(items), _textOverrides(items)
+                _textThemes(items), _textOverrides(items)
             )
             if category_count > 1:
                 if self._text_group_box is None:

@@ -7,16 +7,16 @@ from PyQt6.QtGui     import QColor
 from .....app                  import logger
 
 from .....core.check import checked
-from .....core.types import NoChange
+from .....core.types import NoChange, NO_CHANGE
 
-from ....graphics.presentation import FillTheme, FillOverrides
+from ....graphics.presentation import FillTheme, FillThemes, FillOverrides
 
 from ..combo.color      import ColorComboBox
 from ..combo.fill_style import FillStyleComboBox
 
 
 class FillAppearanceLayout(QVBoxLayout):
-    _theme       : FillTheme
+    _theme       : FillTheme | FillThemes
     _overrides   : FillOverrides
     color_layout : QHBoxLayout
     color_label  : QLabel
@@ -28,9 +28,9 @@ class FillAppearanceLayout(QVBoxLayout):
     @checked
     def __init__(
         self      : Self,
-        theme     : FillTheme,
+        theme     : FillTheme | FillThemes,
         overrides : FillOverrides,
-        parent    : QWidget | None = None
+        parent    : QWidget   | None = None
     ) -> None:
         super().__init__(parent)
         self._theme     = theme
@@ -56,8 +56,9 @@ class FillAppearanceLayout(QVBoxLayout):
         style = self.style_combo.value()
         if style is None: style = self._theme.style
         if style != Qt.BrushStyle.NoBrush: return
-        auto_style = None if self._theme.style != Qt.BrushStyle.NoBrush else \
-            Qt.BrushStyle.SolidPattern
+        # default, unless that is no fill for some of the items
+        auto_style = Qt.BrushStyle.SolidPattern \
+            if self._theme.style in (Qt.BrushStyle.NoBrush, NO_CHANGE) else None
         for i in range(self.style_combo.count()):
             if auto_style == self.style_combo.itemData(i, Qt.ItemDataRole.UserRole):
                 self.style_combo.setCurrentIndex(i)
