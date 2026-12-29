@@ -71,6 +71,5 @@ class PortItem(ItemTransformMixin, PortPinLineItem):
             ),
             view.action("Edit...", lambda: view.editPort(self)),
             view.separator(),
-            view.action("Appearance...", lambda: view.editAppearance(self)),
             view.action("Properties...", lambda: view.editItemProperties(self))
         ]

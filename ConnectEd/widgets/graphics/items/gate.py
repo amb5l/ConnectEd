@@ -128,9 +128,7 @@ class GateItem(
             ),
             view.action(
                 "Rotate CCW", lambda: view.editRotateCCW(items=[self]), shortcut="["
-            ),
-            view.separator(),
-            view.action("Appearance...", lambda: view.editAppearance(self)),
+            )
         ]
 
 

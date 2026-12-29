@@ -24,6 +24,8 @@ from ConnectEd.widgets.dialogs.appearance import AppearanceDialog
 from ConnectEd.widgets.graphics.presentation import LineTheme, LineThemes
 
 from ConnectEd.widgets.graphics.items.block     import BlockItem
+from ConnectEd.widgets.graphics.items.block_pin import BlockPinItem
+from ConnectEd.widgets.graphics.items.gate      import AndGateItem, BufGateItem
 from ConnectEd.widgets.graphics.items.line      import LineItem
 from ConnectEd.widgets.graphics.items.port      import PortItem
 from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
@@ -143,6 +145,15 @@ def test_port_edit(
     assert (port.name(), port.direction()) == ("data", Direction.OUT)
     _undo(view)
     assert port.name() == name
+
+
+@pytest.mark.parametrize("cls", [PortItem, AndGateItem, BufGateItem, BlockPinItem])
+def test_no_appearance(make : Callable[..., DiagramView], cls : type) -> None:
+    """These have no colors or lines of their own to change."""
+    item = cls()
+    view = make(item)
+    assert not (item.hasLine() or item.hasFill() or item.hasText())
+    assert "Appearance..." not in _actions(view, item)
 
 
 # --- text (#82) --------------------------------------------------------------

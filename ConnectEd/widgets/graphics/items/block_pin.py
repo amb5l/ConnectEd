@@ -59,6 +59,5 @@ class BlockPinItem(ItemEdgeLocChildMixin, PortPinLineItem):
         return [
             view.action("Edit...", lambda: view.editBlockPin(self)),
             view.separator(),
-            view.action("Appearance...", lambda: view.editAppearance(self)),
             view.action("Properties...", lambda: view.editItemProperties(self))
         ]
