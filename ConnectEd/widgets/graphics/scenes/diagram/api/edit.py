@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing          import Self, cast
 from collections.abc import Sequence
 
-from PyQt6.QtCore    import Qt, QPointF, QRectF, QSizeF
+from PyQt6.QtCore    import Qt, QPointF, QSizeF
 from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui     import QColor
 
@@ -437,17 +437,6 @@ class DiagramSceneApiEditMixin:
             color, font, size, bold, italic, underline
         )
         cmdExec(host, cmd, undoable)
-
-    @checked
-    def itemsOutside(self : Self, size : QSizeF) -> int:
-        """How many items would be at least partly off a sheet of this size."""
-        host  = asDiagramScene(self)
-        sheet = QRectF(host._sheet_rect.topLeft(), size)
-        return sum(
-            not sheet.contains(item.sceneBoundingRect())
-            for item in host._topItems(host.items())
-            if not isinstance(item, FreeNodeItem)
-        )
 
     @checked
     def editSheet(

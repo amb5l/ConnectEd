@@ -5,9 +5,9 @@ import ConnectEd.widgets.window  # noqa: F401  (must precede the view modules)
 import pytest
 
 from types           import SimpleNamespace
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 
-from PyQt6.QtCore    import QPointF, QSizeF
+from PyQt6.QtCore    import QSizeF
 from PyQt6.QtWidgets import QWidget
 
 from ConnectEd.app       import ConnectEdApp
@@ -17,11 +17,10 @@ from ConnectEd.widgets.dialogs.page_setup import PageSetupDialog
 from ConnectEd.widgets.window.mdi_area    import MdiArea
 from ConnectEd.widgets.window.menu_bar    import actions as actions_module
 
-from ConnectEd.widgets.graphics.items.rectangle import RectangleItem
-from ConnectEd.widgets.graphics.scenes.diagram  import DiagramScene
-from ConnectEd.widgets.graphics.scenes.symbol   import SymbolScene
-from ConnectEd.widgets.graphics.views.diagram   import DiagramView, DiagramSubWindow
-from ConnectEd.widgets.graphics.views.symbol    import SymbolSubWindow, SymbolView
+from ConnectEd.widgets.graphics.scenes.diagram import DiagramScene
+from ConnectEd.widgets.graphics.scenes.symbol  import SymbolScene
+from ConnectEd.widgets.graphics.views.diagram  import DiagramView, DiagramSubWindow
+from ConnectEd.widgets.graphics.views.symbol   import SymbolSubWindow, SymbolView
 
 from ConnectEd.widgets.window.menu_bar.actions import Actions
 from ConnectEd.widgets.window.menu_bar.slots   import Slots
@@ -33,11 +32,10 @@ A3 = "A3 (landscape)"
 
 
 def _dialog(
-    name    : str                     = A4,
-    size    : QSizeF                  = DEFS["sheets"][A4],
-    outside : Callable[[QSizeF], int] = lambda _size: 0
+    name : str    = A4,
+    size : QSizeF = DEFS["sheets"][A4]
 ) -> PageSetupDialog:
-    return PageSetupDialog(name, size, outside)
+    return PageSetupDialog(name, size)
 
 
 def _chosen(dialog : PageSetupDialog) -> tuple[str, QSizeF]:
@@ -84,23 +82,6 @@ def test_keeps_a_name_of_your_own_with_its_size(connect_ed_app : ConnectEdApp) -
     assert dialog.sheetName() == "Poster"
     dialog._width_box.setValue(600)
     assert dialog.sheetName() == "Custom"
-
-
-def test_says_how_many_items_do_not_fit(connect_ed_app : ConnectEdApp) -> None:
-    dialog = _dialog(outside=lambda size: 2 if size.width() < 1000 else 0)
-    assert dialog._warning_label.text() == ""
-    dialog._standard_combo.setCurrentText("A4 (portrait)")
-    assert dialog._warning_label.text() == "2 items will not fit on this sheet."
-
-
-def test_items_outside(connect_ed_app : ConnectEdApp) -> None:
-    scene = DiagramScene(fresh=False)
-    scene.addItems([
-        RectangleItem(QPointF(x, 100), QPointF(x + 100, 200)) for x in (100, 1100, 2000)
-    ])
-    assert scene.itemsOutside(DEFS["sheets"][A4]) == 2  # one of them partly
-    assert scene.itemsOutside(DEFS["sheets"][A3]) == 1
-    assert scene.itemsOutside(QSizeF(3000, 1000)) == 0
 
 
 @pytest.fixture

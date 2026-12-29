@@ -1,5 +1,4 @@
-from typing          import Self
-from collections.abc import Callable
+from typing import Self
 
 from PyQt6.QtCore    import QSizeF
 from PyQt6.QtWidgets import QButtonGroup, QComboBox, QDialog, QDoubleSpinBox, \
@@ -33,7 +32,6 @@ class PageSetupDialog(QDialog):
 
     _name            : str
     _size            : QSizeF
-    _outside         : Callable[[QSizeF], int]
     _standard_button : QRadioButton
     _custom_button   : QRadioButton
     _buttons         : QButtonGroup
@@ -42,24 +40,18 @@ class PageSetupDialog(QDialog):
     _width_box       : QDoubleSpinBox
     _height_label    : QLabel
     _height_box      : QDoubleSpinBox
-    _warning_label   : QLabel
 
     @checked
     def __init__(
-        self    : Self,
-        name    : str,
-        size    : QSizeF,
-        outside : Callable[[QSizeF], int],
-        parent  : QWidget | None = None
+        self   : Self,
+        name   : str,
+        size   : QSizeF,
+        parent : QWidget | None = None
     ) -> None:
-        """
-        ``name`` and ``size`` are those of the sheet now. ``outside`` counts
-        the items that would not fit on a sheet of a given size.
-        """
+        """``name`` and ``size`` are those of the sheet now."""
         super().__init__(parent)
-        self._name    = name
-        self._size    = size
-        self._outside = outside
+        self._name = name
+        self._size = size
         self.setWindowTitle("Page Setup")
         self._standard_button = QRadioButton("&Standard")
         self._custom_button   = QRadioButton("&Custom")
@@ -73,8 +65,6 @@ class PageSetupDialog(QDialog):
         self._width_box    = self._sizeBox(self._width_label)
         self._height_label = QLabel("&Height:")
         self._height_box   = self._sizeBox(self._height_label)
-        self._warning_label = QLabel()
-        self._warning_label.setWordWrap(True)
         grid = QGridLayout()
         grid.addWidget(self._standard_button, 0, 0)
         grid.addWidget(self._standard_combo , 0, 1, 1, 2)
@@ -85,7 +75,6 @@ class PageSetupDialog(QDialog):
         grid.addWidget(self._height_box     , 2, 2)
         layout = QVBoxLayout(self)
         layout.addLayout(grid)
-        layout.addWidget(self._warning_label)
         layout.addLayout(OkCancelLayout(self))
         # start from the size, as the name can be out of step with it
         self._width_box.setValue(size.width())
@@ -99,8 +88,6 @@ class PageSetupDialog(QDialog):
         self._onChanged()
         self._buttons.buttonToggled.connect(self._onChanged)
         self._standard_combo.currentIndexChanged.connect(self._onChanged)
-        self._width_box.valueChanged.connect(self._onChanged)
-        self._height_box.valueChanged.connect(self._onChanged)
 
     @checked
     def sheetSize(self : Self) -> QSizeF:
@@ -136,18 +123,7 @@ class PageSetupDialog(QDialog):
             self._height_label, self._height_box
         ):
             widget.setEnabled(not standard)
-        size = self.sheetSize()
         if standard:  # a starting point for a custom size
-            for box, value in (
-                (self._width_box , size.width()),
-                (self._height_box, size.height())
-            ):
-                box.blockSignals(True)
-                box.setValue(value)
-                box.blockSignals(False)
-        count = self._outside(size)
-        self._warning_label.setText(
-            "" if count == 0 else
-            "1 item will not fit on this sheet." if count == 1 else
-            f"{count} items will not fit on this sheet."
-        )
+            size = self.sheetSize()
+            self._width_box.setValue(size.width())
+            self._height_box.setValue(size.height())

@@ -35,7 +35,7 @@ Wires in the selection now turn with it, and stay connected to the items that tu
 
 ### Changing the size of a diagram
 
-**File > Page Setup...** changes the size of the sheet, for example from A4 to A3. Choose a standard size, A4 to A0 or A to E, in landscape or portrait, or give a width and height of your own. The items stay where they are, and the dialog tells you if any will not fit on the new sheet. The change is one step in the undo history.
+**File > Page Setup...** changes the size of the sheet, for example from A4 to A3. Choose a standard size, A4 to A0 or A to E, in landscape or portrait, or give a width and height of your own. The items stay where they are. The change is one step in the undo history.
 
 ### Fixes
 

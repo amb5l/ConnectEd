@@ -282,7 +282,6 @@ class DiagramViewStateEditPageSetup(DiagramViewState):
         dialog = PageSetupDialog(
             self.scene.getSheetName(),
             QSizeF(self.scene.getSheetWidth(), self.scene.getSheetHeight()),
-            self.scene.itemsOutside,
             self.view
         )
         if dialog.exec():
